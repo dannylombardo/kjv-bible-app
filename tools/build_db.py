@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Builds app/src/main/assets/bible.db.gz from open data.
+"""Builds app/src/main/assets/bible.dat (a gzipped SQLite file) from open data.
+
+The asset must not end in .gz: the Android build silently un-gzips and renames such assets.
 
 Sources (download first, see tools/README.md):
   --kjv   scrollmapper bible_databases formats/json/KJV.json (public domain)

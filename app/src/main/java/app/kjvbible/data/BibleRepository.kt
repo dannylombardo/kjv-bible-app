@@ -42,7 +42,7 @@ class BibleRepository(private val context: Context) {
                 .filter { it.startsWith("bible_") && it != name }
                 .forEach { context.deleteDatabase(it) }
             val tmp = File(file.path + ".tmp")
-            GZIPInputStream(context.assets.open("bible.db.gz").buffered(1 shl 16), 1 shl 16).use { input ->
+            GZIPInputStream(context.assets.open("bible.dat").buffered(1 shl 16), 1 shl 16).use { input ->
                 tmp.outputStream().buffered(1 shl 16).use { input.copyTo(it, 1 shl 16) }
             }
             tmp.renameTo(file)

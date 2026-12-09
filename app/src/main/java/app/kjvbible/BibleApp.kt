@@ -56,6 +56,7 @@ class BibleApp : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        installCrashRecorder()
         Configuration.getInstance().apply {
             userAgentValue = packageName
             osmdroidBasePath = filesDir.resolve("osmdroid")
@@ -70,6 +71,24 @@ class BibleApp : Application() {
         appScope.launch { bible.warmUp() }
         appScope.launch {
             position.drop(1).debounce(400).collect { settings.setLastRead(it.book, it.chapter, it.verse) }
+        }
+    }
+
+    /** Saves the last crash so the next launch can show it (helps diagnose problems without a cable). */
+    val crashFile get() = filesDir.resolve("last_crash.txt")
+
+    private fun installCrashRecorder() {
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            runCatching {
+                val info = packageManager.getPackageInfo(packageName, 0)
+                crashFile.writeText(
+                    "KJV Bible ${info.versionName} · Android ${android.os.Build.VERSION.RELEASE} · " +
+                        "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}\n" +
+                        "Thread: ${thread.name}\n\n" + error.stackTraceToString(),
+                )
+            }
+            previous?.uncaughtException(thread, error)
         }
     }
 

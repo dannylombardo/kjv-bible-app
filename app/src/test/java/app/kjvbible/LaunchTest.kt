@@ -1,0 +1,53 @@
+package app.kjvbible
+
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+/** Smoke test: the app starts, loads the Bible and every main screen opens without crashing. */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [34])
+class LaunchTest {
+    @get:Rule
+    val rule = createAndroidComposeRule<MainActivity>()
+
+    private fun waitFor(text: String, substring: Boolean = false) {
+        rule.waitUntil(60_000) {
+            rule.onAllNodesWithText(text, substring = substring).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    private fun tap(text: String) {
+        rule.onAllNodesWithText(text).onFirst().performClick()
+        rule.waitForIdle()
+    }
+
+    @Test
+    fun opensEveryMainScreen() {
+        waitFor("VERSE OF THE DAY")
+        waitFor("Continue reading")
+
+        tap("Read")
+        waitFor("In the beginning was the Word", substring = true)
+
+        tap("Search")
+        waitFor("Search all 31,102 verses", substring = true)
+
+        tap("Saved")
+        waitFor("Bookmarks (0)")
+
+        tap("Style")
+        waitFor("Reading style")
+
+        tap("Home")
+        waitFor("Hebrew & Greek")
+        tap("Hebrew & Greek")
+        waitFor("Greek · Textus Receptus")
+    }
+}
