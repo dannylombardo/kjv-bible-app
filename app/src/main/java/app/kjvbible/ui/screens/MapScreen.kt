@@ -185,7 +185,7 @@ private fun MapContent(book: Int, chapter: Int, verse: Int) {
     }
 
     // Padding that keeps pins clear of the search bar and the bottom card.
-    fun pad() = intArrayOf((40 * density).toInt(), (150 * density).toInt(), (40 * density).toInt(), (230 * density).toInt())
+    fun pad() = intArrayOf((48 * density).toInt(), (175 * density).toInt(), (48 * density).toInt(), (230 * density).toInt())
 
     fun focusOn(p: Place) {
         selected = p
@@ -209,7 +209,12 @@ private fun MapContent(book: Int, chapter: Int, verse: Int) {
             list.size == 1 -> m.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(list[0].lat, list[0].lon), 9.0), 600)
             list.size in 2..MANY -> {
                 val b = LatLngBounds.Builder().apply { list.forEach { include(LatLng(it.lat, it.lon)) } }.build()
-                m.animateCamera(CameraUpdateFactory.newLatLngBounds(b, pd[0], pd[1], pd[2], pd[3]), 650)
+                // Stay at region level so a few nearby towns don't drop you into a street map.
+                val cp = m.getCameraForLatLngBounds(b, pd)
+                if (cp != null) {
+                    val target = org.maplibre.android.camera.CameraPosition.Builder(cp).zoom(minOf(cp.zoom, 8.5)).build()
+                    m.animateCamera(CameraUpdateFactory.newCameraPosition(target), 650)
+                }
             }
             list.size > MANY -> m.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(31.6, 35.3), 5.6), 650)
         }
@@ -242,6 +247,18 @@ private fun MapContent(book: Int, chapter: Int, verse: Int) {
         val m = map ?: return@LaunchedEffect
         style = null
         m.setStyle(Style.Builder().fromUri(if (dark) STYLE_DARK else STYLE_LIGHT)) { st ->
+            // English place names only, instead of English plus Hebrew/Arabic.
+            st.layers.filterIsInstance<SymbolLayer>().forEach { l ->
+                val tf = l.textField
+                val raw = (tf.expression ?: tf.value)?.toString().orEmpty()
+                if ("name" in raw) {
+                    l.setProperties(
+                        PropertyFactory.textField(
+                            Expression.coalesce(Expression.get("name:en"), Expression.get("name:latin"), Expression.get("name")),
+                        ),
+                    )
+                }
+            }
             st.addImage("pin", pinNormal)
             st.addImage("pin-sel", pinSelected)
             st.addSource(GeoJsonSource("places"))
