@@ -19,11 +19,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.FormatAlignLeft
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.FormatAlignJustify
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.ViewAgenda
-import androidx.compose.material.icons.rounded.WrapText
+import androidx.compose.material.icons.automirrored.rounded.WrapText
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -58,7 +60,9 @@ import app.kjvbible.ui.components.LabeledSlider
 import app.kjvbible.ui.components.PalettePicker
 import app.kjvbible.ui.components.SectionTitle
 import app.kjvbible.ui.components.ThemeModePicker
+import app.kjvbible.ui.theme.Fonts
 import app.kjvbible.ui.theme.readerTextStyle
+import androidx.compose.ui.unit.sp
 
 private val PreviewVerses = listOf(
     1 to "In the beginning God created the heaven and the earth.",
@@ -97,16 +101,22 @@ fun StyleScreen() {
             ThemeModePicker(s) { m -> set { it.copy(themeMode = m) } }
             Toggle("Pure black in dark mode", "Saves battery on OLED screens", s.pureBlack) { v -> set { it.copy(pureBlack = v) } }
 
-            SectionTitle("Typeface")
-            FontPicker(s) { k -> set { it.copy(font = k) } }
-            Spacer(Modifier.height(12.dp))
-            LabeledSlider("Text size", s.fontSize, "${s.fontSize.toInt()} sp", 12f..40f) { v -> set { it.copy(fontSize = v) } }
-            LabeledSlider("Weight", s.fontWeight.toFloat(), weightName(s.fontWeight), 300f..700f, steps = 3) { v ->
-                set { it.copy(fontWeight = (Math.round(v / 100f) * 100)) }
-            }
-            LabeledSlider("Line spacing", s.lineHeight, "%.2f×".format(s.lineHeight), 1.1f..2.4f) { v -> set { it.copy(lineHeight = v) } }
-            LabeledSlider("Letter spacing", s.letterSpacing, "%+.2f".format(s.letterSpacing), -0.03f..0.12f) { v ->
-                set { it.copy(letterSpacing = v) }
+            SectionTitle("Text")
+            ListItem(
+                headlineContent = { Text("Font") },
+                supportingContent = {
+                    Text("${Fonts.options.firstOrNull { it.key == s.font }?.label ?: ""} · ${s.fontSize.toInt()} sp · ${weightName(s.fontWeight)}")
+                },
+                leadingContent = {
+                    Text("Aa", fontFamily = Fonts.family(s.font), fontSize = 26.sp, color = MaterialTheme.colorScheme.primary)
+                },
+                trailingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) },
+                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.background),
+                modifier = Modifier.padding(horizontal = 4.dp).clickable { nav.go(Routes.FONTS) },
+            )
+            Toggle("Italic supplied words", "KJV words added by the translators, as printed", s.showItalics) { v -> set { it.copy(showItalics = v) } }
+            Toggle("Strong's numbers", "Show the Hebrew/Greek number by each word; tap a word to study it", s.showStrongs) { v ->
+                set { it.copy(showStrongs = v) }
             }
 
             SectionTitle("Layout")
@@ -121,7 +131,7 @@ fun StyleScreen() {
                     selected = s.layout == VerseLayout.PARAGRAPH,
                     onClick = { set { it.copy(layout = VerseLayout.PARAGRAPH) } },
                     shape = SegmentedButtonDefaults.itemShape(1, 2),
-                    icon = { Icon(Icons.Rounded.WrapText, null) },
+                    icon = { Icon(Icons.AutoMirrored.Rounded.WrapText, null) },
                 ) { Text("Paragraph") }
             }
             Spacer(Modifier.height(12.dp))

@@ -4,17 +4,19 @@ An offline King James Bible with the Hebrew and Greek underneath it, an interact
 
 ## Install on your phone
 
-1. Open this repo's **Releases** page on your phone (signed in to GitHub) and download the newest `KJV-Bible-1.0.N.apk`.
+1. On your phone (signed in to GitHub, since the repo is private), open
+   https://github.com/dannylombardo/kjv-bible-app/releases/latest/download/kjv-bible.apk
 2. Open the file. If Android asks, allow your browser to "install unknown apps".
 3. Newer releases install over the old one and keep your bookmarks and highlights.
 
-Every push to `main` builds a new release automatically (see `.github/workflows/build.yml`).
+Every push to `main` runs the launch test, builds the APK and replaces the `latest` release, so that link always gets the newest build (see `.github/workflows/build.yml`). `.github/workflows/screenshots.yml` also runs each build on an emulator and saves light/dark screenshots and any crash log to the `screenshots` branch.
 
 ## Features
 
 - **Reader**: swipe between chapters, verse-by-verse or paragraph layout, drop caps, tap verses to highlight (6 colors), bookmark, copy or share.
 - **Hebrew & Greek**: every verse word by word with original text, pronunciation, English gloss, Strong's number, parsed grammar, a lexicon entry, and every other verse that uses the word. The Greek follows the Textus Receptus, the text behind the KJV.
 - **Bible atlas**: about 960 geolocated places. Verses that mention a place show a pin; tap it to fly there. View places by verse, chapter, or the whole Bible.
+- **Study**: an e-Sword-style concordance of every English word (counts, book-by-book spread, the Hebrew/Greek behind it), a Strong's concordance for every Hebrew and Greek word (how the KJV translated it and every verse), a Strong's lexicon search, 340,000 cross references ranked by relevance, saved verses and highlights. In the reader you can turn on Strong's numbers and tap any word to study it; the KJV's italic supplied words are shown as printed.
 - **Search**: full-text search across all 31,102 verses, phrase search with quotes, Old/New Testament filters, and direct references like `John 3:16`.
 - **Verse of the day**, recent highlights and continue-reading on the home screen.
 - **Reading style**: 11 typefaces, size, weight, line and letter spacing, margins, verse spacing, alignment, 11 color palettes (including wallpaper colors), light/dark/auto, and pure black, all with a live preview.
@@ -26,12 +28,16 @@ Every push to `main` builds a new release automatically (see `.github/workflows/
 ```sh
 git clone --depth 1 https://github.com/STEPBible/STEPBible-Data.git /tmp/step
 curl -L -o /tmp/KJV.json https://raw.githubusercontent.com/scrollmapper/bible_databases/master/formats/json/KJV.json
-python3 tools/build_db.py --kjv /tmp/KJV.json --step /tmp/step --out app/src/main/assets/bible.dat
+git clone --depth 1 https://github.com/kaiserlik/kjv.git /tmp/kjvtags
+curl -L -o /tmp/xrefs.txt https://raw.githubusercontent.com/scrollmapper/bible_databases/master/sources/extras/cross_references.txt
+python3 tools/build_db.py --kjv /tmp/KJV.json --step /tmp/step --kjv-tags /tmp/kjvtags --xrefs /tmp/xrefs.txt --out app/src/main/assets/bible.dat
 ```
 
 - KJV text: public domain.
 - Hebrew (TAHOT), Greek (TAGNT), lexicons (TBESH/TBESG) and places (TIPNR): [STEPBible.org](https://www.stepbible.org), Tyndale House Cambridge, CC BY 4.0.
-- Map tiles: © OpenStreetMap contributors.
+- Cross references: [OpenBible.info](https://www.openbible.info/labs/cross-references/), CC BY.
+- Strong's tags on KJV words and italics: aligned from [kaiserlik/kjv](https://github.com/kaiserlik/kjv) (KJV and Strong's are public domain).
+- Map tiles: © OpenStreetMap contributors © CARTO.
 - Fonts: SIL Open Font License.
 
 ## Signing

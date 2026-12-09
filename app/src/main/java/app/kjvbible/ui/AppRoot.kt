@@ -16,11 +16,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.outlined.Bookmarks
+import androidx.compose.material.icons.outlined.LocalLibrary
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.rounded.Bookmarks
+import androidx.compose.material.icons.rounded.LocalLibrary
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Search
@@ -56,7 +56,13 @@ import app.kjvbible.ui.screens.BooksScreen
 import app.kjvbible.ui.screens.HomeScreen
 import app.kjvbible.ui.screens.MapScreen
 import app.kjvbible.ui.screens.ReaderScreen
+import app.kjvbible.ui.screens.ConcordanceScreen
+import app.kjvbible.ui.screens.CrossRefsScreen
+import app.kjvbible.ui.screens.FontScreen
+import app.kjvbible.ui.screens.LexiconScreen
 import app.kjvbible.ui.screens.SavedScreen
+import app.kjvbible.ui.screens.StrongsScreen
+import app.kjvbible.ui.screens.StudyScreen
 import app.kjvbible.ui.screens.SearchScreen
 import app.kjvbible.ui.screens.StyleScreen
 import app.kjvbible.ui.screens.WordsScreen
@@ -75,7 +81,13 @@ object Routes {
     const val HOME = "home"
     const val READ = "read"
     const val SEARCH = "search"
-    const val SAVED = "saved"
+    const val STUDY = "study"
+    const val SAVED = "saved?tab={tab}"
+    const val CONCORDANCE = "concordance?word={word}"
+    const val STRONGS = "strongs/{strong}"
+    const val LEXICON = "lexicon?q={q}"
+    const val XREFS = "xrefs/{verse}"
+    const val FONTS = "fonts"
     const val STYLE = "style"
     const val BOOKS = "books"
     const val WORDS = "words/{book}/{chapter}/{verse}"
@@ -84,6 +96,11 @@ object Routes {
 
     fun words(book: Int, chapter: Int, verse: Int) = "words/$book/$chapter/$verse"
     fun map(book: Int = 0, chapter: Int = 0, verse: Int = 0) = "map?book=$book&chapter=$chapter&verse=$verse"
+    fun saved(tab: Int) = "saved?tab=$tab"
+    fun concordance(word: String) = "concordance?word=${android.net.Uri.encode(word)}"
+    fun strongs(strong: String) = "strongs/${android.net.Uri.encode(strong)}"
+    fun lexicon(q: String) = "lexicon?q=${android.net.Uri.encode(q)}"
+    fun xrefs(verse: Int) = "xrefs/$verse"
 }
 
 private data class Tab(val route: String, val label: String, val icon: ImageVector, val selectedIcon: ImageVector)
@@ -92,7 +109,7 @@ private val tabs = listOf(
     Tab(Routes.HOME, "Home", Icons.Outlined.Home, Icons.Rounded.Home),
     Tab(Routes.READ, "Read", Icons.AutoMirrored.Outlined.MenuBook, Icons.AutoMirrored.Rounded.MenuBook),
     Tab(Routes.SEARCH, "Search", Icons.Outlined.Search, Icons.Rounded.Search),
-    Tab(Routes.SAVED, "Saved", Icons.Outlined.Bookmarks, Icons.Rounded.Bookmarks),
+    Tab(Routes.STUDY, "Study", Icons.Outlined.LocalLibrary, Icons.Rounded.LocalLibrary),
     Tab(Routes.STYLE, "Style", Icons.Outlined.Palette, Icons.Rounded.Palette),
 )
 private val tabRoutes = tabs.map { it.route }.toSet()
@@ -124,13 +141,18 @@ class Navigator(private val nav: NavHostController, private val app: BibleApp) {
 val LocalNavigator = staticCompositionLocalOf<Navigator> { error("Navigator not provided") }
 
 @Composable
-fun AppRoot(app: BibleApp) {
+fun AppRoot(app: BibleApp, startRoute: String? = null) {
     val nav = rememberNavController()
     val navigator = remember(nav) { Navigator(nav, app) }
     val chrome = remember { ChromeState() }
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
     val showBar = route in tabRoutes && chrome.visible && !chrome.hiddenForSelection
+    androidx.compose.runtime.LaunchedEffect(startRoute) {
+        if (!startRoute.isNullOrBlank()) {
+            if (startRoute in tabRoutes) navigator.tab(startRoute) else navigator.go(startRoute)
+        }
+    }
 
     CompositionLocalProvider(LocalApp provides app, LocalNavigator provides navigator, LocalChrome provides chrome) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -147,7 +169,23 @@ fun AppRoot(app: BibleApp) {
                     composable(Routes.HOME) { HomeScreen() }
                     composable(Routes.READ) { ReaderScreen() }
                     composable(Routes.SEARCH) { SearchScreen() }
-                    composable(Routes.SAVED) { SavedScreen() }
+                    composable(Routes.STUDY) { StudyScreen() }
+                    composable(Routes.FONTS) { FontScreen() }
+                    composable(Routes.SAVED, arguments = listOf(navArgument("tab") { type = NavType.IntType; defaultValue = 0 })) { e ->
+                        SavedScreen(e.arguments?.getInt("tab") ?: 0)
+                    }
+                    composable(Routes.CONCORDANCE, arguments = listOf(navArgument("word") { type = NavType.StringType; defaultValue = "" })) { e ->
+                        ConcordanceScreen(e.arguments?.getString("word").orEmpty())
+                    }
+                    composable(Routes.LEXICON, arguments = listOf(navArgument("q") { type = NavType.StringType; defaultValue = "" })) { e ->
+                        LexiconScreen(e.arguments?.getString("q").orEmpty())
+                    }
+                    composable(Routes.STRONGS, arguments = listOf(navArgument("strong") { type = NavType.StringType })) { e ->
+                        StrongsScreen(e.arguments?.getString("strong").orEmpty())
+                    }
+                    composable(Routes.XREFS, arguments = listOf(navArgument("verse") { type = NavType.IntType })) { e ->
+                        CrossRefsScreen(e.arguments?.getInt("verse") ?: 43003016)
+                    }
                     composable(Routes.STYLE) { StyleScreen() }
                     composable(Routes.BOOKS) { BooksScreen() }
                     composable(Routes.ABOUT) { AboutScreen() }

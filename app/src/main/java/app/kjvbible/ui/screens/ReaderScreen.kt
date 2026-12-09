@@ -111,6 +111,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.kjvbible.data.ChapterRef
 import app.kjvbible.data.LastRead
 import app.kjvbible.data.ReaderSettings
+import app.kjvbible.data.Token
 import app.kjvbible.data.Verse
 import app.kjvbible.data.VerseLayout
 import app.kjvbible.data.bookOf
@@ -126,7 +127,13 @@ import app.kjvbible.ui.components.FontPicker
 import app.kjvbible.ui.components.LabeledSlider
 import app.kjvbible.ui.components.PalettePicker
 import app.kjvbible.ui.components.SectionTitle
+import app.kjvbible.ui.components.StrongSummary
 import app.kjvbible.ui.components.ThemeModePicker
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.automirrored.outlined.CallSplit
+import androidx.compose.material.icons.automirrored.rounded.Notes
+import androidx.compose.material.icons.rounded.FormatListNumbered
 import app.kjvbible.ui.components.shareText
 import app.kjvbible.ui.theme.HighlightColors
 import app.kjvbible.ui.theme.highlightColor
@@ -157,6 +164,7 @@ private fun ReaderContent() {
     var flashTarget by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var selected by rememberSaveable { mutableStateOf(listOf<Int>()) }
     var showStyle by remember { mutableStateOf(false) }
+    var strongSheet by remember { mutableStateOf<String?>(null) }
 
     val jump by app.jump.collectAsStateWithLifecycle()
     LaunchedEffect(jump) {
@@ -213,6 +221,7 @@ private fun ReaderContent() {
                 onFlashDone = { flashTarget = null },
                 onToggle = { id -> selected = if (id in selected) selected - id else selected + id },
                 onOpenMap = { v -> nav.go(Routes.map(ref.book, ref.chapter, v)) },
+                onStrong = { strongSheet = it },
                 onPrev = { scope.launch { pagerState.animateScrollToPage(page - 1) } },
                 onNext = { scope.launch { pagerState.animateScrollToPage(page + 1) } },
                 hasPrev = page > 0,
@@ -252,6 +261,18 @@ private fun ReaderContent() {
                             }
                         }
                     }
+                    IconButton(onClick = {
+                        app.updateReader {
+                            it.copy(layout = if (it.layout == VerseLayout.PARAGRAPH) VerseLayout.VERSE_PER_LINE else VerseLayout.PARAGRAPH)
+                        }
+                    }) {
+                        AnimatedContent(settings.layout, label = "layoutIcon") { l ->
+                            Icon(
+                                if (l == VerseLayout.PARAGRAPH) Icons.AutoMirrored.Rounded.Notes else Icons.Rounded.FormatListNumbered,
+                                if (l == VerseLayout.PARAGRAPH) "Switch to verse by verse" else "Switch to paragraphs",
+                            )
+                        }
+                    }
                     IconButton(onClick = { nav.go(Routes.map(current.book, current.chapter, 0)) }) {
                         Icon(Icons.Outlined.Map, "Map of this chapter")
                     }
@@ -272,6 +293,15 @@ private fun ReaderContent() {
                 bookmarked = selected.isNotEmpty() && selected.all { it in bookmarks },
                 onClear = { selected = emptyList() },
             )
+        }
+    }
+
+    strongSheet?.let { strong ->
+        ModalBottomSheet(onDismissRequest = { strongSheet = null }) {
+            StrongSummary(strong) {
+                strongSheet = null
+                nav.go(Routes.strongs(strong))
+            }
         }
     }
 
@@ -297,6 +327,7 @@ private fun ChapterPage(
     onFlashDone: () -> Unit,
     onToggle: (Int) -> Unit,
     onOpenMap: (Int) -> Unit,
+    onStrong: (String) -> Unit,
     onPrev: () -> Unit,
     onNext: () -> Unit,
     hasPrev: Boolean,
@@ -306,6 +337,7 @@ private fun ChapterPage(
     val bible = app.bible
     val verses by produceState<List<Verse>?>(null, ref) { value = bible.chapter(ref.book, ref.chapter) }
     val placeVerses by produceState(emptySet<Int>(), ref) { value = bible.versesWithPlaces(ref.book, ref.chapter) }
+    val markup by produceState<Map<Int, List<Token>>>(emptyMap(), ref) { value = bible.markup(ref.book, ref.chapter) }
     val listState = rememberLazyListState()
     val style = readerTextStyle(settings)
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 72.dp
@@ -332,6 +364,7 @@ private fun ChapterPage(
             itemsIndexed(list, key = { _, v -> v.verse }) { _, v ->
                 VerseRow(
                     verse = v,
+                    tokens = markup[v.verse],
                     style = style,
                     settings = settings,
                     highlight = highlights[v.id]?.let { highlightColor(it, dark) },
@@ -341,12 +374,13 @@ private fun ChapterPage(
                     flash = flashVerse == v.verse,
                     onFlashDone = onFlashDone,
                     onClick = { onToggle(v.id) },
+                    onStrong = onStrong,
                     onOpenMap = { onOpenMap(v.verse) },
                 )
             }
         } else {
             item(key = "paragraph") {
-                ParagraphChapter(list, style, settings, dark, highlights, bookmarks, selected, onToggle)
+                ParagraphChapter(list, markup, style, settings, dark, highlights, bookmarks, selected, onToggle, onStrong)
                 if (flashVerse != null) LaunchedEffect(Unit) { onFlashDone() }
             }
         }
@@ -400,27 +434,51 @@ private fun ChapterHeader(ref: ChapterRef) {
     }
 }
 
-/** Appends KJV text, rendering [bracketed] supplied words in italics. */
-private fun AnnotatedString.Builder.appendKjv(text: String) {
-    var i = 0
-    while (i < text.length) {
-        val open = text.indexOf('[', i)
-        if (open < 0) {
-            append(text.substring(i)); return
+/** Builds a verse's styled text. Returns the text and, for tagged words, their character ranges and Strong's numbers. */
+private fun AnnotatedString.Builder.appendVerse(
+    verse: Verse,
+    tokens: List<Token>?,
+    settings: ReaderSettings,
+    accent: Color,
+    strongColor: Color,
+    first: Boolean,
+    hits: MutableList<Pair<IntRange, String>>,
+) {
+    val dropCap = settings.dropCap && first
+    if (!dropCap && settings.showVerseNumbers) {
+        withStyle(SpanStyle(fontSize = 0.62.em, fontWeight = FontWeight.Bold, color = accent, baselineShift = BaselineShift(0.35f), background = Color.Unspecified)) {
+            append("${verse.verse}")
         }
-        val close = text.indexOf(']', open)
-        if (close < 0) {
-            append(text.substring(i)); return
+        append("\u2009")
+    }
+    val list = tokens ?: verse.text.split(' ').map { Token(it, emptyList(), false) }
+    list.forEachIndexed { i, t ->
+        if (i > 0) append(' ')
+        val begin = length
+        val italic = settings.showItalics && t.italic
+        if (dropCap && i == 0) {
+            withStyle(SpanStyle(fontSize = 2.1.em, fontWeight = FontWeight.SemiBold, color = accent)) { append(t.word.take(1)) }
+            if (italic) withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(t.word.drop(1)) } else append(t.word.drop(1))
+        } else if (italic) {
+            withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(t.word) }
+        } else {
+            append(t.word)
         }
-        append(text.substring(i, open))
-        withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(text.substring(open + 1, close)) }
-        i = close + 1
+        if (t.strongs.isNotEmpty()) {
+            hits += (begin until length) to t.strongs.first()
+            if (settings.showStrongs) {
+                withStyle(SpanStyle(fontSize = 0.5.em, color = strongColor, baselineShift = BaselineShift(0.45f), fontWeight = FontWeight.Medium)) {
+                    append(t.strongs.joinToString(" ") { it.first() + it.drop(1).trimStart('0') })
+                }
+            }
+        }
     }
 }
 
 @Composable
 private fun VerseRow(
     verse: Verse,
+    tokens: List<Token>?,
     style: TextStyle,
     settings: ReaderSettings,
     highlight: Color?,
@@ -430,6 +488,7 @@ private fun VerseRow(
     flash: Boolean,
     onFlashDone: () -> Unit,
     onClick: () -> Unit,
+    onStrong: (String) -> Unit,
     onOpenMap: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -451,34 +510,19 @@ private fun VerseRow(
         tween(250),
         label = "verseBg",
     )
-    val dropCap = settings.dropCap && verse.verse == 1
-    val text = buildAnnotatedString {
-        if (dropCap) {
-            withStyle(SpanStyle(fontSize = 2.1.em, fontWeight = FontWeight.SemiBold, color = colors.primary)) {
-                append(verse.text.take(1))
+    val hits = remember(verse, tokens, settings) { ArrayList<Pair<IntRange, String>>() }
+    val text = remember(verse, tokens, settings, colors.primary, colors.tertiary, bookmarked, hasPlace) {
+        hits.clear()
+        buildAnnotatedString {
+            appendVerse(verse, tokens, settings, colors.primary, colors.tertiary, verse.verse == 1, hits)
+            if (bookmarked) {
+                append(" ")
+                appendInlineContent("bm", "[bookmark]")
             }
-            appendKjv(verse.text.drop(1))
-        } else {
-            if (settings.showVerseNumbers) {
-                withStyle(
-                    SpanStyle(
-                        fontSize = 0.62.em,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.primary,
-                        baselineShift = BaselineShift(0.35f),
-                    ),
-                ) { append("${verse.verse}") }
-                append(" ")
+            if (hasPlace) {
+                append(" ")
+                appendInlineContent("pin", "[map]")
             }
-            appendKjv(verse.text)
-        }
-        if (bookmarked) {
-            append(" ")
-            appendInlineContent("bm", "[bookmark]")
-        }
-        if (hasPlace) {
-            append(" ")
-            appendInlineContent("pin", "[map]")
         }
     }
     val inline = mapOf(
@@ -494,9 +538,12 @@ private fun VerseRow(
             Icon(Icons.Rounded.Bookmark, contentDescription = "Bookmarked", tint = colors.primary, modifier = Modifier.fillMaxSize())
         },
     )
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    val strongMode = settings.showStrongs
     Text(
         text = text,
         inlineContent = inline,
+        onTextLayout = { layout = it },
         style = style.copy(
             color = colors.onBackground,
             textAlign = if (settings.justify) TextAlign.Justify else TextAlign.Start,
@@ -508,7 +555,19 @@ private fun VerseRow(
             .clip(RoundedCornerShape(8.dp))
             .background(bg)
             .background(colors.tertiary.copy(alpha = 0.22f * flashAlpha.value))
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
+            .pointerInput(strongMode, verse) {
+                detectTapGestures(
+                    onLongPress = { onClick() },
+                    onTap = { pos ->
+                        val l = layout
+                        val strong = if (strongMode && l != null) {
+                            val o = l.getOffsetForPosition(pos)
+                            hits.firstOrNull { o in it.first || o == it.first.last + 1 }?.second
+                        } else null
+                        if (strong != null) onStrong(strong) else onClick()
+                    },
+                )
+            }
             .padding(horizontal = 6.dp, vertical = 2.dp),
     )
 }
@@ -516,6 +575,7 @@ private fun VerseRow(
 @Composable
 private fun ParagraphChapter(
     verses: List<Verse>,
+    markup: Map<Int, List<Token>>,
     style: TextStyle,
     settings: ReaderSettings,
     dark: Boolean,
@@ -523,11 +583,14 @@ private fun ParagraphChapter(
     bookmarks: Set<Int>,
     selected: List<Int>,
     onToggle: (Int) -> Unit,
+    onStrong: (String) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val ranges = remember(verses) { ArrayList<Pair<IntRange, Int>>() }
+    val ranges = remember { ArrayList<Pair<IntRange, Int>>() }
+    val hits = remember { ArrayList<Pair<IntRange, String>>() }
     val text = buildAnnotatedString {
         ranges.clear()
+        hits.clear()
         verses.forEachIndexed { i, v ->
             val start = length
             val hl = highlights[v.id]?.let { highlightColor(it, dark) }
@@ -542,26 +605,7 @@ private fun ParagraphChapter(
                     textDecoration = if (sel) TextDecoration.Underline else null,
                 ),
             ) {
-                if (settings.dropCap && i == 0) {
-                    withStyle(SpanStyle(fontSize = 2.1.em, fontWeight = FontWeight.SemiBold, color = colors.primary)) {
-                        append(v.text.take(1))
-                    }
-                    appendKjv(v.text.drop(1))
-                } else {
-                    if (settings.showVerseNumbers) {
-                        withStyle(
-                            SpanStyle(
-                                fontSize = 0.62.em,
-                                fontWeight = FontWeight.Bold,
-                                color = colors.primary,
-                                baselineShift = BaselineShift(0.35f),
-                                background = Color.Unspecified,
-                            ),
-                        ) { append("${v.verse}") }
-                        append(" ")
-                    }
-                    appendKjv(v.text)
-                }
+                appendVerse(v, markup[v.verse], settings, colors.primary, colors.tertiary, i == 0, hits)
                 if (v.id in bookmarks) append(" ✦")
             }
             ranges += (start until length) to v.id
@@ -569,6 +613,7 @@ private fun ParagraphChapter(
         }
     }
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    val strongMode = settings.showStrongs
     Text(
         text = text,
         style = style.copy(
@@ -578,12 +623,20 @@ private fun ParagraphChapter(
         onTextLayout = { layout = it },
         modifier = Modifier
             .fillMaxWidth()
-            .pointerInput(verses) {
-                detectTapGestures { pos ->
-                    val l = layout ?: return@detectTapGestures
+            .pointerInput(verses, strongMode) {
+                fun verseAt(pos: Offset): Pair<Int?, String?> {
+                    val l = layout ?: return null to null
                     val offset = l.getOffsetForPosition(pos)
-                    ranges.firstOrNull { offset in it.first }?.let { onToggle(it.second) }
+                    val strong = if (strongMode) hits.firstOrNull { offset in it.first }?.second else null
+                    return ranges.firstOrNull { offset in it.first }?.second to strong
                 }
+                detectTapGestures(
+                    onLongPress = { pos -> verseAt(pos).first?.let(onToggle) },
+                    onTap = { pos ->
+                        val (id, strong) = verseAt(pos)
+                        if (strong != null) onStrong(strong) else id?.let(onToggle)
+                    },
+                )
             },
     )
 }
@@ -637,7 +690,10 @@ private fun SelectionBar(selected: List<Int>, bookmarked: Boolean, onClear: () -
                 }
             }
             Spacer(Modifier.height(8.dp))
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
                 ActionButton(if (bookmarked) Icons.Rounded.BookmarkRemove else Icons.Outlined.BookmarkAdd, if (bookmarked) "Unsave" else "Save") {
                     app.user.toggleBookmarks(sorted); onClear()
                 }
@@ -646,6 +702,9 @@ private fun SelectionBar(selected: List<Int>, bookmarked: Boolean, onClear: () -
                 }
                 ActionButton(Icons.Outlined.Share, "Share") {
                     scope.launch { shareText(context, selectedText()) }
+                }
+                ActionButton(Icons.AutoMirrored.Outlined.CallSplit, "Cross refs") {
+                    nav.go(Routes.xrefs(sorted.first()))
                 }
                 ActionButton(Icons.Outlined.Translate, "Original") {
                     val id = sorted.first()
@@ -695,6 +754,12 @@ private fun QuickStyle(settings: ReaderSettings, onMore: () -> Unit) {
         LabeledSlider("Line spacing", settings.lineHeight, "%.2f".format(settings.lineHeight), 1.1f..2.4f) { v ->
             app.updateReader { it.copy(lineHeight = v) }
         }
+        QuickSwitch("Strong's numbers", "Tap a word to study the Hebrew or Greek behind it", settings.showStrongs) { v ->
+            app.updateReader { it.copy(showStrongs = v) }
+        }
+        QuickSwitch("Paragraph layout", "Off shows one verse per line", settings.layout == VerseLayout.PARAGRAPH) { v ->
+            app.updateReader { it.copy(layout = if (v) VerseLayout.PARAGRAPH else VerseLayout.VERSE_PER_LINE) }
+        }
         SectionTitle("Font")
         FontPicker(settings) { k -> app.updateReader { it.copy(font = k) } }
         SectionTitle("Colors")
@@ -705,4 +770,15 @@ private fun QuickStyle(settings: ReaderSettings, onMore: () -> Unit) {
             Text("All style options")
         }
     }
+}
+
+@Composable
+private fun QuickSwitch(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    androidx.compose.material3.ListItem(
+        headlineContent = { Text(title) },
+        supportingContent = { Text(subtitle) },
+        trailingContent = { androidx.compose.material3.Switch(checked = checked, onCheckedChange = onChange) },
+        colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = Modifier.clickable { onChange(!checked) },
+    )
 }

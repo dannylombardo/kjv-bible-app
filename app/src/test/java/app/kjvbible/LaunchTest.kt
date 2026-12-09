@@ -39,10 +39,28 @@ class LaunchTest {
         tap("Search")
         waitFor("Search all 31,102 verses", substring = true)
 
-        tap("Saved")
-        waitFor("Bookmarks (0)")
+        tap("Study")
+        waitFor("Concordance")
+        tap("Concordance")
+        waitFor("12,491 words", substring = true)
+        rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        waitFor("Strong's lexicon")
+        tap("Strong's lexicon")
+        waitFor("love (agape)")
+        tap("love (agape)")
+        waitFor("Translated in the KJV", substring = true)
+        rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        waitFor("Cross references")
+        tap("Cross references")
+        waitFor("related passages", substring = true)
+        rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
 
         tap("Style")
+        waitFor("Reading style")
+        tap("Font")
+        waitFor("JOHN 1", substring = true)
+        rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         waitFor("Reading style")
 
         tap("Home")

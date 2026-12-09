@@ -1,4 +1,4 @@
-name: Build APK
+name: Android build
 
 on:
   push:
@@ -26,28 +26,26 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Launch test (Robolectric)
-        run: ./gradlew --no-daemon testDebugUnitTest
+      - name: Launch test and release APK
+        run: ./gradlew --no-daemon testDebugUnitTest assembleRelease
 
-      - name: Build release APK
-        run: ./gradlew --no-daemon --stacktrace assembleRelease
-
-      - name: Rename APK
-        run: |
-          mkdir -p out
-          cp app/build/outputs/apk/release/app-release.apk "out/KJV-Bible-1.0.${{ github.run_number }}.apk"
-
-      - uses: actions/upload-artifact@v4
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
         with:
-          name: KJV-Bible-1.0.${{ github.run_number }}
-          path: out/*.apk
+          name: kjv-bible-apk
+          path: app/build/outputs/apk/release/*.apk
 
-      - name: Publish release
-        if: github.event_name != 'pull_request'
+      # Each main build replaces the "latest" release, so this link always serves the newest APK:
+      # https://github.com/dannylombardo/kjv-bible-app/releases/latest/download/kjv-bible.apk
+      - name: Publish APK to latest release
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v1.0.${{ github.run_number }}" out/*.apk \
-            --title "KJV Bible 1.0.${{ github.run_number }}" \
-            --notes "Download the APK below and open it on your phone to install or update. Built from ${GITHUB_SHA::7}." \
+          cp app/build/outputs/apk/release/app-release.apk kjv-bible.apk
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest kjv-bible.apk \
+            --title "KJV Bible (latest build)" \
+            --notes "Build ${{ github.run_number }} from ${GITHUB_SHA::7}. On your phone, tap kjv-bible.apk below to download it, then open it to install or update." \
+            --target "$GITHUB_SHA" \
             --latest

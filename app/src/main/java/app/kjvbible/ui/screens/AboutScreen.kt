@@ -43,8 +43,10 @@ fun AboutScreen() {
                 "STEP Bible (STEPBible.org), data by Tyndale House Cambridge. Licensed CC BY 4.0. " +
                     "github.com/STEPBible/STEPBible-Data. The Greek shown is the Textus Receptus wording that underlies the KJV.",
             )
+            Credit("Cross references", "OpenBible.info cross references, CC BY.")
+            Credit("Strong's numbers on KJV words", "Public domain KJV Strong's tagging, aligned from github.com/kaiserlik/kjv.")
             Credit("Place locations", "Based on OpenBible.info geocoding, via STEPBible TIPNR (CC BY 4.0).")
-            Credit("Map tiles", "© OpenStreetMap contributors (openstreetmap.org/copyright), shown with osmdroid (Apache 2.0).")
+            Credit("Map tiles", "© OpenStreetMap contributors (openstreetmap.org/copyright) © CARTO basemaps, shown with osmdroid (Apache 2.0).")
             Credit(
                 "Fonts",
                 "Literata, Lora, EB Garamond, Crimson Pro, Nunito, Inter and Atkinson Hyperlegible, all under the SIL Open Font License.",

@@ -46,7 +46,7 @@ class MainActivity : ComponentActivity() {
                 onDispose { }
             }
             KjvTheme(settings) {
-                AppRoot(app)
+                AppRoot(app, intent?.getStringExtra("route"))
                 CrashReport(app)
             }
         }

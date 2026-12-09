@@ -190,6 +190,98 @@ class BibleRepository(private val context: Context) {
         return verse(ids[idx.toInt()])
     }
 
+    /** Tokens for every verse of a chapter, keyed by verse number. */
+    suspend fun markup(book: Int, chapter: Int): Map<Int, List<Token>> {
+        val lo = verseId(book, chapter, 0)
+        val hi = verseId(book, chapter, 999)
+        return query("SELECT id,tokens FROM markup WHERE id BETWEEN ? AND ?", lo, hi) { c ->
+            verseOf(c.getInt(0)) to parseTokens(c.getString(1))
+        }.toMap()
+    }
+
+    suspend fun crossRefs(verseId: Int, limit: Int = 200): List<CrossRef> = query(
+        "SELECT x.to_start,x.to_end,x.votes,coalesce(v.text,'') FROM xrefs x LEFT JOIN verses v ON v.id=x.to_start " +
+            "WHERE x.from_id=? ORDER BY x.votes DESC LIMIT $limit",
+        verseId,
+    ) { CrossRef(it.getInt(0), it.getInt(1), it.getInt(2), it.getString(3)) }
+
+    fun rangeLabel(start: Int, end: Int): String {
+        if (start == end) return refLabel(start)
+        return if (bookOf(start) == bookOf(end) && chapterOf(start) == chapterOf(end)) {
+            "${refLabel(start)}–${verseOf(end)}"
+        } else if (bookOf(start) == bookOf(end)) {
+            "${refLabel(start)}–${chapterOf(end)}:${verseOf(end)}"
+        } else {
+            "${refLabel(start)} – ${refLabel(end)}"
+        }
+    }
+
+    suspend fun vocab(prefix: String, limit: Int = 300): List<VocabWord> {
+        val p = prefix.trim().lowercase()
+        return if (p.isEmpty()) {
+            query("SELECT word,count,verses FROM vocab ORDER BY word LIMIT $limit") { VocabWord(it.getString(0), it.getInt(1), it.getInt(2)) }
+        } else {
+            query(
+                "SELECT word,count,verses FROM vocab WHERE word >= ? AND word < ? ORDER BY word LIMIT $limit",
+                p, p + "\uffff",
+            ) { VocabWord(it.getString(0), it.getInt(1), it.getInt(2)) }
+        }
+    }
+
+    suspend fun vocabWord(word: String): VocabWord? = query(
+        "SELECT word,count,verses FROM vocab WHERE word=?", word.lowercase(),
+    ) { VocabWord(it.getString(0), it.getInt(1), it.getInt(2)) }.firstOrNull()
+
+    /** Every verse containing an exact English word. */
+    suspend fun wordVerses(word: String): List<Verse> {
+        val w = word.lowercase().replace(Regex("[^a-z']"), "")
+        if (w.isEmpty()) return emptyList()
+        return query(
+            "SELECT v.book,v.chapter,v.verse,v.text FROM verses_fts f JOIN verses v ON v.id=f.docid " +
+                "WHERE verses_fts MATCH ? ORDER BY v.id",
+            "\"$w\"",
+        ) { it.toVerse() }.filter { v -> Regex("\\b${Regex.escape(w)}\\b", RegexOption.IGNORE_CASE).containsMatchIn(v.text) }
+    }
+
+    /** Strong's numbers the KJV used for an English word, most frequent first. */
+    suspend fun strongsForWord(word: String): List<Pair<String, Int>> = query(
+        "SELECT strong,count(*) n FROM kjv_strongs WHERE english=? COLLATE NOCASE GROUP BY strong ORDER BY n DESC LIMIT 30",
+        word,
+    ) { it.getString(0) to it.getInt(1) }
+
+    /** How the KJV translated a Strong's number. */
+    suspend fun renderings(strong: String): List<Rendering> = query(
+        "SELECT lower(english) e,count(*) n FROM kjv_strongs WHERE strong=? AND english<>'' GROUP BY e ORDER BY n DESC",
+        baseStrong(strong),
+    ) { Rendering(it.getString(0), it.getInt(1)) }
+
+    /** Every KJV verse where a Strong's number occurs, with the English words used. */
+    suspend fun strongsHits(strong: String): List<Hit> {
+        val rows = query(
+            "SELECT k.verse_id,k.english,v.book,v.chapter,v.verse,v.text FROM kjv_strongs k JOIN verses v ON v.id=k.verse_id " +
+                "WHERE k.strong=? ORDER BY k.verse_id",
+            baseStrong(strong),
+        ) { Triple(it.getInt(0), it.getString(1), Verse(it.getInt(2), it.getInt(3), it.getInt(4), it.getString(5))) }
+        val out = LinkedHashMap<Int, Pair<Verse, MutableSet<String>>>()
+        rows.forEach { (id, eng, v) -> out.getOrPut(id) { v to mutableSetOf() }.second += eng.lowercase() }
+        return out.values.map { Hit(it.first, it.second) }
+    }
+
+    suspend fun searchLexicon(raw: String, limit: Int = 150): List<LexEntry> {
+        val q = raw.trim()
+        if (q.isEmpty()) return emptyList()
+        val num = Regex("^([HhGg])\\s*0*(\\d{1,4})$").find(q)
+        if (num != null) {
+            val key = num.groupValues[1].uppercase() + num.groupValues[2].padStart(4, '0')
+            return listOfNotNull(lexicon(key))
+        }
+        return query(
+            "SELECT strong,lemma,translit,morph,gloss,definition FROM lexicon WHERE length(strong)=5 AND " +
+                "(gloss LIKE ? OR translit LIKE ? OR lemma LIKE ?) ORDER BY (gloss LIKE ?) DESC, length(gloss) LIMIT $limit",
+            "%$q%", "%$q%", "%$q%", "$q%",
+        ) { LexEntry(it.getString(0), it.getString(1), it.getString(2), it.getString(3), it.getString(4), it.getString(5)) }
+    }
+
     suspend fun attribution(): String = query("SELECT value FROM meta WHERE key='attribution'") { it.getString(0) }
         .firstOrNull().orEmpty()
 
@@ -221,6 +313,20 @@ class BibleRepository(private val context: Context) {
                 }
             }
             return if (parts.isEmpty()) null else parts.joinToString(" ")
+        }
+
+        const val TAG_SEP = '\u001f'
+        const val ITALIC = '\u001e'
+
+        fun baseStrong(s: String): String = Regex("^[HG]\\d{4}").find(s)?.value
+            ?: Regex("^([HG])(\\d+)").find(s)?.let { it.groupValues[1] + it.groupValues[2].padStart(4, '0') }
+            ?: s
+
+        fun parseTokens(raw: String): List<Token> = raw.split(' ').filter { it.isNotEmpty() }.map { t ->
+            val italic = t.startsWith(ITALIC)
+            val body = if (italic) t.substring(1) else t
+            val i = body.indexOf(TAG_SEP)
+            if (i < 0) Token(body, emptyList(), italic) else Token(body.substring(0, i), body.substring(i + 1).split(','), italic)
         }
 
         private val DAILY_VERSES = intArrayOf(

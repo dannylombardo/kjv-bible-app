@@ -6,7 +6,11 @@ The asset must not end in .gz: the Android build silently un-gzips and renames s
 Sources (download first, see tools/README.md):
   --kjv   scrollmapper bible_databases formats/json/KJV.json (public domain)
   --step  a clone of github.com/STEPBible/STEPBible-Data (CC BY 4.0, Tyndale House / STEPBible.org)
+  --kjv-tags  folder of github.com/kaiserlik/kjv book files (KJV with Strong's tags and italics);
+              the tags are aligned onto the --kjv text, which stays the displayed text
+  --xrefs  scrollmapper sources/extras/cross_references.txt (openbible.info, CC BY)
 """
+import difflib
 import argparse, glob, gzip, json, os, re, shutil, sqlite3
 
 BOOKS = [  # (step code, display name, short name)
@@ -57,6 +61,12 @@ CREATE TABLE place_refs(place INTEGER NOT NULL, book INTEGER NOT NULL, chapter I
 CREATE INDEX place_refs_ref ON place_refs(book, chapter, verse);
 CREATE INDEX place_refs_place ON place_refs(place);
 CREATE VIRTUAL TABLE verses_fts USING fts4(content="verses", text);
+CREATE TABLE markup(id INTEGER PRIMARY KEY, tokens TEXT NOT NULL);
+CREATE TABLE kjv_strongs(strong TEXT NOT NULL, verse_id INTEGER NOT NULL, english TEXT NOT NULL);
+CREATE INDEX kjv_strongs_strong ON kjv_strongs(strong, verse_id);
+CREATE TABLE vocab(word TEXT PRIMARY KEY, count INTEGER NOT NULL, verses INTEGER NOT NULL);
+CREATE TABLE xrefs(from_id INTEGER NOT NULL, to_start INTEGER NOT NULL, to_end INTEGER NOT NULL, votes INTEGER NOT NULL);
+CREATE INDEX xrefs_from ON xrefs(from_id, votes);
 """
 
 
@@ -73,6 +83,114 @@ def load_kjv(db, path):
                            (bid * 1000000 + c["chapter"] * 1000 + v["verse"], bid, c["chapter"],
                             v["verse"], v["text"].strip()))
     db.execute("INSERT INTO verses_fts(verses_fts) VALUES('rebuild')")
+
+
+OSIS = ["Gen", "Exod", "Lev", "Num", "Deut", "Josh", "Judg", "Ruth", "1Sam", "2Sam", "1Kgs", "2Kgs",
+        "1Chr", "2Chr", "Ezra", "Neh", "Esth", "Job", "Ps", "Prov", "Eccl", "Song", "Isa", "Jer", "Lam",
+        "Ezek", "Dan", "Hos", "Joel", "Amos", "Obad", "Jonah", "Mic", "Nah", "Hab", "Zeph", "Hag", "Zech",
+        "Mal", "Matt", "Mark", "Luke", "John", "Acts", "Rom", "1Cor", "2Cor", "Gal", "Eph", "Phil", "Col",
+        "1Thess", "2Thess", "1Tim", "2Tim", "Titus", "Phlm", "Heb", "Jas", "1Pet", "2Pet", "1John", "2John",
+        "3John", "Jude", "Rev"]
+OSIS_ID = {b: i + 1 for i, b in enumerate(OSIS)}
+TAG_SEP, ITALIC = "\u001f", "\u001e"
+
+
+def strong_key(s):
+    """H430 -> H0430, G26 -> G0026 (the lexicon's base keys)."""
+    return s[0] + s[1:].zfill(4)
+
+
+def load_tags(db, folder):
+    """Aligns kaiserlik's Strong's tags and italics onto the canonical KJV words."""
+    rx = re.compile(r'"([1-3]?[A-Za-z]{2,3})\|(\d+)\|(\d+)"\s*:\s*\{\s*"en"\s*:\s*"((?:[^"\\]|\\.)*)"')
+    order = [list(b.values())[0] for b in json.load(open(os.path.join(folder, "books.json")))["books"]]
+    tagged = {}
+    for f in glob.glob(os.path.join(folder, "*.json")):
+        for m in rx.finditer(open(f, encoding="utf-8").read()):
+            tagged[(m.group(1), int(m.group(2)), int(m.group(3)))] = json.loads('"' + m.group(4) + '"')
+
+    def ktoks(t):
+        t = re.sub(r"\[\[.*?\]\]", "", t)
+        out, ital = [], False
+        for part in re.split(r"(<em>|</em>|\s+)", t):
+            if part == "<em>":
+                ital = True
+            elif part == "</em>":
+                ital = False
+            elif part and not part.isspace():
+                tags = re.findall(r"\[([HG]\d+)\]", part)
+                w = re.sub(r"\[[HG]\d+\]", "", part)
+                if not w:
+                    if out:
+                        out[-1][1].extend(tags)
+                else:
+                    out.append([w, tags, ital])
+        return out
+
+    norm = lambda w: re.sub(r"[^a-z0-9]", "", w.lower())
+    rows, srows = [], []
+    for vid, book, ch, vs, text in db.execute("SELECT id,book,chapter,verse,text FROM verses ORDER BY id").fetchall():
+        kt = ktoks(tagged.get((order[book - 1], ch, vs), ""))
+        words = text.split()
+        sm = difflib.SequenceMatcher(None, [norm(x[0]) for x in kt], [norm(w) for w in words], autojunk=False)
+        info = [([], False)] * len(words)
+        for blk in sm.get_matching_blocks():
+            for i in range(blk.size):
+                k = kt[blk.a + i]
+                info[blk.b + i] = (k[1], k[2])
+        toks = []
+        for w, (tags, ital) in zip(words, info):
+            if w.startswith("[") or w.endswith("]"):
+                ital = True
+                w = w.strip("[]")
+            keys = [strong_key(t) for t in tags]
+            toks.append((ITALIC if ital else "") + w + (TAG_SEP + ",".join(keys) if keys else ""))
+            clean = re.sub(r"[^A-Za-z'-]", "", w).strip("'-")
+            for k in keys:
+                srows.append((k, vid, clean))
+        rows.append((vid, " ".join(toks)))
+    db.executemany("INSERT INTO markup VALUES(?,?)", rows)
+    db.executemany("INSERT INTO kjv_strongs VALUES(?,?,?)", srows)
+    # Displayed text drops the [brackets] the source uses for one italic word.
+    db.execute("UPDATE verses SET text=replace(replace(text,'[',''),']','') WHERE text LIKE '%[%'")
+    db.execute("INSERT INTO verses_fts(verses_fts) VALUES('rebuild')")
+    return len(srows)
+
+
+def load_vocab(db):
+    counts, verses = {}, {}
+    for (text,) in db.execute("SELECT text FROM verses"):
+        seen = set()
+        for w in re.findall(r"[A-Za-z]+(?:'[A-Za-z]+)?", text):
+            w = w.lower()
+            counts[w] = counts.get(w, 0) + 1
+            if w not in seen:
+                seen.add(w)
+                verses[w] = verses.get(w, 0) + 1
+    db.executemany("INSERT INTO vocab VALUES(?,?,?)", [(w, c, verses[w]) for w, c in counts.items()])
+    return len(counts)
+
+
+def load_xrefs(db, path):
+    def ref(r):
+        m = re.match(r"^([1-3]?[A-Za-z]+)\.(\d+)\.(\d+)$", r)
+        if not m or m.group(1) not in OSIS_ID:
+            return None
+        return OSIS_ID[m.group(1)] * 1000000 + int(m.group(2)) * 1000 + int(m.group(3))
+
+    rows = []
+    for line in open(path, encoding="utf-8"):
+        c = line.rstrip("\n").split("\t")
+        if len(c) < 3 or not c[2].lstrip("-").isdigit() or int(c[2]) < 1:
+            continue
+        a = ref(c[0])
+        parts = c[1].split("-")
+        b = ref(parts[0])
+        e = ref(parts[-1]) if len(parts) > 1 else b
+        if a and b and e:
+            rows.append((a, b, e, int(c[2])))
+    db.executemany("INSERT INTO xrefs VALUES(?,?,?,?)", rows)
+    return len(rows)
 
 
 def main_strong(field):
@@ -151,6 +269,9 @@ def load_lexicon(db, step):
                        (c[0].strip(), c[3].strip(), c[4].strip(), c[5].strip(), c[6].strip(),
                         clean_html(c[7])))
             n += 1
+    # Make every plain Strong's number (H1121) resolvable, using its first extended entry.
+    db.execute("INSERT OR IGNORE INTO lexicon SELECT substr(strong,1,5),lemma,translit,morph,gloss,definition "
+               "FROM lexicon WHERE length(strong)>5 ORDER BY strong")
     return n
 
 
@@ -216,6 +337,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--kjv", required=True)
     ap.add_argument("--step", required=True)
+    ap.add_argument("--kjv-tags", required=True)
+    ap.add_argument("--xrefs", required=True)
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     tmp = a.out + ".tmp.db"
@@ -227,10 +350,15 @@ def main():
     nw = load_words(db, a.step)
     nl = load_lexicon(db, a.step)
     np_ = load_places(db, a.step)
+    nt = load_tags(db, a.kjv_tags)
+    nv = load_vocab(db)
+    nx = load_xrefs(db, a.xrefs)
+    print(f"kjv strongs tags={nt} vocab={nv} xrefs={nx}")
     db.executemany("INSERT INTO meta VALUES(?,?)", [
-        ("schema_version", "1"),
+        ("schema_version", "2"),
         ("attribution", "KJV text: public domain. Hebrew/Greek, lexicon and places: STEPBible.org "
-                        "(Tyndale House Cambridge), CC BY 4.0, https://github.com/STEPBible/STEPBible-Data"),
+                        "(Tyndale House Cambridge), CC BY 4.0, https://github.com/STEPBible/STEPBible-Data. "
+                        "Cross references: OpenBible.info, CC BY. KJV Strong's tagging: public domain."),
     ])
     db.commit()
     db.execute("PRAGMA user_version=1")

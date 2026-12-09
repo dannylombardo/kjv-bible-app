@@ -36,6 +36,8 @@ data class ReaderSettings(
     val originalScale: Float = 1.25f,
     val showTranslit: Boolean = true,
     val dropCap: Boolean = true,
+    val showStrongs: Boolean = false,
+    val showItalics: Boolean = true,
 )
 
 @Immutable
@@ -59,6 +61,8 @@ class SettingsRepository(private val context: Context) {
         val originalScale = floatPreferencesKey("original_scale")
         val showTranslit = booleanPreferencesKey("show_translit")
         val dropCap = booleanPreferencesKey("drop_cap")
+        val showStrongs = booleanPreferencesKey("show_strongs")
+        val showItalics = booleanPreferencesKey("show_italics")
         val lastBook = intPreferencesKey("last_book")
         val lastChapter = intPreferencesKey("last_chapter")
         val lastVerse = intPreferencesKey("last_verse")
@@ -83,6 +87,8 @@ class SettingsRepository(private val context: Context) {
             originalScale = p[K.originalScale] ?: d.originalScale,
             showTranslit = p[K.showTranslit] ?: d.showTranslit,
             dropCap = p[K.dropCap] ?: d.dropCap,
+            showStrongs = p[K.showStrongs] ?: d.showStrongs,
+            showItalics = p[K.showItalics] ?: d.showItalics,
         )
     }
 
@@ -110,6 +116,8 @@ class SettingsRepository(private val context: Context) {
                 originalScale = p[K.originalScale] ?: d.originalScale,
                 showTranslit = p[K.showTranslit] ?: d.showTranslit,
                 dropCap = p[K.dropCap] ?: d.dropCap,
+                showStrongs = p[K.showStrongs] ?: d.showStrongs,
+                showItalics = p[K.showItalics] ?: d.showItalics,
             )
             val n = transform(cur)
             p[K.font] = n.font
@@ -128,6 +136,8 @@ class SettingsRepository(private val context: Context) {
             p[K.originalScale] = n.originalScale
             p[K.showTranslit] = n.showTranslit
             p[K.dropCap] = n.dropCap
+            p[K.showStrongs] = n.showStrongs
+            p[K.showItalics] = n.showItalics
         }
     }
 

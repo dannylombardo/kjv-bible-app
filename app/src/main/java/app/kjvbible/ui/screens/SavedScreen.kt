@@ -21,6 +21,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DriveFileRenameOutline
@@ -52,15 +53,16 @@ import app.kjvbible.ui.theme.HighlightColors
 import kotlinx.coroutines.launch
 
 @Composable
-fun SavedScreen() = BibleReady { SavedContent() }
+fun SavedScreen(initialTab: Int = 0) = BibleReady { SavedContent(initialTab) }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SavedContent() {
+private fun SavedContent(initialTab: Int) {
     val app = LocalApp.current
     val bookmarks by app.user.bookmarks.collectAsStateWithLifecycle()
     val highlights by app.user.highlights.collectAsStateWithLifecycle()
-    val pager = rememberPagerState { 2 }
+    val pager = rememberPagerState(initialPage = initialTab) { 2 }
+    val nav = LocalNavigator.current
     val scope = rememberCoroutineScope()
 
     val bookmarkVerses by produceState(emptyList<Verse>(), bookmarks) {
@@ -73,7 +75,10 @@ private fun SavedContent() {
     }
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        Text("Saved", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(start = 20.dp, top = 16.dp, bottom = 8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 4.dp)) {
+            IconButton(onClick = { nav.back() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
+            Text("Saved & highlighted", style = MaterialTheme.typography.headlineSmall)
+        }
         PrimaryTabRow(selectedTabIndex = pager.currentPage, containerColor = MaterialTheme.colorScheme.background) {
             Tab(selected = pager.currentPage == 0, onClick = { scope.launch { pager.animateScrollToPage(0) } },
                 text = { Text("Bookmarks (${bookmarks.size})") })
@@ -104,7 +109,7 @@ private fun VerseList(
 ) {
     val app = LocalApp.current
     val nav = LocalNavigator.current
-    val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 96.dp
+    val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 24.dp
     if (verses.isEmpty()) {
         Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
