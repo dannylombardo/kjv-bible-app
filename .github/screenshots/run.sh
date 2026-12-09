@@ -102,8 +102,9 @@ if [ -s model.litertlm ]; then
   adb push model.litertlm /sdcard/Android/data/$PKG/files/models/qwen3-1.7b.litertlm > /dev/null && echo pushed >> shots/models.txt
   adb shell cmd uimode night no
   adb shell cat /proc/cpuinfo | grep -c processor >> shots/models.txt || true
-  ask "20-ask-blood" "Why do modern versions take the blood out of Colossians 1:14?" 480 cpu
-  ask "21-ask-word" "What does conversation mean in Philippians 1:27?" 300 cpu
+  # The emulator's processor is far too slow to answer within minutes (ai-bench.yml times the model on a plain runner
+  # instead), so only check that the model loads and the question gets its verses.
+  ask "20-ask-blood" "Why do modern versions take the blood out of Colossians 1:14?" 120 cpu
 fi
 
 # Check the study assistant's model downloads are reachable without a Hugging Face login.

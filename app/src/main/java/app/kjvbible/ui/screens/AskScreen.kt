@@ -471,7 +471,7 @@ private fun ChatBubble(item: ChatItem) {
                     item.error != null -> Text(item.error!!, color = MaterialTheme.colorScheme.error)
                     item.answer.isEmpty() && !item.done -> {
                         Text(
-                            if (item.grounding == null) "Looking up verses…" else "Reading ${item.grounding!!.verses.size} verses…",
+                            if (item.grounding == null) "Looking up verses…" else "Reading ${item.grounding!!.verses.size} verses… the first words can take up to a minute",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(Modifier.height(8.dp))
