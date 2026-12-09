@@ -50,7 +50,9 @@ import app.kjvbible.ui.LocalApp
 import app.kjvbible.ui.LocalNavigator
 import app.kjvbible.ui.Routes
 import app.kjvbible.ui.components.BibleReady
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -139,7 +141,7 @@ private fun PlansContent() {
                         val sizes = app.bible.chapterSizes()
                         val days = PlanBuilder.template(t, app.bible.books, app.bible.chapters) { sizes[it] ?: 25 }
                         val id = app.user.addPlan(t.title, t.about, LocalDate.now().toEpochDay(), days)
-                        nav.go(Routes.plan(id))
+                        withContext(Dispatchers.Main.immediate) { nav.go(Routes.plan(id)) }
                     }
                 }) { Text("Start") }
             },
@@ -508,8 +510,10 @@ private fun PlanCreateContent() {
                                 }
                                 val start = LocalDate.now().toEpochDay() + if (startTomorrow) 1 else 0
                                 val id = app.user.addPlan(title, about, start, build())
-                                nav.back()
-                                nav.go(Routes.plan(id))
+                                withContext(Dispatchers.Main.immediate) {
+                                    nav.back()
+                                    nav.go(Routes.plan(id))
+                                }
                             }
                         },
                         modifier = Modifier.fillMaxWidth().height(52.dp),
