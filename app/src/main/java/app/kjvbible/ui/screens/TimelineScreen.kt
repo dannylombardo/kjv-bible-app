@@ -480,7 +480,7 @@ private fun TimelineChart(all: List<TimelineItem>, focus: TimelineItem?, onPick:
                                 if (dragging && !pinched && abs(v) > 150f) {
                                     motion = scope.launch {
                                         var last = 0f
-                                        animateDecay(0f, v, FloatExponentialDecaySpec(frictionMultiplier = 0.9f)) { value, _ ->
+                                        animateDecay(0f, v, FloatExponentialDecaySpec(frictionMultiplier = 1.2f)) { value, _ ->
                                             viewStart -= (value - last) / ppy
                                             last = value
                                             clamp()
