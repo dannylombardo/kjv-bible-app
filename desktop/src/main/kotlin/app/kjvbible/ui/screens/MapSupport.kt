@@ -65,6 +65,7 @@ object MapSupport {
 
 private object VulkanProbe {
     fun works(): Boolean {
+        // Run before any window exists, so the map engine hasn't loaded Vulkan yet.
         org.lwjgl.vulkan.VK.create()
         try {
             org.lwjgl.system.MemoryStack.stackPush().use { st ->

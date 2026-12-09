@@ -1,3 +1,5 @@
+import java.util.zip.ZipOutputStream
+import java.util.zip.ZipEntry
 import java.util.TreeMap
 import java.util.zip.ZipFile
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
@@ -126,10 +128,67 @@ fun osClassifier(): String {
     }
 }
 
+// Native libraries in third-party jars come for every OS (skiko alone has six 11-20 MB copies). Each
+// installer keeps only its own OS's x64 copies, through an artifact transform on the runtime classpath.
+val nativeExt = Regex("""\.(so|dll|dylib|jnilib)(\.sha256)?$|\.so\.""")
+fun isNative(name: String) = nativeExt.containsMatchIn(name.lowercase())
+
+val nativesStripped: Attribute<Boolean> = Attribute.of("kjv.nativesStripped", Boolean::class.javaObjectType)
 dependencies {
+    attributesSchema { attribute(nativesStripped) }
+    artifactTypes.getByName("jar") { attributes.attribute(nativesStripped, false) }
+    registerTransform(StripForeignNatives::class) {
+        from.attribute(nativesStripped, false).attribute(ArtifactTypeDefinition.ARTIFACT_TYPE_ATTRIBUTE, "jar")
+        to.attribute(nativesStripped, true).attribute(ArtifactTypeDefinition.ARTIFACT_TYPE_ATTRIBUTE, "jar")
+        parameters { os.set(osClassifier().substringBefore('-')) }
+    }
+}
+configurations.runtimeClasspath { attributes.attribute(nativesStripped, true) }
+
+val iconsFull: Configuration by configurations.creating { isTransitive = false }
+val slimIconsJar = layout.buildDirectory.file("slim/material-icons-used.jar")
+
+// Copies just the icon classes the compiled app refers to out of material-icons-extended.
+val slimIcons = tasks.register("slimIcons") {
+    val classes = layout.buildDirectory.dir("classes")
+    dependsOn("compileKotlin", "compileJava")
+    inputs.files(iconsFull)
+    inputs.dir(classes)
+    outputs.file(slimIconsJar)
+    doLast {
+        val ref = Regex("androidx/compose/material/icons/[A-Za-z0-9_/]+Kt")
+        val used = HashSet<String>()
+        classes.get().asFile.walkTopDown().filter { it.name.endsWith(".class") }.forEach { f ->
+            ref.findAll(String(f.readBytes(), Charsets.ISO_8859_1)).forEach { used += it.value }
+        }
+        val out = slimIconsJar.get().asFile
+        out.parentFile.mkdirs()
+        var kept = 0
+        ZipFile(iconsFull.singleFile).use { z ->
+            ZipOutputStream(out.outputStream()).use { zo ->
+                z.entries().asSequence().filter { e ->
+                    val n = e.name
+                    !e.isDirectory && (!n.endsWith(".class") || n.substringBefore('$').removeSuffix(".class") in used)
+                }.forEach { e ->
+                    zo.putNextEntry(ZipEntry(e.name))
+                    z.getInputStream(e).use { it.copyTo(zo) }
+                    zo.closeEntry()
+                    if (e.name.endsWith(".class")) kept++
+                }
+            }
+        }
+        println("slimIcons: ${used.size} icons referenced, kept $kept classes, ${out.length() / 1024} KB")
+    }
+}
+
+dependencies {
+    iconsFull("org.jetbrains.compose.material:material-icons-extended-desktop:1.7.3")
     implementation(compose.desktop.currentOs)
     implementation(compose.material3)
-    implementation("org.jetbrains.compose.material:material-icons-extended:1.7.3")
+    // The full icon set is 38 MB; the app ships only the icons it uses (see slimIcons below).
+    compileOnly("org.jetbrains.compose.material:material-icons-extended:1.7.3")
+    runtimeOnly(files(slimIconsJar).builtBy(slimIcons))
+    runtimeOnly("org.jetbrains.compose.material:material-icons-core:1.7.3")
     implementation("org.jetbrains.compose.ui:ui-backhandler:1.13.0")
     implementation("org.jetbrains.androidx.navigation:navigation-compose:2.10.0")
     implementation("org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose:2.11.0")
@@ -208,22 +267,17 @@ tasks.register("printRuntimeSizes") {
 }
 
 // Prints what is inside the largest jars (to decide what can be left out per OS).
+// Lists the native libraries left in the app's jars and the largest jars (to check the per-OS trimming).
 tasks.register("printJarContents") {
     doLast {
-        configurations["runtimeClasspath"].resolve().filter { it.length() > 10_000_000 }.forEach { jar ->
-            println("== ${jar.name}")
-            val sizes = TreeMap<String, Long>()
+        val jars = configurations["runtimeClasspath"].resolve()
+        println("runtime jars: %.1f MB".format(jars.sumOf { it.length() } / 1e6))
+        jars.sortedByDescending { it.length() }.take(12).forEach { println("%8.1f MB  %s".format(it.length() / 1e6, it.name)) }
+        jars.filter { it.name.endsWith(".jar") }.forEach { jar ->
             ZipFile(jar).use { z ->
-                z.entries().asSequence().forEach { e ->
-                    val parts = e.name.split('/')
-                    val key = parts.take(minOf(parts.size - 1, 3)).joinToString("/").ifEmpty { "(root)" }
-                    sizes[key] = (sizes[key] ?: 0L) + e.compressedSize
-                }
+                z.entries().asSequence().filter { isNative(it.name) && it.size > 100_000 }
+                    .forEach { println("   native %6.1f MB  %s!%s".format(it.size / 1e6, jar.name, it.name)) }
             }
-            sizes.entries.sortedByDescending { it.value }.take(25).forEach { (k, v) -> println("%8.1f MB  %s".format(v / 1e6, k)) }
         }
-        configurations["runtimeClasspath"].resolvedConfiguration.firstLevelModuleDependencies
-            .filter { it.moduleName.startsWith("litertlm") }
-            .forEach { d -> println("litertlm deps: " + d.children.joinToString { it.name }) }
     }
 }
