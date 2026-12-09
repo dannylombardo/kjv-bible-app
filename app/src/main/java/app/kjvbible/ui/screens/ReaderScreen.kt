@@ -1,5 +1,7 @@
 package app.kjvbible.ui.screens
 
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.automirrored.outlined.CompareArrows
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Button
@@ -737,6 +739,13 @@ private fun SelectionBar(selected: List<Int>, bookmarked: Boolean, onClear: () -
                 }
                 ActionButton(Icons.Outlined.Share, "Share") {
                     scope.launch { shareText(context, selectedText()) }
+                }
+                ActionButton(Icons.Outlined.AutoAwesome, "Ask") {
+                    nav.go(Routes.ask(sorted.first()))
+                }
+                ActionButton(Icons.AutoMirrored.Outlined.CompareArrows, "Compare") {
+                    val id = sorted.first()
+                    nav.go(Routes.compare(bookOf(id), chapterOf(id), verseOf(id)))
                 }
                 ActionButton(Icons.AutoMirrored.Outlined.CallSplit, "Cross refs") {
                     nav.go(Routes.xrefs(sorted.first()))

@@ -26,6 +26,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.CallSplit
 import androidx.compose.material.icons.outlined.Bookmarks
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.automirrored.outlined.CompareArrows
 import androidx.compose.material.icons.outlined.BorderColor
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.Spellcheck
@@ -94,6 +97,15 @@ private fun StudyContent() {
     }
 
     val cards = listOf(
+        StudyCard("Ask", "Your offline study assistant: questions, verses, places", Icons.Outlined.AutoAwesome, { MaterialTheme.colorScheme.primary }) {
+            nav.go(Routes.ask())
+        },
+        StudyCard("Defending the KJV", "History, manuscripts, and what modern versions change", Icons.Outlined.Shield, { MaterialTheme.colorScheme.error }) {
+            nav.go(Routes.DEFENSE)
+        },
+        StudyCard("Compare versions", "KJV beside the BSB or ASV, ${bible.refLabel(pos.book, pos.chapter)}", Icons.AutoMirrored.Outlined.CompareArrows, { MaterialTheme.colorScheme.secondary }) {
+            nav.go(Routes.compare(pos.book, pos.chapter, 0))
+        },
         StudyCard("Concordance", "Every word in the KJV and every verse it's in", Icons.Outlined.Spellcheck, { MaterialTheme.colorScheme.primary }) {
             nav.go(Routes.concordance(""))
         },
@@ -147,13 +159,13 @@ private fun StudyContent() {
                 )
             }
         }
-        items(cards, span = { if (it.title == "Concordance") GridItemSpan(2) else GridItemSpan(1) }) { c ->
+        items(cards, span = { if (it.title == "Concordance" || it.title == "Ask") GridItemSpan(2) else GridItemSpan(1) }) { c ->
             val tint = c.tint()
             Surface(
                 onClick = c.onClick,
                 shape = RoundedCornerShape(24.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                modifier = Modifier.fillMaxWidth().height(if (c.title == "Concordance") 120.dp else 136.dp),
+                modifier = Modifier.fillMaxWidth().height(if (c.title == "Concordance" || c.title == "Ask") 120.dp else 136.dp),
             ) {
                 Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
                     Box(

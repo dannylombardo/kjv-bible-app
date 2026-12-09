@@ -67,6 +67,10 @@ CREATE INDEX kjv_strongs_strong ON kjv_strongs(strong, verse_id);
 CREATE TABLE vocab(word TEXT PRIMARY KEY, count INTEGER NOT NULL, verses INTEGER NOT NULL);
 CREATE TABLE xrefs(from_id INTEGER NOT NULL, to_start INTEGER NOT NULL, to_end INTEGER NOT NULL, votes INTEGER NOT NULL);
 CREATE INDEX xrefs_from ON xrefs(from_id, votes);
+CREATE TABLE versions(id INTEGER PRIMARY KEY, code TEXT NOT NULL, name TEXT NOT NULL, about TEXT NOT NULL);
+CREATE TABLE alt(version INTEGER NOT NULL, id INTEGER NOT NULL, text TEXT NOT NULL, PRIMARY KEY(version, id)) WITHOUT ROWID;
+CREATE TABLE keydiff(version INTEGER NOT NULL, id INTEGER NOT NULL, words TEXT NOT NULL, missing INTEGER NOT NULL);
+CREATE INDEX keydiff_v ON keydiff(version, id);
 """
 
 
@@ -212,6 +216,61 @@ def load_vocab(db):
                 verses[w] = verses.get(w, 0) + 1
     db.executemany("INSERT INTO vocab VALUES(?,?,?)", [(w, c, verses[w]) for w, c in counts.items()])
     return len(counts)
+
+
+VERSIONS = [
+    (1, "BSB", "Berean Standard Bible",
+     "2023. Translated from the modern critical Greek text (Nestle-Aland / UBS), the same text family behind the NIV, ESV, "
+     "NASB and CSB. Public domain."),
+    (2, "ASV", "American Standard Version",
+     "1901. The American edition of the Revised Version of 1881, the first English Bible built on the Westcott and Hort "
+     "Greek text. Public domain."),
+]
+KEY_WORDS = ["god", "lord", "jesus", "christ", "blood", "son", "father", "spirit", "begotten", "firstborn",
+             "virgin", "hell", "cross", "repent", "faith", "lucifer", "sin", "sins", "saved"]
+
+
+def key_counts(text, version):
+    words = re.findall(r"[a-z]+", text.lower().replace("-", ""))
+    out = {}
+    for w in words:
+        if w == "ghost":
+            w = "spirit"
+        if w == "jehovah" and version == "ASV":
+            w = "lord"
+        if w in KEY_WORDS:
+            out[w] = out.get(w, 0) + 1
+    return out
+
+
+def load_versions(db, folder):
+    kjv = dict(db.execute("SELECT id, text FROM verses").fetchall())
+    rows, diffs = [], []
+    for vid, code, name, about in VERSIONS:
+        db.execute("INSERT INTO versions VALUES(?,?,?,?)", (vid, code, name, about))
+        data = json.load(open(os.path.join(folder, code + ".json"), encoding="utf-8"))["books"]
+        seen = set()
+        for i, b in enumerate(data):
+            for c in b["chapters"]:
+                for v in c["verses"]:
+                    id_ = (i + 1) * 1000000 + c["chapter"] * 1000 + v["verse"]
+                    t = re.sub(r"\s+", " ", v["text"]).strip()
+                    seen.add(id_)
+                    rows.append((vid, id_, t))
+                    if id_ in kjv:
+                        if not t:
+                            diffs.append((vid, id_, "", 1))
+                            continue
+                        a, o = key_counts(kjv[id_], "KJV"), key_counts(t, code)
+                        lost = [w for w in KEY_WORDS if a.get(w, 0) > o.get(w, 0)]
+                        if lost:
+                            diffs.append((vid, id_, ",".join(lost), 0))
+        for id_ in kjv:
+            if id_ not in seen:
+                diffs.append((vid, id_, "", 1))
+    db.executemany("INSERT OR REPLACE INTO alt VALUES(?,?,?)", rows)
+    db.executemany("INSERT INTO keydiff VALUES(?,?,?,?)", diffs)
+    return len(rows), len(diffs)
 
 
 def load_xrefs(db, path):
@@ -382,6 +441,7 @@ def main():
     ap.add_argument("--step", required=True)
     ap.add_argument("--kjv-tags", required=True)
     ap.add_argument("--xrefs", required=True)
+    ap.add_argument("--versions", required=True, help="folder with BSB.json and ASV.json (scrollmapper format)")
     ap.add_argument("--redletter", help="OSIS KJV with <q who=\"Jesus\"> markup")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
@@ -403,12 +463,13 @@ def main():
     nt = load_tags(db, a.kjv_tags, a.redletter)
     nv = load_vocab(db)
     nx = load_xrefs(db, a.xrefs)
+    print("versions (rows, key differences):", load_versions(db, a.versions))
     print(f"kjv strongs tags={nt} vocab={nv} xrefs={nx}")
     db.executemany("INSERT INTO meta VALUES(?,?)", [
         ("schema_version", "2"),
         ("attribution", "KJV text: public domain. Hebrew/Greek, lexicon and places: STEPBible.org "
                         "(Tyndale House Cambridge), CC BY 4.0, https://github.com/STEPBible/STEPBible-Data. "
-                        "Cross references: OpenBible.info, CC BY. KJV Strong's tagging: public domain."),
+                        "Cross references: OpenBible.info, CC BY. Berean Standard Bible and ASV: public domain. KJV Strong's tagging: public domain."),
     ])
     db.commit()
     db.execute("PRAGMA user_version=1")

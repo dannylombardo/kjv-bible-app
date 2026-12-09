@@ -87,7 +87,7 @@ import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun StudyScaffold(title: String, subtitle: String? = null, content: @Composable (PaddingValues) -> Unit) {
+internal fun StudyScaffold(title: String, subtitle: String? = null, content: @Composable (PaddingValues) -> Unit) {
     val nav = LocalNavigator.current
     Scaffold(
         topBar = {
@@ -108,7 +108,7 @@ private fun StudyScaffold(title: String, subtitle: String? = null, content: @Com
 }
 
 @Composable
-private fun SearchField(value: String, placeholder: String, onChange: (String) -> Unit, onSearch: () -> Unit = {}) {
+internal fun SearchField(value: String, placeholder: String, onChange: (String) -> Unit, onSearch: () -> Unit = {}) {
     OutlinedTextField(
         value = value,
         onValueChange = onChange,

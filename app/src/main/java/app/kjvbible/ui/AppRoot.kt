@@ -51,6 +51,11 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import app.kjvbible.BibleApp
+import app.kjvbible.ui.screens.AskScreen
+import app.kjvbible.ui.screens.ChangesScreen
+import app.kjvbible.ui.screens.CompareScreen
+import app.kjvbible.ui.screens.DefenseScreen
+import app.kjvbible.ui.screens.DefenseTopicScreen
 import app.kjvbible.ui.screens.AboutScreen
 import app.kjvbible.ui.screens.BooksScreen
 import app.kjvbible.ui.screens.HomeScreen
@@ -91,16 +96,25 @@ object Routes {
     const val STYLE = "style"
     const val BOOKS = "books"
     const val WORDS = "words/{book}/{chapter}/{verse}"
-    const val MAP = "map?book={book}&chapter={chapter}&verse={verse}"
+    const val MAP = "map?book={book}&chapter={chapter}&verse={verse}&place={place}"
     const val ABOUT = "about"
+    const val COMPARE = "compare?book={book}&chapter={chapter}&verse={verse}"
+    const val DEFENSE = "defense"
+    const val DEFENSE_TOPIC = "defense/{key}"
+    const val CHANGES = "changes?v={v}&word={word}"
+    const val ASK = "ask?verse={verse}&q={q}"
 
     fun words(book: Int, chapter: Int, verse: Int) = "words/$book/$chapter/$verse"
-    fun map(book: Int = 0, chapter: Int = 0, verse: Int = 0) = "map?book=$book&chapter=$chapter&verse=$verse"
+    fun map(book: Int = 0, chapter: Int = 0, verse: Int = 0, place: Int = 0) = "map?book=$book&chapter=$chapter&verse=$verse&place=$place"
     fun saved(tab: Int) = "saved?tab=$tab"
     fun concordance(word: String) = "concordance?word=${android.net.Uri.encode(word)}"
     fun strongs(strong: String) = "strongs/${android.net.Uri.encode(strong)}"
     fun lexicon(q: String) = "lexicon?q=${android.net.Uri.encode(q)}"
     fun xrefs(verse: Int) = "xrefs/$verse"
+    fun compare(book: Int, chapter: Int, verse: Int = 0) = "compare?book=$book&chapter=$chapter&verse=$verse"
+    fun defense(key: String) = "defense/$key"
+    fun changes(version: Int, word: String) = "changes?v=$version&word=${android.net.Uri.encode(word)}"
+    fun ask(verse: Int = 0, q: String = "") = "ask?verse=$verse&q=${android.net.Uri.encode(q)}"
 }
 
 private data class Tab(val route: String, val label: String, val icon: ImageVector, val selectedIcon: ImageVector)
@@ -195,6 +209,35 @@ fun AppRoot(app: BibleApp, startRoute: String? = null) {
                         CrossRefsScreen(e.arguments?.getInt("verse") ?: 43003016)
                     }
                     composable(Routes.STYLE) { StyleScreen() }
+                    composable(
+                        Routes.COMPARE,
+                        arguments = listOf(
+                            navArgument("book") { type = NavType.IntType; defaultValue = 43 },
+                            navArgument("chapter") { type = NavType.IntType; defaultValue = 1 },
+                            navArgument("verse") { type = NavType.IntType; defaultValue = 0 },
+                        ),
+                    ) { e ->
+                        val a = e.arguments
+                        CompareScreen(a?.getInt("book") ?: 43, a?.getInt("chapter") ?: 1, a?.getInt("verse") ?: 0)
+                    }
+                    composable(Routes.DEFENSE) { DefenseScreen() }
+                    composable(Routes.DEFENSE_TOPIC, arguments = listOf(navArgument("key") { type = NavType.StringType })) { e ->
+                        DefenseTopicScreen(e.arguments?.getString("key").orEmpty())
+                    }
+                    composable(
+                        Routes.CHANGES,
+                        arguments = listOf(
+                            navArgument("v") { type = NavType.IntType; defaultValue = 1 },
+                            navArgument("word") { type = NavType.StringType; defaultValue = "" },
+                        ),
+                    ) { e -> ChangesScreen(e.arguments?.getInt("v") ?: 1, e.arguments?.getString("word").orEmpty()) }
+                    composable(
+                        Routes.ASK,
+                        arguments = listOf(
+                            navArgument("verse") { type = NavType.IntType; defaultValue = 0 },
+                            navArgument("q") { type = NavType.StringType; defaultValue = "" },
+                        ),
+                    ) { e -> AskScreen(e.arguments?.getInt("verse") ?: 0, e.arguments?.getString("q").orEmpty()) }
                     composable(Routes.BOOKS) { BooksScreen() }
                     composable(Routes.ABOUT) { AboutScreen() }
                     composable(
@@ -214,10 +257,11 @@ fun AppRoot(app: BibleApp, startRoute: String? = null) {
                             navArgument("book") { type = NavType.IntType; defaultValue = 0 },
                             navArgument("chapter") { type = NavType.IntType; defaultValue = 0 },
                             navArgument("verse") { type = NavType.IntType; defaultValue = 0 },
+                            navArgument("place") { type = NavType.IntType; defaultValue = 0 },
                         ),
                     ) { e ->
                         val a = e.arguments!!
-                        MapScreen(a.getInt("book"), a.getInt("chapter"), a.getInt("verse"))
+                        MapScreen(a.getInt("book"), a.getInt("chapter"), a.getInt("verse"), a.getInt("place"))
                     }
                 }
 

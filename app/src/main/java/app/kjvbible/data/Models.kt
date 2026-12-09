@@ -72,3 +72,10 @@ data class Rendering(val english: String, val count: Int)
 /** A verse in a concordance result, with the KJV words to emphasize. */
 @Immutable
 data class Hit(val verse: Verse, val words: Set<String>)
+
+@Immutable
+data class VersionInfo(val id: Int, val code: String, val name: String, val about: String)
+
+/** A verse in another version, with the KJV key words (blood, Jesus, Christ, Lord, God...) it does not have. */
+@Immutable
+data class AltVerse(val id: Int, val text: String, val dropped: List<String>, val missing: Boolean)

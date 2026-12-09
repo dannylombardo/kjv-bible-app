@@ -290,6 +290,86 @@ class BibleRepository(private val context: Context) {
         ) { LexEntry(it.getString(0), it.getString(1), it.getString(2), it.getString(3), it.getString(4), it.getString(5)) }
     }
 
+    suspend fun versions(): List<VersionInfo> = query("SELECT id,code,name,about FROM versions ORDER BY id") {
+        VersionInfo(it.getInt(0), it.getString(1), it.getString(2), it.getString(3))
+    }
+
+    private suspend fun drops(version: Int, where: String, vararg args: Any): Map<Int, Pair<List<String>, Boolean>> =
+        query("SELECT id,words,missing FROM keydiff WHERE version=? AND $where", version, *args) {
+            it.getInt(0) to (it.getString(1).split(',').filter { w -> w.isNotEmpty() } to (it.getInt(2) == 1))
+        }.toMap()
+
+    /** Another version's text for a chapter, keyed by verse number. */
+    suspend fun altChapter(version: Int, book: Int, chapter: Int): Map<Int, AltVerse> {
+        val lo = verseId(book, chapter, 0)
+        val hi = verseId(book, chapter, 999)
+        val d = drops(version, "id BETWEEN ? AND ?", lo, hi)
+        val rows = query("SELECT id,text FROM alt WHERE version=? AND id BETWEEN ? AND ?", version, lo, hi) {
+            it.getInt(0) to it.getString(1)
+        }.toMap()
+        val ids = (rows.keys + d.keys).toSortedSet()
+        return ids.associate { id ->
+            val (w, missing) = d[id] ?: (emptyList<String>() to false)
+            verseOf(id) to AltVerse(id, rows[id].orEmpty(), w, missing || rows[id].isNullOrBlank())
+        }
+    }
+
+    suspend fun altVerses(version: Int, ids: Collection<Int>): Map<Int, AltVerse> {
+        if (ids.isEmpty()) return emptyMap()
+        val list = ids.joinToString(",")
+        val d = drops(version, "id IN ($list)")
+        val rows = query("SELECT id,text FROM alt WHERE version=? AND id IN ($list)", version) { it.getInt(0) to it.getString(1) }.toMap()
+        return ids.associateWith { id ->
+            val (w, missing) = d[id] ?: (emptyList<String>() to false)
+            AltVerse(id, rows[id].orEmpty(), w, missing || rows[id].isNullOrBlank())
+        }
+    }
+
+    /** Verses where a version leaves out a KJV key word ("" = whole verses left out). */
+    suspend fun changes(version: Int, word: String): List<Int> =
+        if (word.isEmpty()) query("SELECT id FROM keydiff WHERE version=? AND missing=1 ORDER BY id", version) { it.getInt(0) }
+        else query(
+            "SELECT id FROM keydiff WHERE version=? AND (','||words||',') LIKE ? ORDER BY id",
+            version, "%,$word,%",
+        ) { it.getInt(0) }
+
+    suspend fun changeCounts(version: Int): Map<String, Int> {
+        val out = HashMap<String, Int>()
+        query("SELECT words,missing FROM keydiff WHERE version=?", version) { it.getString(0) to it.getInt(1) }.forEach { (w, m) ->
+            if (m == 1) out[""] = (out[""] ?: 0) + 1
+            w.split(',').filter { it.isNotEmpty() }.forEach { k -> out[k] = (out[k] ?: 0) + 1 }
+        }
+        return out
+    }
+
+    /** Ranked KJV verses for a free-text question (rare words count more). Used to ground the study assistant. */
+    suspend fun relevantVerses(question: String, limit: Int = 8): List<Verse> {
+        val words = Regex("[A-Za-z]+").findAll(question.lowercase()).map { it.value }
+            .filter { it.length > 2 && it !in STOP }.distinct().toList()
+        if (words.isEmpty()) return emptyList()
+        val weights = HashMap<String, Double>()
+        query("SELECT word,verses FROM vocab WHERE word IN (${words.joinToString(",") { "'$it'" }})") {
+            it.getString(0) to it.getInt(1)
+        }.forEach { (w, n) -> weights[w] = Math.log(31102.0 / (n + 1)) }
+        val useful = words.filter { (weights[it] ?: 0.0) > 1.0 }.sortedByDescending { weights[it] }.take(6)
+        if (useful.isEmpty()) return emptyList()
+        val candidates = query(
+            "SELECT v.book,v.chapter,v.verse,v.text FROM verses_fts f JOIN verses v ON v.id=f.docid WHERE verses_fts MATCH ? LIMIT 600",
+            useful.joinToString(" OR "),
+        ) { it.toVerse() }
+        return candidates.map { v ->
+            val t = v.text.lowercase()
+            v to useful.sumOf { w -> if (Regex("\\b$w\\b").containsMatchIn(t)) weights[w] ?: 0.0 else 0.0 }
+        }.sortedByDescending { it.second }.take(limit).map { it.first }.sortedBy { it.id }
+    }
+
+    suspend fun placesNamed(text: String): List<Place> {
+        val all = allPlaces()
+        val lower = text.lowercase()
+        return all.filter { p -> p.name.length > 2 && Regex("\\b${Regex.escape(p.name.lowercase())}\\b").containsMatchIn(lower) }
+            .sortedByDescending { it.name.length }.take(4)
+    }
+
     suspend fun attribution(): String = query("SELECT value FROM meta WHERE key='attribution'") { it.getString(0) }
         .firstOrNull().orEmpty()
 
@@ -339,6 +419,13 @@ class BibleRepository(private val context: Context) {
             val i = body.indexOf(TAG_SEP)
             if (i < 0) Token(body, emptyList(), italic, red) else Token(body.substring(0, i), body.substring(i + 1).split(','), italic, red)
         }
+
+        private val STOP = setOf(
+            "the", "and", "that", "what", "who", "why", "how", "does", "did", "for", "with", "about", "this", "from", "was",
+            "were", "are", "bible", "verse", "verses", "say", "says", "said", "mean", "means", "tell", "explain", "where",
+            "when", "which", "his", "her", "their", "there", "you", "your", "can", "will", "shall", "into", "unto", "have",
+            "has", "had", "not", "but", "all", "any", "kjv", "king", "james", "please", "show", "give", "find", "book",
+        )
 
         private val DAILY_VERSES = intArrayOf(
             verseId(43, 3, 16), verseId(19, 23, 1), verseId(20, 3, 5), verseId(23, 40, 31),

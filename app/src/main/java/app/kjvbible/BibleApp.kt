@@ -24,6 +24,7 @@ class BibleApp : Application() {
     val bible by lazy { BibleRepository(this) }
     val user by lazy { UserRepository(this) }
     val settings by lazy { SettingsRepository(this) }
+    val assistant by lazy { app.kjvbible.ai.Assistant(this, bible) }
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     /** Where the reader is (or should open). */

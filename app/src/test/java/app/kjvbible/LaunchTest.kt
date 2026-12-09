@@ -55,6 +55,21 @@ class LaunchTest {
         tap("Cross references")
         waitFor("related passages", substring = true)
         rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        waitFor("Defending the KJV")
+        tap("Defending the KJV")
+        waitFor("Why the King James Bible")
+        tap("The blood")
+        waitFor("\"Through his blood\" removed")
+        rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        waitFor("Compare versions")
+        tap("Compare versions")
+        waitFor("Verse 1")
+        rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        waitFor("Ask")
+        tap("Ask")
+        waitFor("CHOOSE A MODEL")
+        rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
 
         tap("Style")
         waitFor("Reading style")

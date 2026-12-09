@@ -123,10 +123,10 @@ private enum class Scope(val label: String, val icon: ImageVector) {
 }
 
 @Composable
-fun MapScreen(book: Int, chapter: Int, verse: Int) = BibleReady { MapContent(book, chapter, verse) }
+fun MapScreen(book: Int, chapter: Int, verse: Int, place: Int = 0) = BibleReady { MapContent(book, chapter, verse, place) }
 
 @Composable
-private fun MapContent(book: Int, chapter: Int, verse: Int) {
+private fun MapContent(book: Int, chapter: Int, verse: Int, place: Int) {
     val app = LocalApp.current
     val bible = app.bible
     val nav = LocalNavigator.current
@@ -324,9 +324,16 @@ private fun MapContent(book: Int, chapter: Int, verse: Int) {
         st.getLayer("dots")?.setProperties(PropertyFactory.visibility(if (many) "visible" else "none"))
         st.getLayer("pins")?.setProperties(PropertyFactory.visibility(if (many) "none" else "visible"))
         if (fitted !== list) {
+            val first = fitted == null
             fitted = list
-            if (list.size == 1) selected = list.first()
-            fitAll()
+            val target = if (first && place > 0) list.firstOrNull { it.id == place } else null
+            when {
+                target != null -> focusOn(target)
+                else -> {
+                    if (list.size == 1) selected = list.first()
+                    fitAll()
+                }
+            }
         }
     }
     LaunchedEffect(style, selected) {

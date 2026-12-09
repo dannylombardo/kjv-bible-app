@@ -44,7 +44,20 @@ for mode in no yes; do
     shot "11-style-$s" "style"
     shot "12-lexicon-$s" "lexicon?q="
     shot "13-search-$s" "search"
+    shot "14-defense-$s" "defense"
+    shot "15-blood-$s" "defense/blood"
+    shot "16-compare-$s" "compare?book=51&chapter=1&verse=14"
+    shot "17-changes-$s" "changes?v=1&word="
+    shot "18-ask-$s" "ask?verse=0&q="
   fi
+done
+
+# Check the study assistant's model downloads are reachable without a Hugging Face login.
+for u in \
+  https://huggingface.co/litert-community/Qwen3-1.7B/resolve/main/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm \
+  https://huggingface.co/litert-community/Qwen3.5-4B/resolve/main/Qwen3.5-4B_mixed_int4_gpu_composite_v0200.litertlm; do
+  echo "== $u" >> shots/models.txt
+  curl -sIL "$u" | grep -iE "^HTTP|^content-length|^x-error" >> shots/models.txt || true
 done
 
 adb logcat -d -b crash > shots/crash.txt || true
