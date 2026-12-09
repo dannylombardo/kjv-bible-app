@@ -94,8 +94,11 @@ tasks.register("resolveDependencies") {
     }
 }
 
+// Java 25 is what the map engine needs; -Pjdk=21 compiles without the map's native runtime (for checks only).
+val jdk = providers.gradleProperty("jdk").map(String::toInt).getOrElse(25)
+
 kotlin {
-    jvmToolchain(providers.gradleProperty("jdk").map(String::toInt).getOrElse(25))
+    jvmToolchain(jdk)
     compilerOptions {
         freeCompilerArgs.addAll("-Xskip-prerelease-check", "-opt-in=kotlin.RequiresOptIn")
     }
@@ -126,7 +129,7 @@ dependencies {
 
     // Vector maps (the same MapLibre engine as on Android) for the map and the journeys.
     implementation("org.maplibre.compose:maplibre-compose:0.21.0")
-    runtimeOnly("org.maplibre.compose:maplibre-compose-runtime-$mapRuntime-${osClassifier()}:0.21.0")
+    if (jdk >= 25) runtimeOnly("org.maplibre.compose:maplibre-compose-runtime-$mapRuntime-${osClassifier()}:0.21.0")
 
     // Offline study assistant: the same LiteRT-LM runtime and models as the Android app.
     if (withAi) implementation("com.google.ai.edge.litertlm:litertlm-jvm:${providers.gradleProperty("litertlm").getOrElse("0.20.1")}")
