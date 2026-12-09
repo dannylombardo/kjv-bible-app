@@ -126,6 +126,9 @@ import app.kjvbible.data.LastRead
 import app.kjvbible.data.ReaderSettings
 import app.kjvbible.data.Token
 import app.kjvbible.data.Verse
+import app.kjvbible.data.TimelineItem
+import app.kjvbible.data.Journey
+import app.kjvbible.data.yearLabel
 import app.kjvbible.data.VerseLayout
 import app.kjvbible.data.bookOf
 import app.kjvbible.data.chapterOf
@@ -481,8 +484,8 @@ private fun ChapterHeader(ref: ChapterRef) {
 private fun ChapterLinks(ref: ChapterRef) {
     val app = LocalApp.current
     val nav = LocalNavigator.current
-    val events by produceState(emptyList<app.kjvbible.data.TimelineItem>(), ref) { value = app.bible.timelineForChapter(ref.book, ref.chapter) }
-    val journeys by produceState(emptyList<app.kjvbible.data.Journey>(), ref) { value = app.bible.journeysForChapter(ref.book, ref.chapter) }
+    val events by produceState(emptyList<TimelineItem>(), ref) { value = app.bible.timelineForChapter(ref.book, ref.chapter) }
+    val journeys by produceState(emptyList<Journey>(), ref) { value = app.bible.journeysForChapter(ref.book, ref.chapter) }
     if (events.isEmpty() && journeys.isEmpty()) return
     androidx.compose.foundation.layout.FlowRow(
         Modifier.padding(top = 12.dp),
@@ -492,7 +495,7 @@ private fun ChapterLinks(ref: ChapterRef) {
         events.firstOrNull()?.let { e ->
             AssistChip(
                 onClick = { nav.go(Routes.timeline(e.id)) },
-                label = { Text("${app.kjvbible.data.yearLabel(e.start)} · ${e.title}", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+                label = { Text("${yearLabel(e.start)} · ${e.title}", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
                 leadingIcon = { Icon(Icons.Rounded.Timeline, null, Modifier.size(16.dp)) },
                 modifier = Modifier.widthIn(max = 300.dp),
             )
