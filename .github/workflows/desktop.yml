@@ -1,0 +1,114 @@
+name: Desktop build
+
+# Builds the Windows and Linux apps from desktop/ (which shares the Android app's code).
+# On main it runs after each Android build, then adds the installers to the rolling `latest` release,
+# next to the APK (the Android workflow recreates that release, so this must run after it).
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['desktop/**', 'app/src/main/**', '.github/workflows/desktop.yml']
+  workflow_run:
+    workflows: ['Android build']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: desktop-${{ github.event_name == 'workflow_run' && 'main' || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            name: linux
+          - os: windows-latest
+            name: windows
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: LiteRT-LM versions on Google Maven
+        if: matrix.name == 'linux'
+        run: |
+          a=com/google/ai/edge/litertlm/litertlm-jvm
+          echo "$a: $(curl -s https://dl.google.com/android/maven2/$a/maven-metadata.xml | grep -o '<version>[^<]*</version>' | sed 's/<[^>]*>//g' | tail -12 | tr '\n' ' ')"
+
+      - name: Tests
+        if: matrix.name == 'linux'
+        working-directory: desktop
+        run: xvfb-run -a ./gradlew --no-daemon test
+
+      - name: Build installers
+        working-directory: desktop
+        run: |
+          if [ "${{ matrix.name }}" = windows ]; then
+            ./gradlew --no-daemon createDistributable packageMsi packageExe
+          else
+            ./gradlew --no-daemon createDistributable packageDeb
+          fi
+
+      - name: Collect files
+        working-directory: desktop/build/compose/binaries/main
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          if [ "${{ matrix.name }}" = windows ]; then
+            cp msi/*.msi "$GITHUB_WORKSPACE/dist/kjv-bible-windows.msi"
+            cp exe/*.exe "$GITHUB_WORKSPACE/dist/kjv-bible-windows-setup.exe"
+            (cd app && 7z a -tzip -mx=7 "$GITHUB_WORKSPACE/dist/kjv-bible-windows-portable.zip" "KJV Bible" > /dev/null)
+          else
+            cp deb/*.deb "$GITHUB_WORKSPACE/dist/kjv-bible-linux-amd64.deb"
+            tar -C app -czf "$GITHUB_WORKSPACE/dist/kjv-bible-linux-x64.tar.gz" kjv-bible
+          fi
+          ls -la "$GITHUB_WORKSPACE/dist"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kjv-bible-${{ matrix.name }}
+          path: dist/*
+
+  release:
+    needs: build
+    if: github.event_name == 'workflow_run' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      # Adds the desktop files to the release the Android build just made, so these links always serve
+      # the newest build: https://github.com/<repo>/releases/latest/download/<file name>
+      - name: Add to latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          ls -la dist
+          for i in $(seq 1 30); do gh release view latest > /dev/null 2>&1 && break; sleep 20; done
+          gh release upload latest dist/* --clobber
+          body="$(gh release view latest --json body --jq .body)"
+          if ! grep -q "Windows and Linux" <<< "$body"; then
+            gh release edit latest --notes "$body
+
+          **Windows and Linux:** kjv-bible-windows-setup.exe (installer), kjv-bible-windows.msi, or kjv-bible-windows-portable.zip (no install). Linux: kjv-bible-linux-amd64.deb (Debian/Ubuntu: sudo apt install ./kjv-bible-linux-amd64.deb) or kjv-bible-linux-x64.tar.gz (run kjv-bible/bin/kjv-bible)."
+          fi
