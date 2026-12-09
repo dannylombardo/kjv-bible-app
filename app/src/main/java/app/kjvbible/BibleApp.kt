@@ -19,7 +19,6 @@ import kotlinx.coroutines.runBlocking
 import app.kjvbible.data.LastRead
 import app.kjvbible.data.ReaderSettings
 import kotlinx.coroutines.flow.update
-import org.osmdroid.config.Configuration
 
 class BibleApp : Application() {
     val bible by lazy { BibleRepository(this) }
@@ -57,12 +56,6 @@ class BibleApp : Application() {
         super.onCreate()
         instance = this
         installCrashRecorder()
-        Configuration.getInstance().apply {
-            userAgentValue = packageName
-            osmdroidBasePath = filesDir.resolve("osmdroid")
-            osmdroidTileCache = cacheDir.resolve("osmdroid-tiles")
-            tileFileSystemCacheMaxBytes = 300L * 1024 * 1024
-        }
         position = MutableStateFlow(runBlocking { settings.lastRead.first() })
         reader = MutableStateFlow(runBlocking { settings.settings.first() })
         appScope.launch {

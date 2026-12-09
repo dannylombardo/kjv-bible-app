@@ -80,7 +80,15 @@ class BibleRepository(private val context: Context) {
         return if (verse == null) "$name $chapter" else "$name $chapter:$verse"
     }
 
-    fun refLabel(verseId: Int) = refLabel(bookOf(verseId), chapterOf(verseId), verseOf(verseId))
+    fun refLabel(verseId: Int) = refLabel(bookOf(verseId), chapterOf(verseId), verseOf(verseId).takeIf { it > 0 })
+
+    /** Bookmarked verses in the given order. A verse number of 0 is a whole-chapter bookmark, shown with its first verse. */
+    suspend fun bookmarkVerses(ids: List<Int>): List<Verse> {
+        val found = verses(ids.map { if (verseOf(it) == 0) it + 1 else it }).associateBy { it.id }
+        return ids.mapNotNull { id ->
+            if (verseOf(id) == 0) found[id + 1]?.copy(verse = 0) else found[id]
+        }
+    }
 
     suspend fun chapter(book: Int, chapter: Int): List<Verse> = query(
         "SELECT book,chapter,verse,text FROM verses WHERE book=? AND chapter=? ORDER BY verse",

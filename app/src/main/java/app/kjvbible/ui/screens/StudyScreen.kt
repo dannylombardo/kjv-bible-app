@@ -106,7 +106,7 @@ private fun StudyContent() {
         StudyCard("Original text", bible.refLabel(here), Icons.Outlined.Translate, { MaterialTheme.colorScheme.primary }) {
             nav.go(Routes.words(pos.book, pos.chapter, maxOf(pos.verse, 1)))
         },
-        StudyCard("Saved verses", "${bookmarks.size} saved", Icons.Outlined.Bookmarks, { MaterialTheme.colorScheme.tertiary }) {
+        StudyCard("Bookmarks", "${bookmarks.size} saved", Icons.Outlined.Bookmarks, { MaterialTheme.colorScheme.tertiary }) {
             nav.go(Routes.saved(0))
         },
         StudyCard("Highlights", "${highlights.size} highlighted", Icons.Outlined.BorderColor, { MaterialTheme.colorScheme.secondary }) {

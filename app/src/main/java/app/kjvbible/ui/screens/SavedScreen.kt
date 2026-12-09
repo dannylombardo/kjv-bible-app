@@ -66,8 +66,7 @@ private fun SavedContent(initialTab: Int) {
     val scope = rememberCoroutineScope()
 
     val bookmarkVerses by produceState(emptyList<Verse>(), bookmarks) {
-        val order = bookmarks.keys.toList()
-        value = app.bible.verses(order).sortedBy { order.indexOf(it.id) }
+        value = app.bible.bookmarkVerses(bookmarks.keys.toList())
     }
     val highlightVerses by produceState(emptyList<Verse>(), highlights) {
         val order = highlights.keys.toList()
@@ -77,7 +76,7 @@ private fun SavedContent(initialTab: Int) {
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 4.dp)) {
             IconButton(onClick = { nav.back() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
-            Text("Saved & highlighted", style = MaterialTheme.typography.headlineSmall)
+            Text("Bookmarks & highlights", style = MaterialTheme.typography.headlineSmall)
         }
         PrimaryTabRow(selectedTabIndex = pager.currentPage, containerColor = MaterialTheme.colorScheme.background) {
             Tab(selected = pager.currentPage == 0, onClick = { scope.launch { pager.animateScrollToPage(0) } },
@@ -87,7 +86,7 @@ private fun SavedContent(initialTab: Int) {
         }
         HorizontalPager(pager, Modifier.fillMaxSize()) { page ->
             if (page == 0) {
-                VerseList(bookmarkVerses, null, Icons.Outlined.BookmarkBorder, "Tap a verse while reading, then Save, to bookmark it.") {
+                VerseList(bookmarkVerses, null, Icons.Outlined.BookmarkBorder, "Tap the ribbon while reading to bookmark a chapter, or tap a verse, then Bookmark.") {
                     app.user.removeBookmarks(listOf(it))
                 }
             } else {

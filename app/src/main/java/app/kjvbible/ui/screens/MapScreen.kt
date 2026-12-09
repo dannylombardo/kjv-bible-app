@@ -4,7 +4,8 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.drawable.BitmapDrawable
+import android.graphics.RectF
+import android.view.Gravity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -72,7 +73,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -94,29 +94,27 @@ import app.kjvbible.ui.LocalApp
 import app.kjvbible.ui.LocalNavigator
 import app.kjvbible.ui.components.BibleReady
 import app.kjvbible.ui.theme.isDark
-import org.osmdroid.tileprovider.MapTileProviderBasic
-import org.osmdroid.tileprovider.tilesource.OnlineTileSourceBase
-import org.osmdroid.util.MapTileIndex
-import org.osmdroid.views.overlay.TilesOverlay
-import org.osmdroid.util.BoundingBox
-import org.osmdroid.util.GeoPoint
-import org.osmdroid.views.CustomZoomButtonsController
-import org.osmdroid.views.MapView
-import org.osmdroid.views.overlay.Marker
+import org.maplibre.android.MapLibre
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.geometry.LatLngBounds
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapView
+import org.maplibre.android.maps.Style
+import org.maplibre.android.style.expressions.Expression
+import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.PropertyFactory
+import org.maplibre.android.style.layers.SymbolLayer
+import org.maplibre.android.style.sources.GeoJsonSource
+import org.maplibre.geojson.Feature
+import org.maplibre.geojson.FeatureCollection
+import org.maplibre.geojson.Point
 
-/** Esri basemaps (no API key needed): a clean street map in light mode, dark gray canvas plus labels in dark mode. */
-private class EsriSource(name: String, service: String, maxZoom: Int) : OnlineTileSourceBase(
-    name, 1, maxZoom, 256, "",
-    arrayOf("https://server.arcgisonline.com/ArcGIS/rest/services/$service/MapServer/tile/"),
-    "Esri, HERE, Garmin, © OpenStreetMap contributors",
-) {
-    override fun getTileURLString(index: Long): String =
-        baseUrl + MapTileIndex.getZoom(index) + "/" + MapTileIndex.getY(index) + "/" + MapTileIndex.getX(index)
-}
-
-private val LightStreets = EsriSource("EsriWorldStreet", "World_Street_Map", 19)
-private val DarkBase = EsriSource("EsriDarkGrayBase", "Canvas/World_Dark_Gray_Base", 16)
-private val DarkLabels = EsriSource("EsriDarkGrayLabels", "Canvas/World_Dark_Gray_Reference", 16)
+/** OpenFreeMap vector styles: sharp at any zoom and screen density, no API key. */
+private const val STYLE_LIGHT = "https://tiles.openfreemap.org/styles/liberty"
+private const val STYLE_DARK = "https://tiles.openfreemap.org/styles/dark"
+private const val ATTRIBUTION = "OpenFreeMap  ·  © OpenMapTiles  ·  © OpenStreetMap contributors"
+private const val MANY = 120
 
 private enum class Scope(val label: String, val icon: ImageVector) {
     VERSE("This verse", Icons.Rounded.FormatQuote),
@@ -155,106 +153,172 @@ private fun MapContent(book: Int, chapter: Int, verse: Int) {
             .sortedBy { if (it.name.startsWith(q, ignoreCase = true)) 0 else 1 }.take(30)
     }
 
-    val primary = MaterialTheme.colorScheme.primary.toArgb()
     val density = LocalDensity.current.density
     val context = LocalContext.current
     val mapView = remember {
-        MapView(context).apply {
-            setMultiTouchControls(true)
-            zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
-            isTilesScaledToDpi = true
-            isHorizontalMapRepetitionEnabled = false
-            isVerticalMapRepetitionEnabled = false
-            minZoomLevel = 3.0
-            maxZoomLevel = 18.0
-            controller.setZoom(6.5)
-            controller.setCenter(GeoPoint(31.78, 35.23))
-        }
+        MapLibre.getInstance(context)
+        MapView(context).apply { onCreate(null) }
     }
-    val markers = remember { HashMap<Int, Marker>() }
-    val pinNormal = remember(density) { pin(context, 0xFFEA4335.toInt(), 0xFFB31412.toInt(), density, 1f) }
-    val pinSelected = remember(density) { pin(context, 0xFFEA4335.toInt(), 0xFFB31412.toInt(), density, 1.35f) }
-    val dot = remember(density, primary) { dot(context, primary, density) }
+    var map by remember { mutableStateOf<MapLibreMap?>(null) }
+    var style by remember { mutableStateOf<Style?>(null) }
+    val pinNormal = remember(density) { pin(0xFFEA4335.toInt(), 0xFFB31412.toInt(), density, 1f) }
+    val pinSelected = remember(density) { pin(0xFFEA4335.toInt(), 0xFFB31412.toInt(), density, 1.3f) }
 
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
         val obs = LifecycleEventObserver { _, e ->
             when (e) {
+                Lifecycle.Event.ON_START -> mapView.onStart()
                 Lifecycle.Event.ON_RESUME -> mapView.onResume()
                 Lifecycle.Event.ON_PAUSE -> mapView.onPause()
+                Lifecycle.Event.ON_STOP -> mapView.onStop()
                 else -> Unit
             }
         }
         lifecycle.addObserver(obs)
         onDispose {
             lifecycle.removeObserver(obs)
-            mapView.onDetach()
+            mapView.onPause()
+            mapView.onStop()
+            mapView.onDestroy()
         }
     }
-    val labels = remember {
-        TilesOverlay(MapTileProviderBasic(context, DarkLabels), context).apply {
-            setLoadingBackgroundColor(android.graphics.Color.TRANSPARENT)
-            setLoadingLineColor(android.graphics.Color.TRANSPARENT)
-        }
-    }
-    LaunchedEffect(dark) {
-        mapView.setTileSource(if (dark) DarkBase else LightStreets)
-        mapView.maxZoomLevel = if (dark) 16.0 else 18.0
-        mapView.overlays.remove(labels)
-        if (dark) mapView.overlays.add(0, labels)
-        mapView.invalidate()
-    }
+
+    // Padding that keeps pins clear of the search bar and the bottom card.
+    fun pad() = intArrayOf((40 * density).toInt(), (150 * density).toInt(), (40 * density).toInt(), (230 * density).toInt())
 
     fun focusOn(p: Place) {
         selected = p
-        mapView.controller.animateTo(GeoPoint(p.lat - 0.04, p.lon), maxOf(mapView.zoomLevelDouble, 10.0), 650L)
+        val m = map ?: return
+        val zoom = maxOf(m.cameraPosition.zoom, 9.0)
+        val pd = pad()
+        m.animateCamera(
+            CameraUpdateFactory.newCameraPosition(
+                org.maplibre.android.camera.CameraPosition.Builder()
+                    .target(LatLng(p.lat, p.lon)).zoom(zoom).padding(0.0, pd[1].toDouble(), 0.0, pd[3].toDouble()).build(),
+            ),
+            650,
+        )
     }
 
     fun fitAll() {
+        val m = map ?: return
         val list = places.orEmpty()
+        val pd = pad()
         when {
-            list.size == 1 -> mapView.controller.animateTo(GeoPoint(list[0].lat, list[0].lon), 10.0, 600L)
-            list.size in 2..120 -> {
-                val box = BoundingBox.fromGeoPoints(list.map { GeoPoint(it.lat, it.lon) })
-                mapView.post { mapView.zoomToBoundingBox(box.increaseByScale(1.4f), true, (72 * density).toInt(), 11.0, 650L) }
+            list.size == 1 -> m.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(list[0].lat, list[0].lon), 9.0), 600)
+            list.size in 2..MANY -> {
+                val b = LatLngBounds.Builder().apply { list.forEach { include(LatLng(it.lat, it.lon)) } }.build()
+                m.animateCamera(CameraUpdateFactory.newLatLngBounds(b, pd[0], pd[1], pd[2], pd[3]), 650)
             }
-            list.size > 120 -> mapView.controller.animateTo(GeoPoint(31.6, 35.3), 6.6, 650L)
+            list.size > MANY -> m.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(31.6, 35.3), 5.6), 650)
         }
     }
 
-    LaunchedEffect(places, dot) {
-        val list = places ?: return@LaunchedEffect
-        mapView.overlays.removeAll { it is Marker }
-        if (dark && labels !in mapView.overlays) mapView.overlays.add(0, labels)
-        markers.clear()
-        val many = list.size > 120
-        list.forEach { p ->
-            val m = Marker(mapView).apply {
-                position = GeoPoint(p.lat, p.lon)
-                title = p.name
-                icon = if (many) dot else pinNormal
-                setAnchor(Marker.ANCHOR_CENTER, if (many) Marker.ANCHOR_CENTER else Marker.ANCHOR_BOTTOM)
-                setOnMarkerClickListener { _, _ ->
-                    focusOn(p)
-                    true
-                }
+    LaunchedEffect(Unit) {
+        mapView.getMapAsync { m ->
+            map = m
+            m.uiSettings.apply {
+                isLogoEnabled = false
+                isAttributionEnabled = false
+                isTiltGesturesEnabled = false
+                compassGravity = Gravity.TOP or Gravity.END
+                setCompassMargins(0, (150 * density).toInt(), (16 * density).toInt(), 0)
             }
-            markers[p.id] = m
-            mapView.overlays.add(m)
+            m.setMinZoomPreference(2.5)
+            m.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(31.78, 35.23), 5.8))
+            m.addOnMapClickListener { ll ->
+                val pt = m.projection.toScreenLocation(ll)
+                val r = 22 * density
+                val hit = m.queryRenderedFeatures(RectF(pt.x - r, pt.y - r, pt.x + r, pt.y + r), "sel-pin", "pins", "dots").firstOrNull()
+                val id = hit?.getNumberProperty("id")?.toInt()
+                val p = id?.let { i -> places?.firstOrNull { it.id == i } ?: everyPlace.firstOrNull { it.id == i } }
+                if (p != null) focusOn(p) else selected = null
+                true
+            }
         }
-        mapView.invalidate()
-        if (list.size == 1) selected = list.first()
-        fitAll()
     }
-    LaunchedEffect(selected) {
-        val many = (places?.size ?: 0) > 120
-        markers.forEach { (id, m) ->
-            val sel = id == selected?.id
-            m.icon = if (sel) pinSelected else if (many) dot else pinNormal
-            m.setAnchor(Marker.ANCHOR_CENTER, if (sel || !many) Marker.ANCHOR_BOTTOM else Marker.ANCHOR_CENTER)
+    LaunchedEffect(map, dark) {
+        val m = map ?: return@LaunchedEffect
+        style = null
+        m.setStyle(Style.Builder().fromUri(if (dark) STYLE_DARK else STYLE_LIGHT)) { st ->
+            st.addImage("pin", pinNormal)
+            st.addImage("pin-sel", pinSelected)
+            st.addSource(GeoJsonSource("places"))
+            st.addSource(GeoJsonSource("selected"))
+            val labelColor = if (dark) "#F1F3F4" else "#3C4043"
+            val haloColor = if (dark) "#202124" else "#FFFFFF"
+            st.addLayer(
+                CircleLayer("dots", "places").withProperties(
+                    PropertyFactory.circleRadius(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(3, 3.5f), Expression.stop(9, 6f))),
+                    PropertyFactory.circleColor("#EA4335"),
+                    PropertyFactory.circleStrokeColor("#FFFFFF"),
+                    PropertyFactory.circleStrokeWidth(1.5f),
+                ),
+            )
+            st.addLayer(
+                SymbolLayer("pins", "places").withProperties(
+                    PropertyFactory.iconImage("pin"),
+                    PropertyFactory.iconAnchor("bottom"),
+                    PropertyFactory.iconAllowOverlap(true),
+                    PropertyFactory.textField(Expression.get("name")),
+                    PropertyFactory.textFont(arrayOf("Noto Sans Bold")),
+                    PropertyFactory.textSize(13f),
+                    PropertyFactory.textColor(labelColor),
+                    PropertyFactory.textHaloColor(haloColor),
+                    PropertyFactory.textHaloWidth(1.6f),
+                    PropertyFactory.textAnchor("left"),
+                    PropertyFactory.textOffset(arrayOf(0.9f, -1.1f)),
+                    PropertyFactory.textOptional(true),
+                ),
+            )
+            st.addLayer(
+                SymbolLayer("sel-pin", "selected").withProperties(
+                    PropertyFactory.iconImage("pin-sel"),
+                    PropertyFactory.iconAnchor("bottom"),
+                    PropertyFactory.iconAllowOverlap(true),
+                    PropertyFactory.textField(Expression.get("name")),
+                    PropertyFactory.textFont(arrayOf("Noto Sans Bold")),
+                    PropertyFactory.textSize(15f),
+                    PropertyFactory.textColor(labelColor),
+                    PropertyFactory.textHaloColor(haloColor),
+                    PropertyFactory.textHaloWidth(2f),
+                    PropertyFactory.textAnchor("left"),
+                    PropertyFactory.textOffset(arrayOf(1.0f, -1.3f)),
+                    PropertyFactory.textAllowOverlap(true),
+                ),
+            )
+            style = st
         }
-        selected?.let { s -> markers[s.id]?.let { mapView.overlays.remove(it); mapView.overlays.add(it) } }
-        mapView.invalidate()
+    }
+
+    fun feature(p: Place) = Feature.fromGeometry(Point.fromLngLat(p.lon, p.lat)).apply {
+        addNumberProperty("id", p.id)
+        addStringProperty("name", p.name)
+    }
+
+    var fitted by remember { mutableStateOf<Any?>(null) }
+    LaunchedEffect(style, places) {
+        val st = style ?: return@LaunchedEffect
+        val list = places ?: return@LaunchedEffect
+        val many = list.size > MANY
+        val visible = list.filter { it.id != selected?.id }
+        st.getSourceAs<GeoJsonSource>("places")?.setGeoJson(FeatureCollection.fromFeatures(visible.map(::feature)))
+        st.getLayer("dots")?.setProperties(PropertyFactory.visibility(if (many) "visible" else "none"))
+        st.getLayer("pins")?.setProperties(PropertyFactory.visibility(if (many) "none" else "visible"))
+        if (fitted !== list) {
+            fitted = list
+            if (list.size == 1) selected = list.first()
+            fitAll()
+        }
+    }
+    LaunchedEffect(style, selected) {
+        val st = style ?: return@LaunchedEffect
+        val s = selected
+        st.getSourceAs<GeoJsonSource>("selected")?.setGeoJson(FeatureCollection.fromFeatures(listOfNotNull(s?.let(::feature))))
+        places?.let { list ->
+            st.getSourceAs<GeoJsonSource>("places")?.setGeoJson(FeatureCollection.fromFeatures(list.filter { it.id != s?.id }.map(::feature)))
+        }
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -379,8 +443,8 @@ private fun MapContent(book: Int, chapter: Int, verse: Int) {
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 MapFab(Icons.Rounded.FilterCenterFocus, "Show all") { fitAll() }
-                MapFab(Icons.Rounded.Add, "Zoom in") { mapView.controller.zoomIn(250L) }
-                MapFab(Icons.Rounded.Remove, "Zoom out") { mapView.controller.zoomOut(250L) }
+                MapFab(Icons.Rounded.Add, "Zoom in") { map?.animateCamera(CameraUpdateFactory.zoomIn(), 250) }
+                MapFab(Icons.Rounded.Remove, "Zoom out") { map?.animateCamera(CameraUpdateFactory.zoomOut(), 250) }
             }
             AnimatedContent(
                 targetState = selected,
@@ -460,7 +524,7 @@ private fun PlacesStrip(places: List<Place>?, scope: Scope, onPick: (Place) -> U
                 }
             }
             Text(
-                "Esri, HERE, Garmin, © OpenStreetMap contributors",
+                ATTRIBUTION,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.outline,
                 modifier = Modifier.padding(start = 20.dp, top = 8.dp),
@@ -536,12 +600,14 @@ private fun PlaceSheet(p: Place, onClose: () -> Unit, onOpen: (Int) -> Unit) {
     }
 }
 
-/** A Google-style teardrop pin with a white center. */
-private fun pin(context: android.content.Context, fill: Int, stroke: Int, density: Float, scale: Float): BitmapDrawable {
+/** A Google-style teardrop pin with a dark center, drawn at screen density so it stays crisp. */
+private fun pin(fill: Int, stroke: Int, density: Float, scale: Float): Bitmap {
     val w = 26f * density * scale
     val h = 36f * density * scale
-    val bmp = Bitmap.createBitmap(w.toInt() + 2, h.toInt() + 2, Bitmap.Config.ARGB_8888)
+    val pad = 3f * density
+    val bmp = Bitmap.createBitmap((w + pad * 2).toInt(), (h + pad * 2).toInt(), Bitmap.Config.ARGB_8888)
     val c = Canvas(bmp)
+    c.translate(pad, pad)
     val r = w / 2f
     val path = Path().apply {
         moveTo(r, h)
@@ -550,22 +616,14 @@ private fun pin(context: android.content.Context, fill: Int, stroke: Int, densit
         cubicTo(w, h * 0.55f, r * 1.45f, h * 0.72f, r, h)
         close()
     }
-    val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x40000000; maskFilter = null }
-    c.save(); c.translate(1f, 1.5f); c.drawPath(path, shadow); c.restore()
+    val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0x55000000
+        maskFilter = android.graphics.BlurMaskFilter(2f * density, android.graphics.BlurMaskFilter.Blur.NORMAL)
+    }
+    c.save(); c.translate(0f, 1.5f * density); c.drawPath(path, shadow); c.restore()
     c.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fill })
-    c.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = stroke; style = Paint.Style.STROKE; strokeWidth = 1.2f * density })
+    c.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = stroke; style = Paint.Style.STROKE; strokeWidth = 1f * density })
     c.drawCircle(r, r, r * 0.36f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFB31412.toInt() })
-    return BitmapDrawable(context.resources, bmp)
-}
-
-private fun dot(context: android.content.Context, color: Int, density: Float): BitmapDrawable {
-    val r = 4.5f * density
-    val size = (r * 2 + 4 * density).toInt()
-    val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-    val c = Canvas(bmp)
-    c.drawCircle(size / 2f, size / 2f, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color })
-    c.drawCircle(size / 2f, size / 2f, r, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        this.color = android.graphics.Color.WHITE; style = Paint.Style.STROKE; strokeWidth = 1.5f * density
-    })
-    return BitmapDrawable(context.resources, bmp)
+    // Bottom padding must match the top so iconAnchor("bottom") lands the tip on the point.
+    return Bitmap.createBitmap(bmp, 0, 0, bmp.width, (h + pad).toInt())
 }

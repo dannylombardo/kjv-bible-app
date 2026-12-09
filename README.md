@@ -39,7 +39,7 @@ python3 tools/build_db.py --kjv /tmp/KJV.json --step /tmp/step --kjv-tags /tmp/k
 - Cross references: [OpenBible.info](https://www.openbible.info/labs/cross-references/), CC BY.
 - Strong's tags on KJV words and italics: aligned from [kaiserlik/kjv](https://github.com/kaiserlik/kjv) (KJV and Strong's are public domain).
 - Words of Christ in red: eBible.org KJV OSIS via [seven1m/open-bibles](https://github.com/seven1m/open-bibles) (public domain).
-- Map tiles: Esri World Street Map / Dark Gray Canvas (Esri, HERE, Garmin, © OpenStreetMap contributors).
+- Map: [OpenFreeMap](https://openfreemap.org) vector tiles (© OpenMapTiles, © OpenStreetMap contributors), drawn with MapLibre Native.
 - Fonts: SIL Open Font License.
 
 ## Signing

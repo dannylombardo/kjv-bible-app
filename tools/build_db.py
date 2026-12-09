@@ -394,6 +394,12 @@ def main():
     nw = load_words(db, a.step)
     nl = load_lexicon(db, a.step)
     np_ = load_places(db, a.step)
+    for pid, desc in db.execute("SELECT id, description FROM places").fetchall():
+        clean = re.sub(r"<ref[^>]*>(.*?)</ref>", r"\1", desc)
+        clean = re.sub(r"</?[a-zA-Z][^>]*>?", "", clean)
+        clean = re.sub(r"\s+", " ", clean).strip()
+        if clean != desc:
+            db.execute("UPDATE places SET description=? WHERE id=?", (clean, pid))
     nt = load_tags(db, a.kjv_tags, a.redletter)
     nv = load_vocab(db)
     nx = load_xrefs(db, a.xrefs)

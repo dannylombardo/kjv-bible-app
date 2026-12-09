@@ -1,5 +1,11 @@
 package app.kjvbible.ui.screens
 
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.width
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -54,7 +60,6 @@ import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkRemove
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FormatColorReset
-import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -165,6 +170,7 @@ private fun ReaderContent() {
     var flashTarget by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var selected by rememberSaveable { mutableStateOf(listOf<Int>()) }
     var showStyle by remember { mutableStateOf(false) }
+    var showBookmarks by remember { mutableStateOf(false) }
     var strongSheet by remember { mutableStateOf<String?>(null) }
 
     val jump by app.jump.collectAsStateWithLifecycle()
@@ -242,7 +248,16 @@ private fun ReaderContent() {
                     Modifier.statusBarsPadding().height(60.dp).padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    IconButton(onClick = { nav.go(Routes.BOOKS) }) { Icon(Icons.Rounded.GridView, "Books") }
+                    val chapterMarked = verseId(current.book, current.chapter, 0) in bookmarks
+                    IconButton(onClick = { showBookmarks = true }) {
+                        AnimatedContent(chapterMarked, label = "ribbon") { on ->
+                            Icon(
+                                if (on) Icons.Rounded.Bookmark else Icons.Outlined.BookmarkBorder,
+                                "Bookmarks",
+                                tint = if (on) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+                            )
+                        }
+                    }
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                         AnimatedContent(
                             targetState = current,
@@ -302,6 +317,15 @@ private fun ReaderContent() {
             StrongSummary(strong) {
                 strongSheet = null
                 nav.go(Routes.strongs(strong))
+            }
+        }
+    }
+
+    if (showBookmarks) {
+        ModalBottomSheet(onDismissRequest = { showBookmarks = false }) {
+            BookmarkSheet(current, bookmarks) { b, c, v ->
+                showBookmarks = false
+                nav.read(b, c, v)
             }
         }
     }
@@ -705,7 +729,7 @@ private fun SelectionBar(selected: List<Int>, bookmarked: Boolean, onClear: () -
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                ActionButton(if (bookmarked) Icons.Rounded.BookmarkRemove else Icons.Outlined.BookmarkAdd, if (bookmarked) "Unsave" else "Save") {
+                ActionButton(if (bookmarked) Icons.Rounded.BookmarkRemove else Icons.Outlined.BookmarkAdd, if (bookmarked) "Remove" else "Bookmark") {
                     app.user.toggleBookmarks(sorted); onClear()
                 }
                 ActionButton(Icons.Outlined.ContentCopy, "Copy") {
@@ -795,4 +819,92 @@ private fun QuickSwitch(title: String, subtitle: String, checked: Boolean, onCha
         colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = Modifier.clickable { onChange(!checked) },
     )
+}
+
+/** The reader's bookmark ribbon: bookmark this chapter, and jump to any bookmark. */
+@Composable
+private fun BookmarkSheet(current: ChapterRef, bookmarks: Map<Int, Long>, onOpen: (Int, Int, Int) -> Unit) {
+    val app = LocalApp.current
+    val bible = app.bible
+    val chapterId = verseId(current.book, current.chapter, 0)
+    val marked = chapterId in bookmarks
+    val list by produceState(emptyList<Verse>(), bookmarks) { value = bible.bookmarkVerses(bookmarks.keys.toList()) }
+    val fmt = remember { java.text.SimpleDateFormat("MMM d", java.util.Locale.getDefault()) }
+    Column(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
+        Text("Bookmarks", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(horizontal = 24.dp))
+        Spacer(Modifier.height(12.dp))
+        val label = bible.refLabel(current.book, current.chapter)
+        if (marked) {
+            OutlinedButton(
+                onClick = { app.user.removeBookmarks(listOf(chapterId)) },
+                modifier = Modifier.padding(horizontal = 24.dp).fillMaxWidth().height(52.dp),
+            ) {
+                Icon(Icons.Rounded.BookmarkRemove, null)
+                Spacer(Modifier.width(8.dp))
+                Text("Remove bookmark on $label")
+            }
+        } else {
+            Button(
+                onClick = { app.user.addBookmarks(listOf(chapterId)) },
+                modifier = Modifier.padding(horizontal = 24.dp).fillMaxWidth().height(52.dp),
+            ) {
+                Icon(Icons.Outlined.BookmarkAdd, null)
+                Spacer(Modifier.width(8.dp))
+                Text("Bookmark $label")
+            }
+        }
+        Text(
+            "To bookmark one verse, tap it and choose Bookmark.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 10.dp),
+        )
+        if (list.isEmpty()) {
+            Text(
+                "No bookmarks yet.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 24.dp),
+            )
+        } else {
+            LazyColumn(Modifier.heightIn(max = 460.dp)) {
+                items(list, key = { it.id }) { v ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable { onOpen(v.book, v.chapter, v.verse) }
+                            .padding(start = 24.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            Icons.Rounded.Bookmark,
+                            null,
+                            tint = if (v.verse == 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary,
+                            modifier = Modifier.size(22.dp),
+                        )
+                        Spacer(Modifier.width(16.dp))
+                        Column(Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(bible.refLabel(v.id), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f, fill = false))
+                                bookmarks[v.id]?.let { t ->
+                                    Text(
+                                        "  ·  " + fmt.format(java.util.Date(t)),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                            Text(
+                                v.text,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        IconButton(onClick = { app.user.removeBookmarks(listOf(v.id)) }) {
+                            Icon(Icons.Rounded.Close, "Remove bookmark", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

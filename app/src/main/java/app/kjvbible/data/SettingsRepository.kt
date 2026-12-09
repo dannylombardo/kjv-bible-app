@@ -122,7 +122,6 @@ class SettingsRepository(private val context: Context) {
                 showStrongs = p[K.showStrongs] ?: d.showStrongs,
                 showItalics = p[K.showItalics] ?: d.showItalics,
                 redLetters = p[K.redLetters] ?: d.redLetters,
-            redLetters = p[K.redLetters] ?: d.redLetters,
             )
             val n = transform(cur)
             p[K.font] = n.font
