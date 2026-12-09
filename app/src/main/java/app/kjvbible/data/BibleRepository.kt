@@ -1,0 +1,244 @@
+package app.kjvbible.data
+
+import android.content.Context
+import android.database.Cursor
+import android.database.sqlite.SQLiteDatabase
+import java.io.File
+import java.time.LocalDate
+import java.util.zip.GZIPInputStream
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+/** Read-only access to the bundled Bible database (KJV, interlinear words, lexicon, places). */
+class BibleRepository(private val context: Context) {
+    private val mutex = Mutex()
+
+    @Volatile
+    private var database: SQLiteDatabase? = null
+
+    @Volatile
+    var books: List<Book> = emptyList()
+        private set
+
+    @Volatile
+    var chapters: List<ChapterRef> = emptyList()
+        private set
+
+    private val chapterIndex = HashMap<Int, Int>()
+
+    suspend fun db(): SQLiteDatabase = database ?: mutex.withLock {
+        database ?: withContext(Dispatchers.IO) { open() }.also { database = it }
+    }
+
+    private fun open(): SQLiteDatabase {
+        val stamp = context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
+        val name = "bible_$stamp.db"
+        val file = context.getDatabasePath(name)
+        if (!file.exists()) {
+            file.parentFile?.mkdirs()
+            context.databaseList()
+                .filter { it.startsWith("bible_") && it != name }
+                .forEach { context.deleteDatabase(it) }
+            val tmp = File(file.path + ".tmp")
+            GZIPInputStream(context.assets.open("bible.db.gz").buffered(1 shl 16), 1 shl 16).use { input ->
+                tmp.outputStream().buffered(1 shl 16).use { input.copyTo(it, 1 shl 16) }
+            }
+            tmp.renameTo(file)
+        }
+        val db = SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY)
+        val list = ArrayList<Book>(66)
+        db.rawQuery("SELECT id,name,short_name,testament,chapters FROM books ORDER BY id", null).use { c ->
+            while (c.moveToNext()) {
+                list += Book(c.getInt(0), c.getString(1), c.getString(2), c.getInt(3), c.getInt(4))
+            }
+        }
+        books = list
+        val refs = ArrayList<ChapterRef>(1189)
+        list.forEach { b ->
+            for (ch in 1..b.chapters) {
+                chapterIndex[b.id * 1000 + ch] = refs.size
+                refs += ChapterRef(b.id, ch)
+            }
+        }
+        chapters = refs
+        return db
+    }
+
+    /** Ensures the database is extracted and loaded. */
+    suspend fun warmUp() {
+        db()
+    }
+
+    fun book(id: Int): Book? = books.getOrNull(id - 1)
+
+    fun chapterIndexOf(book: Int, chapter: Int): Int = chapterIndex[book * 1000 + chapter] ?: 0
+
+    fun refLabel(book: Int, chapter: Int, verse: Int? = null): String {
+        val name = book(book)?.name ?: "?"
+        return if (verse == null) "$name $chapter" else "$name $chapter:$verse"
+    }
+
+    fun refLabel(verseId: Int) = refLabel(bookOf(verseId), chapterOf(verseId), verseOf(verseId))
+
+    suspend fun chapter(book: Int, chapter: Int): List<Verse> = query(
+        "SELECT book,chapter,verse,text FROM verses WHERE book=? AND chapter=? ORDER BY verse",
+        book, chapter,
+    ) { it.toVerse() }
+
+    suspend fun verses(ids: Collection<Int>): List<Verse> {
+        if (ids.isEmpty()) return emptyList()
+        val result = ArrayList<Verse>(ids.size)
+        ids.sorted().chunked(500).forEach { chunk ->
+            result += query(
+                "SELECT book,chapter,verse,text FROM verses WHERE id IN (${chunk.joinToString(",")}) ORDER BY id",
+            ) { it.toVerse() }
+        }
+        return result
+    }
+
+    suspend fun verse(id: Int): Verse? = verses(listOf(id)).firstOrNull()
+
+    suspend fun words(book: Int, chapter: Int, verse: Int): List<Word> = query(
+        "SELECT pos,original,translit,gloss,strong,morph FROM words WHERE book=? AND chapter=? AND verse=? ORDER BY pos",
+        book, chapter, verse,
+    ) { Word(it.getInt(0), it.getString(1), it.getString(2), it.getString(3), it.getString(4), it.getString(5)) }
+
+    suspend fun lexicon(strong: String): LexEntry? {
+        val base = Regex("^[HG]\\d+").find(strong)?.value
+        for (key in listOfNotNull(strong, base).distinct()) {
+            val hit = query(
+                "SELECT strong,lemma,translit,morph,gloss,definition FROM lexicon WHERE strong=?",
+                key,
+            ) { LexEntry(it.getString(0), it.getString(1), it.getString(2), it.getString(3), it.getString(4), it.getString(5)) }
+            if (hit.isNotEmpty()) return hit.first()
+        }
+        return null
+    }
+
+    /** Verses (in canonical order) that use the given Strong's number. */
+    suspend fun occurrences(strong: String, limit: Int = 300): List<Int> = query(
+        "SELECT DISTINCT book,chapter,verse FROM words WHERE strong=? ORDER BY book,chapter,verse LIMIT $limit",
+        strong,
+    ) { verseId(it.getInt(0), it.getInt(1), it.getInt(2)) }
+
+    suspend fun placesForVerse(book: Int, chapter: Int, verse: Int): List<Place> = query(
+        "SELECT p.id,p.name,p.lat,p.lon,p.region,p.description FROM place_refs r JOIN places p ON p.id=r.place " +
+            "WHERE r.book=? AND r.chapter=? AND r.verse=? GROUP BY p.id ORDER BY p.name",
+        book, chapter, verse,
+    ) { it.toPlace() }
+
+    suspend fun placesForChapter(book: Int, chapter: Int): List<Place> = query(
+        "SELECT p.id,p.name,p.lat,p.lon,p.region,p.description FROM place_refs r JOIN places p ON p.id=r.place " +
+            "WHERE r.book=? AND r.chapter=? GROUP BY p.id ORDER BY p.name",
+        book, chapter,
+    ) { it.toPlace() }
+
+    /** Verse numbers in a chapter that mention at least one mapped place. */
+    suspend fun versesWithPlaces(book: Int, chapter: Int): Set<Int> = query(
+        "SELECT DISTINCT verse FROM place_refs WHERE book=? AND chapter=?",
+        book, chapter,
+    ) { it.getInt(0) }.toSet()
+
+    suspend fun allPlaces(): List<Place> = query(
+        "SELECT id,name,lat,lon,region,description FROM places ORDER BY name",
+    ) { it.toPlace() }
+
+    suspend fun placeVerses(placeId: Int, limit: Int = 400): List<Int> = query(
+        "SELECT book,chapter,verse FROM place_refs WHERE place=? ORDER BY book,chapter,verse LIMIT $limit",
+        placeId,
+    ) { verseId(it.getInt(0), it.getInt(1), it.getInt(2)) }
+
+    /** Full-text search. Words are matched as prefixes; text in quotes is matched as a phrase. */
+    suspend fun search(raw: String, testament: Int? = null, limit: Int = 1000): List<Verse> {
+        val match = buildFtsQuery(raw) ?: return emptyList()
+        val filter = when (testament) {
+            0 -> " AND v.book<=39"
+            1 -> " AND v.book>=40"
+            else -> ""
+        }
+        return query(
+            "SELECT v.book,v.chapter,v.verse,v.text FROM verses_fts f JOIN verses v ON v.id=f.docid " +
+                "WHERE verses_fts MATCH ?$filter ORDER BY v.id LIMIT $limit",
+            match,
+        ) { it.toVerse() }
+    }
+
+    /** Parses references such as "John 3:16", "1 cor 13", "ps 23:1". */
+    fun parseReference(raw: String): Triple<Int, Int, Int?>? {
+        val m = Regex("^\\s*([1-3]?\\s*[a-zA-Z][a-zA-Z .]*?)\\s*(\\d+)(?:\\s*[:.]\\s*(\\d+))?\\s*$").find(raw) ?: return null
+        val name = m.groupValues[1].replace(".", "").replace(Regex("\\s+"), "").lowercase()
+        if (name.isEmpty()) return null
+        val book = books.firstOrNull { b ->
+            val full = b.name.replace(" ", "").lowercase()
+            val short = b.shortName.replace(" ", "").lowercase()
+            full == name || short == name
+        } ?: books.firstOrNull { b ->
+            val full = b.name.replace(" ", "").lowercase()
+            name.length >= 2 && full.startsWith(name)
+        } ?: return null
+        val chapter = m.groupValues[2].toInt()
+        if (chapter !in 1..book.chapters) return null
+        val verse = m.groupValues[3].toIntOrNull()
+        return Triple(book.id, chapter, verse)
+    }
+
+    suspend fun verseOfTheDay(date: LocalDate = LocalDate.now()): Verse? {
+        val ids = DAILY_VERSES
+        val idx = ((date.toEpochDay() % ids.size) + ids.size) % ids.size
+        return verse(ids[idx.toInt()])
+    }
+
+    suspend fun attribution(): String = query("SELECT value FROM meta WHERE key='attribution'") { it.getString(0) }
+        .firstOrNull().orEmpty()
+
+    private suspend fun <T> query(sql: String, vararg args: Any, map: (Cursor) -> T): List<T> {
+        val db = db()
+        return withContext(Dispatchers.IO) {
+            db.rawQuery(sql, args.map { it.toString() }.toTypedArray()).use { c ->
+                val out = ArrayList<T>(c.count)
+                while (c.moveToNext()) out += map(c)
+                out
+            }
+        }
+    }
+
+    private fun Cursor.toVerse() = Verse(getInt(0), getInt(1), getInt(2), getString(3))
+    private fun Cursor.toPlace() = Place(getInt(0), getString(1), getDouble(2), getDouble(3), getString(4), getString(5))
+
+    companion object {
+        fun buildFtsQuery(raw: String): String? {
+            val parts = ArrayList<String>()
+            Regex("\"([^\"]+)\"|([^\\s\"]+)").findAll(raw).forEach { m ->
+                val phrase = m.groupValues[1]
+                if (phrase.isNotBlank()) {
+                    val words = phrase.split(Regex("[^\\p{L}\\p{N}']+")).filter { it.isNotBlank() }
+                    if (words.isNotEmpty()) parts += "\"" + words.joinToString(" ") + "\""
+                } else {
+                    val w = m.groupValues[2].replace(Regex("[^\\p{L}\\p{N}']"), "")
+                    if (w.isNotBlank()) parts += "$w*"
+                }
+            }
+            return if (parts.isEmpty()) null else parts.joinToString(" ")
+        }
+
+        private val DAILY_VERSES = intArrayOf(
+            verseId(43, 3, 16), verseId(19, 23, 1), verseId(20, 3, 5), verseId(23, 40, 31),
+            verseId(45, 8, 28), verseId(50, 4, 13), verseId(24, 29, 11), verseId(6, 1, 9),
+            verseId(19, 46, 1), verseId(40, 11, 28), verseId(45, 12, 2), verseId(49, 2, 8),
+            verseId(58, 11, 1), verseId(19, 119, 105), verseId(46, 13, 13), verseId(48, 5, 22),
+            verseId(43, 14, 6), verseId(62, 1, 9), verseId(19, 27, 1), verseId(23, 41, 10),
+            verseId(40, 6, 33), verseId(45, 5, 8), verseId(47, 5, 17), verseId(55, 1, 7),
+            verseId(19, 37, 4), verseId(25, 3, 22), verseId(43, 16, 33), verseId(59, 1, 5),
+            verseId(50, 4, 6), verseId(19, 91, 1), verseId(40, 5, 16), verseId(45, 10, 9),
+            verseId(19, 34, 8), verseId(20, 18, 10), verseId(43, 1, 1), verseId(58, 4, 16),
+            verseId(19, 118, 24), verseId(23, 26, 3), verseId(51, 3, 23), verseId(60, 5, 7),
+            verseId(44, 1, 8), verseId(5, 31, 6), verseId(19, 139, 14), verseId(40, 28, 19),
+            verseId(45, 15, 13), verseId(43, 15, 13), verseId(33, 6, 8), verseId(19, 121, 1),
+            verseId(49, 6, 10), verseId(66, 21, 4), verseId(19, 103, 1), verseId(41, 10, 27),
+            verseId(52, 5, 18), verseId(20, 16, 3), verseId(42, 1, 37), verseId(19, 16, 11),
+            verseId(18, 19, 25), verseId(43, 11, 25), verseId(54, 6, 12), verseId(19, 51, 10),
+        )
+    }
+}
