@@ -1,7 +1,11 @@
-@file:Suppress("unused", "PackageDirectoryMismatch")
+@file:Suppress("PackageDirectoryMismatch")
 
-package androidx.compose.ui.text.font
+package app.kjvbible.ui.theme
 
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontVariation
+import androidx.compose.ui.text.font.FontWeight
 import app.kjvbible.R
 
 private val fontBytes = HashMap<Int, ByteArray>()
@@ -13,8 +17,8 @@ private fun bytes(resId: Int): ByteArray = synchronized(fontBytes) {
     }
 }
 
-/** Android's Font(R.font.x, ...) for the desktop: loads the same font file from the classpath. */
-fun Font(
+/** Android's Font(R.font.x, ...) for the desktop: the same font file, loaded from the classpath. */
+internal fun resFont(
     resId: Int,
     weight: FontWeight = FontWeight.Normal,
     style: FontStyle = FontStyle.Normal,

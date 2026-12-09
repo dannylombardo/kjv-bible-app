@@ -1,0 +1,28 @@
+#!/bin/bash
+# Opens the desktop app at several screens (under a virtual display) and saves a PNG of each to $1.
+# Used by desktop.yml; the PNGs are pushed to the desktop-screenshots branch.
+set -u
+out="$1"; mkdir -p "$out"
+cd "$(dirname "$0")/../../desktop"
+shot() {
+  local name="$1" route="$2" delay="${3:-9000}"
+  echo "== $name ($route)"
+  timeout 240 xvfb-run -a -s "-screen 0 1280x900x24" ./gradlew -q --no-daemon run \
+    -Proute="$route" -Pshot="$out/$name.png" -PshotDelay="$delay" > "$out/$name.log" 2>&1
+  echo "exit $?"; grep -v '^\s*at ' "$out/$name.log" | grep -iE 'exception|error|warn' | head -8
+}
+shot home home 12000
+shot reader read/43/3
+shot map "map?book=40&chapter=2&verse=1&place=0" 15000
+shot atlas "map?book=0&chapter=0&verse=0&place=0" 15000
+shot journeys "journeys?id=0" 15000
+shot timeline "timeline?item=0&tab=0"
+shot interlinear words/43/1/1
+shot compare "compare?book=43&chapter=1&verse=0"
+shot defense defense
+shot dictionary "dictionary?word=charity"
+shot ask "ask?verse=0&q=&auto=0"
+shot plans plans
+shot style style
+shot study study
+ls -la "$out"

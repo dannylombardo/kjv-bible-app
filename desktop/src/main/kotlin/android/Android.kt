@@ -43,7 +43,7 @@ open class Context {
     private val databaseDir get() = File(DesktopPaths.dataDir, "databases").apply { mkdirs() }
 
     fun getDatabasePath(name: String): File = File(databaseDir, name)
-    fun databaseList(): Array<String> = databaseDir.list().orEmpty()
+    fun databaseList(): Array<String> = databaseDir.list()?.map { it }?.toTypedArray() ?: emptyArray()
     fun deleteDatabase(name: String): Boolean {
         listOf("", "-journal", "-wal", "-shm").forEach { File(databaseDir, name + it).delete() }
         return true

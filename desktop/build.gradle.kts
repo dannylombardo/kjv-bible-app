@@ -21,6 +21,8 @@ val androidOnly = listOf(
     "app/kjvbible/ai/Models.kt",
     "app/kjvbible/ui/screens/MapScreen.kt",
     "app/kjvbible/ui/screens/JourneysScreen.kt",
+    // Rewritten at build time (generateDesktopSources) to load the same font files on the desktop.
+    "app/kjvbible/ui/theme/Fonts.kt",
 )
 
 val generatedSrc = layout.buildDirectory.dir("generated/desktop")
@@ -28,8 +30,10 @@ val generatedSrc = layout.buildDirectory.dir("generated/desktop")
 // Android generates R.font.* ids from res/font; generate the same names here so Fonts.kt compiles unchanged.
 val generateDesktopSources by tasks.registering {
     val fontDir = file("../app/src/main/res/font")
+    val fontsKt = file("../app/src/main/java/app/kjvbible/ui/theme/Fonts.kt")
     val out = generatedSrc
     inputs.dir(fontDir)
+    inputs.file(fontsKt)
     inputs.property("version", appVersion)
     outputs.dir(out)
     doLast {
@@ -51,6 +55,12 @@ val generateDesktopSources by tasks.registering {
                 appendLine("}")
             },
         )
+        // Android's Font(R.font.x, ...) only exists for Android resources; use the desktop loader (resFont) instead.
+        val theme = out.get().asFile.resolve("app/kjvbible/ui/theme").apply { mkdirs() }
+        theme.resolve("GeneratedFonts.kt").writeText(
+            "// Generated from app/src/main/java/app/kjvbible/ui/theme/Fonts.kt for the desktop.\n" +
+                fontsKt.readText().replace(Regex("(?<![A-Za-z0-9_.])Font\\((?=\\s*(res|r|R\\.font\\.|italicRes))"), "resFont("),
+        )
         dir.resolve("BuildInfo.kt").writeText(
             """
             |package app.kjvbible
@@ -71,14 +81,12 @@ sourceSets {
             srcDir(generatedSrc)
             if (!withAi) srcDir("src/noAi/kotlin")
             exclude(androidOnly)
-            if (!withAi) exclude("app/kjvbible/ai/Assistant.kt")
         }
         resources {
             // bible.dat (the gzipped Bible database) and the reading fonts, straight from the Android app.
             srcDir("../app/src/main/assets")
             srcDir("../app/src/main/res")
             include("bible.dat", "font/**", "icons/**")
-            srcDir("src/main/resources")
         }
     }
 }
@@ -176,4 +184,12 @@ compose.desktop {
             isEnabled.set(false)
         }
     }
+}
+
+// ./gradlew run -Proute=read/43/3 -Pshot=/tmp/a.png  (development screenshots)
+tasks.withType<JavaExec>().configureEach {
+    providers.gradleProperty("route").orNull?.let { systemProperty("kjv.route", it) }
+    providers.gradleProperty("shot").orNull?.let { systemProperty("kjv.shot", it) }
+    providers.gradleProperty("shotDelay").orNull?.let { systemProperty("kjv.shotDelay", it) }
+    providers.gradleProperty("press").orNull?.let { systemProperty("kjv.press", it) }
 }

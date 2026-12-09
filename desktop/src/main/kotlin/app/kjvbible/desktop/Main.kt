@@ -43,6 +43,7 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import app.kjvbible.BibleApp
 import app.kjvbible.ui.AppRoot
+import app.kjvbible.ui.screens.MapSupport
 import app.kjvbible.ui.theme.KjvTheme
 import kotlinx.coroutines.delay
 import org.maplibre.compose.desktop.ProvideMapPresentationHost
@@ -50,7 +51,7 @@ import org.maplibre.compose.desktop.rememberAwtComposeMapPresentationHost
 
 fun main(args: Array<String>) {
     // --route read/43/3 (or any app route) opens there; used for screenshots.
-    val route = args.indexOf("--route").takeIf { it >= 0 }?.let { args.getOrNull(it + 1) }
+    val route = args.indexOf("--route").takeIf { it >= 0 }?.let { args.getOrNull(it + 1) } ?: System.getProperty("kjv.route")
     val app = BibleApp()
     app.onCreate()
     val icon = runCatching {
@@ -63,9 +64,10 @@ fun main(args: Array<String>) {
         val state = rememberWindowState(size = DpSize(1180.dp, 860.dp), position = WindowPosition(Alignment.Center))
         Window(onCloseRequest = ::exitApplication, state = state, title = "KJV Bible", icon = icon) {
             window.minimumSize = java.awt.Dimension(380, 560)
+            LaunchedEffect(Unit) { Screenshot.maybeCapture(window) }
             val settings by app.reader.collectAsState()
             CompositionLocalProvider(LocalContext provides app) {
-                ProvideMapPresentationHost(rememberAwtComposeMapPresentationHost(window)) {
+                val content: @Composable () -> Unit = {
                     KjvTheme(settings) {
                         Box(Modifier.fillMaxSize()) {
                             DesktopLayout { AppRoot(app, route) }
@@ -73,6 +75,11 @@ fun main(args: Array<String>) {
                             ToastHost(Modifier.align(Alignment.BottomCenter))
                         }
                     }
+                }
+                if (MapSupport.available) {
+                    ProvideMapPresentationHost(rememberAwtComposeMapPresentationHost(window), content)
+                } else {
+                    content()
                 }
             }
         }
