@@ -54,15 +54,20 @@ class Assistant(private val context: Context, private val bible: BibleRepository
             engine = null
             val path = store.file(model).absolutePath
             var last: Throwable? = null
-            for (backend in listOf<Backend>(Backend.GPU(), Backend.CPU())) {
+            val cpuOnly = context.getSharedPreferences("ai", 0).getBoolean("cpu", false)
+            val backends = if (cpuOnly) listOf<Backend>(Backend.CPU()) else listOf<Backend>(Backend.GPU(), Backend.CPU())
+            for (backend in backends) {
                 try {
+                    val t0 = System.currentTimeMillis()
                     val e = Engine(EngineConfig(modelPath = path, backend = backend, cacheDir = context.cacheDir.path))
                     e.initialize()
+                    android.util.Log.i("KjvAi", "loaded ${model.key} on $backend in ${System.currentTimeMillis() - t0} ms")
                     engine = e
                     loadedKey = model.key
                     backendName = if (backend is Backend.GPU) "GPU" else "CPU"
                     return@withContext
                 } catch (t: Throwable) {
+                    android.util.Log.w("KjvAi", "backend $backend failed", t)
                     last = t
                 }
             }
@@ -219,12 +224,16 @@ class Assistant(private val context: Context, private val bible: BibleRepository
             samplerConfig = SamplerConfig(topK = 40, topP = 0.9, temperature = 0.4),
             thinkingConfig = ThinkingConfig(enableThinking = false),
         )
+        android.util.Log.i("KjvAi", "prompt ${prompt.length} chars on $backendName")
+        val t0 = System.currentTimeMillis()
         e.createConversation(config).use { conv ->
             val sb = StringBuilder()
             conv.sendMessageAsync(prompt).collect { m ->
+                if (sb.isEmpty()) android.util.Log.i("KjvAi", "first token after ${System.currentTimeMillis() - t0} ms")
                 sb.append(m.toString())
                 emit(clean(sb.toString()))
             }
+            android.util.Log.i("KjvAi", "done: ${sb.length} chars in ${System.currentTimeMillis() - t0} ms")
         }
     }.flowOn(Dispatchers.IO)
 

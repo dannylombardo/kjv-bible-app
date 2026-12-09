@@ -36,6 +36,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val app = application as BibleApp
+        intent?.getStringExtra("aiBackend")?.let { getSharedPreferences("ai", 0).edit().putBoolean("cpu", it == "cpu").apply() }
         setContent {
             val settings by app.reader.collectAsStateWithLifecycle()
             val dark = isDark(settings)

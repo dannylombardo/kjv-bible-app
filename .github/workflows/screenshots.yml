@@ -63,6 +63,7 @@ jobs:
           profile: pixel_6
           disk-size: 6144M
           ram-size: 4096M
+          cores: 4
           sdcard-path-or-size: 1800M
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
