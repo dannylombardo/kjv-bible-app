@@ -102,7 +102,11 @@ tasks.register("resolveDependencies") {
     doLast {
         listOf("compileClasspath", "runtimeClasspath", "testCompileClasspath", "testRuntimeClasspath", "kotlinCompilerPluginClasspathMain")
             .mapNotNull { configurations.findByName(it) }
-            .forEach { c -> println("${c.name}: ${c.resolve().size} files") }
+            .forEach { c ->
+                // Only downloaded libraries (the slim icons jar is built later, from the compiled app).
+                val files = c.incoming.artifactView { componentFilter { it is org.gradle.api.artifacts.component.ModuleComponentIdentifier } }.files
+                println("${c.name}: ${files.files.size} files")
+            }
     }
 }
 
