@@ -1,0 +1,27 @@
+name: AI bench
+# Times the study assistant's model on a plain x86 runner (no emulator), to tell a slow emulator from a broken model.
+on:
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/ai-bench.yml"]
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Install
+        run: |
+          python -m venv v && . v/bin/activate && pip install -q litert-lm==0.20.1
+          lscpu | grep -E "Model name|^CPU\(s\)"
+      - name: Download model
+        run: curl -sSL -o model.litertlm https://huggingface.co/litert-community/Qwen3-1.7B/resolve/main/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm && ls -la model.litertlm
+      - name: Benchmark 600-token prefill
+        continue-on-error: true
+        timeout-minutes: 10
+        run: . v/bin/activate && litert-lm benchmark ./model.litertlm -p 600 -d 64 --skip-warmup 2>&1 | grep -v "^I0000\|tflite" | tail -30
+      - name: Answer a question
+        continue-on-error: true
+        timeout-minutes: 10
+        run: . v/bin/activate && time litert-lm run ./model.litertlm --prompt "In one paragraph, why does Colossians 1:14 in the KJV say 'through his blood'?" 2>&1 | grep -v "^I0000\|tflite" | tail -25
