@@ -82,7 +82,7 @@ object PlanBuilder {
             if (out[day].isNotEmpty() && day < n - 1 &&
                 (acc + w / 2 > total * (day + 1) / n || remainingChapters <= remainingDays - 1)
             ) day++
-            out[day] += c
+            out[day].add(c)
             acc += w
         }
         return out.filter { it.isNotEmpty() }

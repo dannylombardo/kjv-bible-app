@@ -419,7 +419,7 @@ private fun DayRow(index: Int, date: LocalDate, label: String, done: Boolean, to
 
 // ---------------------------------------------------------------- Make your own
 
-private enum class Scope(val label: String) { ALL("Whole Bible"), OLD("Old Testament"), NEW("New Testament"), PICK("Choose books") }
+private enum class PlanScope(val label: String) { ALL("Whole Bible"), OLD("Old Testament"), NEW("New Testament"), PICK("Choose books") }
 
 @Composable
 fun PlanCreateScreen() = BibleReady { PlanCreateContent() }
@@ -434,7 +434,7 @@ private fun PlanCreateContent() {
     val sizes by produceState<Map<ChapterRef, Int>>(emptyMap()) { value = bible.chapterSizes() }
 
     var name by rememberSaveable { mutableStateOf("") }
-    var what by rememberSaveable { mutableStateOf(Scope.ALL) }
+    var what by rememberSaveable { mutableStateOf(PlanScope.ALL) }
     var picked by rememberSaveable { mutableStateOf(setOf<Int>()) }
     var mixed by rememberSaveable { mutableStateOf(false) }
     var byChapters by rememberSaveable { mutableStateOf(false) }
@@ -443,10 +443,10 @@ private fun PlanCreateContent() {
     var startTomorrow by rememberSaveable { mutableStateOf(false) }
 
     val books: List<Book> = when (what) {
-        Scope.ALL -> bible.books
-        Scope.OLD -> bible.books.filter { it.isOld }
-        Scope.NEW -> bible.books.filter { !it.isOld }
-        Scope.PICK -> bible.books.filter { it.id in picked }
+        PlanScope.ALL -> bible.books
+        PlanScope.OLD -> bible.books.filter { it.isOld }
+        PlanScope.NEW -> bible.books.filter { !it.isOld }
+        PlanScope.PICK -> bible.books.filter { it.id in picked }
     }
     val bookIds = books.map { it.id }.toSet()
     val chapters = bible.chapters.filter { it.book in bookIds }
@@ -497,12 +497,12 @@ private fun PlanCreateContent() {
                             scope.launch {
                                 val title = name.trim().ifEmpty {
                                     when (what) {
-                                        Scope.PICK -> if (books.size <= 3) books.joinToString(", ") { it.name } else "My reading plan"
+                                        PlanScope.PICK -> if (books.size <= 3) books.joinToString(", ") { it.name } else "My reading plan"
                                         else -> what.label
                                     } + " in $effectiveDays days"
                                 }
                                 val about = buildString {
-                                    append(if (what == Scope.PICK) books.joinToString(", ") { it.name } else what.label)
+                                    append(if (what == PlanScope.PICK) books.joinToString(", ") { it.name } else what.label)
                                     if (mixed && hasBoth && !byChapters) append(", Old and New Testament each day")
                                     append(".")
                                 }
@@ -530,11 +530,11 @@ private fun PlanCreateContent() {
             )
             CreateHeading("What to read")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Scope.entries.forEach { s ->
+                PlanScope.entries.forEach { s ->
                     FilterChip(selected = what == s, onClick = { what = s }, label = { Text(s.label) })
                 }
             }
-            AnimatedVisibility(what == Scope.PICK, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+            AnimatedVisibility(what == PlanScope.PICK, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
