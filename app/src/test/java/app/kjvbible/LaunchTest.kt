@@ -42,7 +42,8 @@ class LaunchTest {
     }
 
     private fun tap(text: String) {
-        waitFor(text)
+        // Items below the fold of a lazy list are not composed yet, so a short wait then scroll to them.
+        runCatching { rule.waitUntil(8_000) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() } }
         // Scroll only when the item is missing or near the bottom edge (a grid composes items just past it).
         val height = rule.onAllNodes(isRoot()).onFirst().fetchSemanticsNode().size.height
         val node = rule.onAllNodesWithText(text).fetchSemanticsNodes().firstOrNull()
@@ -56,6 +57,7 @@ class LaunchTest {
             rule.waitForIdle()
         }
         // Click through semantics so an item partly under the navigation bar still gets the click.
+        waitFor(text)
         val target = rule.onAllNodesWithText(text).onFirst()
         if (runCatching { target.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick) }.isFailure) target.performClick()
         rule.waitForIdle()
@@ -77,7 +79,7 @@ class LaunchTest {
         tap("Concordance")
         waitFor("12,491 words", substring = true)
         rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-        waitFor("Strong's lexicon")
+        waitFor("Concordance")
         tap("Strong's lexicon")
         waitFor("love (agape)")
         tap("love (agape)")
@@ -166,7 +168,7 @@ class LaunchTest {
         waitFor("VERSE OF THE DAY")
         tap("Timeline")
         waitFor("Bible timeline")
-        waitFor("Divided Kingdom")
+        waitFor("United Kingdom")
         tap("Kings & prophets")
         waitFor("Saul")
         tap("Books")
