@@ -26,6 +26,12 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # Robolectric downloads its Android jar from Maven Central at test time; keep it so rate limits can't fail the build.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-android-all-14
+
       - name: LiteRT-LM versions on Google Maven
         run: |
           for a in com/google/ai/edge/litertlm/litertlm-android com/android/tools/r8 com/android/tools/build/gradle; do
