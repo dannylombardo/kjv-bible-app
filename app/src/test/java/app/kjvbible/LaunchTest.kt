@@ -12,7 +12,7 @@ import org.robolectric.annotation.Config
 
 /** Smoke test: the app starts, loads the Bible and every main screen opens without crashing. */
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [34])
+@Config(sdk = [34], qualifiers = "w411dp-h914dp-xxhdpi")
 class LaunchTest {
     @get:Rule
     val rule = createAndroidComposeRule<MainActivity>()
