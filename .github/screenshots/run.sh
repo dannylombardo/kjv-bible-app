@@ -84,16 +84,16 @@ for mode in no yes; do
     shot "31-home-plan-$s" ""
     # Timeline and journeys
     shot "32-timeline-$s" "timeline?item=0&tab=0" 8
-    tapText "Divided Kingdom"; sleep 2
+    tapText "After the Flood"; sleep 2
     adb exec-out screencap -p > "shots/33-timeline-kings-$s.png"
-    tapText "Life of Christ"; sleep 2
+    adb shell input swipe 1000 504 80 504 400; sleep 1; adb shell input swipe 1000 504 80 504 400; sleep 1; tapText "Life of Christ"; sleep 2
     adb exec-out screencap -p > "shots/34-timeline-christ-$s.png"
     shot "35-kings-$s" "timeline?item=0&tab=2"
     shot "36-books-$s" "timeline?item=0&tab=3"
     tapText "Genesis"; sleep 2
     adb exec-out screencap -p > "shots/37-book-sheet-$s.png"
     shot "38-journey-paul2-$s" "journeys?id=17" 14
-    tapText "Follow the journey"; sleep 9
+    adb shell input tap 330 1746; sleep 9  # the live map keeps uiautomator from going idle
     adb exec-out screencap -p > "shots/39-journey-paul2-play-$s.png"
     shot "40-journey-exodus-$s" "journeys?id=4" 14
     shot "41-read-acts16-$s" "read/44/16"
