@@ -67,6 +67,10 @@ CREATE INDEX kjv_strongs_strong ON kjv_strongs(strong, verse_id);
 CREATE TABLE vocab(word TEXT PRIMARY KEY, count INTEGER NOT NULL, verses INTEGER NOT NULL);
 CREATE TABLE xrefs(from_id INTEGER NOT NULL, to_start INTEGER NOT NULL, to_end INTEGER NOT NULL, votes INTEGER NOT NULL);
 CREATE INDEX xrefs_from ON xrefs(from_id, votes);
+CREATE TABLE webster(id INTEGER PRIMARY KEY, word TEXT NOT NULL, pos TEXT NOT NULL, etym TEXT NOT NULL, sense INTEGER NOT NULL, def TEXT NOT NULL);
+CREATE INDEX webster_word ON webster(word);
+CREATE TABLE webster_form(form TEXT PRIMARY KEY, root TEXT NOT NULL) WITHOUT ROWID;
+CREATE VIRTUAL TABLE webster_fts USING fts4(content="webster", def);
 CREATE TABLE versions(id INTEGER PRIMARY KEY, code TEXT NOT NULL, name TEXT NOT NULL, about TEXT NOT NULL);
 CREATE TABLE alt(version INTEGER NOT NULL, id INTEGER NOT NULL, text TEXT NOT NULL, PRIMARY KEY(version, id)) WITHOUT ROWID;
 CREATE TABLE keydiff(version INTEGER NOT NULL, id INTEGER NOT NULL, words TEXT NOT NULL, missing INTEGER NOT NULL);
@@ -273,6 +277,29 @@ def load_versions(db, folder):
     return len(rows), len(diffs)
 
 
+def load_webster(db, path):
+    """Webster's 1828 dictionary (public domain), from kayson-argyle/websters_1828's parsed database."""
+    src = sqlite3.connect(path)
+    rows, word, pos, etym, n = [], None, "", "", 0
+    for _id, head, p, _langs, e, _notes, d in src.execute(
+            "SELECT id, headword, part_of_speech, languages, etymology, notes, definition FROM dictionary ORDER BY id"):
+        head = (head or "").strip().lower()
+        d = re.sub(r"\s+", " ", (d or "")).strip()
+        if not head or not d:
+            continue
+        if head != word:
+            word, pos, etym, n = head, p or "", e or "", 0
+        elif p:
+            pos = p
+        n += 1
+        rows.append((len(rows) + 1, word, pos, etym if n == 1 else "", n, d))
+    db.executemany("INSERT INTO webster VALUES(?,?,?,?,?,?)", rows)
+    db.executemany("INSERT OR IGNORE INTO webster_form VALUES(?,?)",
+                   [(f.lower(), r.lower()) for f, r in src.execute("SELECT form, root FROM lemmas")])
+    db.execute("INSERT INTO webster_fts(webster_fts) VALUES('rebuild')")
+    return len(rows), len({r[1] for r in rows})
+
+
 def load_xrefs(db, path):
     def ref(r):
         m = re.match(r"^([1-3]?[A-Za-z]+)\.(\d+)\.(\d+)$", r)
@@ -442,6 +469,7 @@ def main():
     ap.add_argument("--kjv-tags", required=True)
     ap.add_argument("--xrefs", required=True)
     ap.add_argument("--versions", required=True, help="folder with BSB.json and ASV.json (scrollmapper format)")
+    ap.add_argument("--webster", required=True, help="kayson-argyle/websters_1828 dictionary.db")
     ap.add_argument("--redletter", help="OSIS KJV with <q who=\"Jesus\"> markup")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
@@ -464,12 +492,13 @@ def main():
     nv = load_vocab(db)
     nx = load_xrefs(db, a.xrefs)
     print("versions (rows, key differences):", load_versions(db, a.versions))
+    print("webster 1828 (senses, words):", load_webster(db, a.webster))
     print(f"kjv strongs tags={nt} vocab={nv} xrefs={nx}")
     db.executemany("INSERT INTO meta VALUES(?,?)", [
         ("schema_version", "2"),
         ("attribution", "KJV text: public domain. Hebrew/Greek, lexicon and places: STEPBible.org "
                         "(Tyndale House Cambridge), CC BY 4.0, https://github.com/STEPBible/STEPBible-Data. "
-                        "Cross references: OpenBible.info, CC BY. Berean Standard Bible and ASV: public domain. KJV Strong's tagging: public domain."),
+                        "Cross references: OpenBible.info, CC BY. Berean Standard Bible and ASV: public domain. Webster's 1828 American Dictionary: public domain. KJV Strong's tagging: public domain."),
     ])
     db.commit()
     db.execute("PRAGMA user_version=1")

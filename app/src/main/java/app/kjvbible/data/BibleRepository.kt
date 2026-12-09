@@ -370,6 +370,50 @@ class BibleRepository(private val context: Context) {
             .sortedByDescending { it.name.length }.take(4)
     }
 
+    /** The Webster's 1828 headword for a word as it appears in the KJV (abaseth -> abase). */
+    suspend fun websterWord(raw: String): String? {
+        val w = raw.lowercase().filter { it.isLetter() || it == '-' }
+        if (w.isEmpty()) return null
+        val candidates = buildList {
+            add(w)
+            query("SELECT root FROM webster_form WHERE form=?", w) { it.getString(0) }.firstOrNull()?.let { add(it) }
+            for ((suf, rep) in listOf("eth" to "", "eth" to "e", "est" to "", "est" to "e", "ed" to "", "ed" to "e", "ies" to "y", "es" to "", "s" to "", "ing" to "", "ing" to "e")) {
+                if (w.endsWith(suf) && w.length > suf.length + 2) add(w.dropLast(suf.length) + rep)
+            }
+        }.distinct()
+        for (c in candidates) {
+            if (query("SELECT 1 FROM webster WHERE word=? LIMIT 1", c) { 1 }.isNotEmpty()) return c
+        }
+        return null
+    }
+
+    suspend fun webster(word: String): List<WebsterSense> = query(
+        "SELECT word,pos,etym,sense,def FROM webster WHERE word=? ORDER BY id", word.lowercase(),
+    ) { WebsterSense(it.getString(0), it.getString(1), it.getString(2), it.getInt(3), it.getString(4)) }
+
+    /** Headwords starting with [q], or, for several words, headwords whose definitions contain them. */
+    suspend fun websterSearch(raw: String, limit: Int = 200): List<WebsterHit> {
+        val q = raw.trim().lowercase()
+        if (q.isEmpty()) return emptyList()
+        if (!q.contains(' ')) {
+            val heads = query(
+                "SELECT word, def FROM webster WHERE word >= ? AND word < ? AND sense=1 ORDER BY word LIMIT $limit",
+                q, q + "\uffff",
+            ) { WebsterHit(it.getString(0), it.getString(1)) }
+            if (heads.isNotEmpty()) return heads
+        }
+        val match = q.split(Regex("\\s+")).filter { it.length > 1 }.joinToString(" ") { it.replace("\"", "") }
+        if (match.isEmpty()) return emptyList()
+        return query(
+            "SELECT w.word, w.def FROM webster_fts f JOIN webster w ON w.id=f.docid WHERE webster_fts MATCH ? LIMIT $limit",
+            match,
+        ) { WebsterHit(it.getString(0), it.getString(1)) }.distinctBy { it.word }
+    }
+
+    /** How many verses a word is in, for telling rare KJV words from common ones. */
+    suspend fun kjvVerseCount(word: String): Int =
+        query("SELECT verses FROM vocab WHERE word=?", word.lowercase()) { it.getInt(0) }.firstOrNull() ?: 0
+
     suspend fun attribution(): String = query("SELECT value FROM meta WHERE key='attribution'") { it.getString(0) }
         .firstOrNull().orEmpty()
 

@@ -79,3 +79,10 @@ data class VersionInfo(val id: Int, val code: String, val name: String, val abou
 /** A verse in another version, with the KJV key words (blood, Jesus, Christ, Lord, God...) it does not have. */
 @Immutable
 data class AltVerse(val id: Int, val text: String, val dropped: List<String>, val missing: Boolean)
+
+/** One sense of a word in Webster's 1828 American Dictionary of the English Language. */
+@Immutable
+data class WebsterSense(val word: String, val pos: String, val etymology: String, val sense: Int, val definition: String)
+
+@Immutable
+data class WebsterHit(val word: String, val snippet: String)

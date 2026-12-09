@@ -28,6 +28,7 @@ import androidx.compose.material.icons.automirrored.outlined.CallSplit
 import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.automirrored.outlined.CompareArrows
 import androidx.compose.material.icons.outlined.BorderColor
 import androidx.compose.material.icons.outlined.Map
@@ -59,6 +60,8 @@ import app.kjvbible.ui.LocalApp
 import app.kjvbible.ui.LocalNavigator
 import app.kjvbible.ui.Routes
 import app.kjvbible.ui.components.BibleReady
+
+private val FULL = setOf("Concordance", "Ask", "Webster's 1828")
 
 @Composable
 fun StudyScreen() = BibleReady { StudyContent() }
@@ -108,6 +111,9 @@ private fun StudyContent() {
         },
         StudyCard("Concordance", "Every word in the KJV and every verse it's in", Icons.Outlined.Spellcheck, { MaterialTheme.colorScheme.primary }) {
             nav.go(Routes.concordance(""))
+        },
+        StudyCard("Webster's 1828", "Word definitions from the 1828 dictionary", Icons.AutoMirrored.Outlined.MenuBook, { MaterialTheme.colorScheme.tertiary }) {
+            nav.go(Routes.dictionary())
         },
         StudyCard("Strong's lexicon", "Hebrew & Greek words, meanings and KJV usage", Icons.Outlined.Language, { MaterialTheme.colorScheme.tertiary }) {
             nav.go(Routes.lexicon(""))
@@ -159,13 +165,13 @@ private fun StudyContent() {
                 )
             }
         }
-        items(cards, span = { if (it.title == "Concordance" || it.title == "Ask") GridItemSpan(2) else GridItemSpan(1) }) { c ->
+        items(cards, span = { if (it.title in FULL) GridItemSpan(2) else GridItemSpan(1) }) { c ->
             val tint = c.tint()
             Surface(
                 onClick = c.onClick,
                 shape = RoundedCornerShape(24.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                modifier = Modifier.fillMaxWidth().height(if (c.title == "Concordance" || c.title == "Ask") 120.dp else 136.dp),
+                modifier = Modifier.fillMaxWidth().height(if (c.title in FULL) 120.dp else 136.dp),
             ) {
                 Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
                     Box(

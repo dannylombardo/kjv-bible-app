@@ -55,6 +55,7 @@ import app.kjvbible.ui.screens.AskScreen
 import app.kjvbible.ui.screens.ChangesScreen
 import app.kjvbible.ui.screens.CompareScreen
 import app.kjvbible.ui.screens.DefenseScreen
+import app.kjvbible.ui.screens.DictionaryScreen
 import app.kjvbible.ui.screens.DefenseTopicScreen
 import app.kjvbible.ui.screens.AboutScreen
 import app.kjvbible.ui.screens.BooksScreen
@@ -103,6 +104,7 @@ object Routes {
     const val DEFENSE_TOPIC = "defense/{key}"
     const val CHANGES = "changes?v={v}&word={word}"
     const val ASK = "ask?verse={verse}&q={q}"
+    const val DICTIONARY = "dictionary?word={word}"
 
     fun words(book: Int, chapter: Int, verse: Int) = "words/$book/$chapter/$verse"
     fun map(book: Int = 0, chapter: Int = 0, verse: Int = 0, place: Int = 0) = "map?book=$book&chapter=$chapter&verse=$verse&place=$place"
@@ -114,6 +116,7 @@ object Routes {
     fun compare(book: Int, chapter: Int, verse: Int = 0) = "compare?book=$book&chapter=$chapter&verse=$verse"
     fun defense(key: String) = "defense/$key"
     fun changes(version: Int, word: String) = "changes?v=$version&word=${android.net.Uri.encode(word)}"
+    fun dictionary(word: String = "") = "dictionary?word=${android.net.Uri.encode(word)}"
     fun ask(verse: Int = 0, q: String = "") = "ask?verse=$verse&q=${android.net.Uri.encode(q)}"
 }
 
@@ -221,6 +224,9 @@ fun AppRoot(app: BibleApp, startRoute: String? = null) {
                         CompareScreen(a?.getInt("book") ?: 43, a?.getInt("chapter") ?: 1, a?.getInt("verse") ?: 0)
                     }
                     composable(Routes.DEFENSE) { DefenseScreen() }
+                    composable(Routes.DICTIONARY, arguments = listOf(navArgument("word") { type = NavType.StringType; defaultValue = "" })) { e ->
+                        DictionaryScreen(e.arguments?.getString("word").orEmpty())
+                    }
                     composable(Routes.DEFENSE_TOPIC, arguments = listOf(navArgument("key") { type = NavType.StringType })) { e ->
                         DefenseTopicScreen(e.arguments?.getString("key").orEmpty())
                     }

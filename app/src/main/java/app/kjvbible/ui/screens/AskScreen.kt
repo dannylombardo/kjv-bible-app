@@ -298,6 +298,7 @@ private val SUGGESTIONS = listOf(
     "What does G26 agape mean in 1 Corinthians 13?",
     "Which verses do modern versions remove?",
     "Explain John 1:1",
+    "What does \"conversation\" mean in the KJV?",
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -504,7 +505,7 @@ private fun ChatBubble(item: ChatItem) {
                     }
                     val places = (g.places + answerPlaces).distinctBy { it.id }.take(4)
                     val refs = (answerRefs + g.verses.map { it.id }).distinct().take(6)
-                    if (places.isNotEmpty() || refs.isNotEmpty() || g.strongs.isNotEmpty()) {
+                    if (places.isNotEmpty() || refs.isNotEmpty() || g.strongs.isNotEmpty() || g.words.isNotEmpty()) {
                         Spacer(Modifier.height(10.dp))
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             places.forEach { p ->
@@ -512,6 +513,13 @@ private fun ChatBubble(item: ChatItem) {
                                     onClick = { nav.go(Routes.map(place = p.id)) },
                                     label = { Text(p.name) },
                                     leadingIcon = { Icon(Icons.Rounded.Map, null, Modifier.size(18.dp)) },
+                                )
+                            }
+                            g.words.forEach { w ->
+                                AssistChip(
+                                    onClick = { nav.go(Routes.dictionary(w)) },
+                                    label = { Text("Webster: $w") },
+                                    leadingIcon = { Icon(Icons.Rounded.Language, null, Modifier.size(18.dp)) },
                                 )
                             }
                             g.strongs.forEach { s ->

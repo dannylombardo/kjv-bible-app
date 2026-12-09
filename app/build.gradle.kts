@@ -69,6 +69,10 @@ android {
     androidResources {
         noCompress += "dat"
     }
+    lint {
+        // Lint in this AGP can't read Kotlin 2.4 metadata yet; debug lint still runs locally.
+        checkReleaseBuilds = false
+    }
 }
 
 kotlin {

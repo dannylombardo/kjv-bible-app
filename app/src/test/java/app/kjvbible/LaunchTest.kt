@@ -1,6 +1,10 @@
 package app.kjvbible
 
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodes
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
@@ -24,6 +28,10 @@ class LaunchTest {
     }
 
     private fun tap(text: String) {
+        val scrollers = rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes()
+        if (rule.onAllNodesWithText(text).fetchSemanticsNodes().isEmpty() && scrollers.isNotEmpty()) {
+            rule.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText(text))
+        }
         rule.onAllNodesWithText(text).onFirst().performClick()
         rule.waitForIdle()
     }
@@ -51,7 +59,6 @@ class LaunchTest {
         waitFor("Translated in the KJV", substring = true)
         rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-        waitFor("Cross references")
         tap("Cross references")
         waitFor("related passages", substring = true)
         rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
@@ -69,6 +76,11 @@ class LaunchTest {
         waitFor("Ask")
         tap("Ask")
         waitFor("CHOOSE A MODEL")
+        rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        tap("Webster's 1828")
+        waitFor("KJV words worth looking up")
+        tap("Charity")
+        waitFor("benevolence", substring = true)
         rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
 
         tap("Style")

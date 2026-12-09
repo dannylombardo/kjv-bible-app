@@ -27,6 +27,7 @@ data class Grounding(
     val verses: List<Verse>,
     val places: List<Place>,
     val strongs: List<String>,
+    val words: List<String> = emptyList(),
 )
 
 data class Turn(val question: String, val answer: String)
@@ -116,7 +117,35 @@ class Assistant(private val context: Context, private val bible: BibleRepository
         val places = bible.placesNamed(question)
         val strongs = Regex("\\b([HhGg])\\s?(\\d{1,4})\\b").findAll(question).map { it.groupValues[1].uppercase() + it.groupValues[2].padStart(4, '0') }
             .distinct().take(3).toList()
-        return Grounding(verses, places, strongs)
+        return Grounding(verses, places, strongs, dictionaryWords(question))
+    }
+
+    /** Words to look up in Webster's 1828: quoted words, words after "mean"/"define", or uncommon KJV words. */
+    private suspend fun dictionaryWords(question: String): List<String> {
+        val q = question.lowercase()
+        val asked = LinkedHashSet<String>()
+        Regex("[\"“']([a-z-]{3,})[\"”']").findAll(q).forEach { asked += it.groupValues[1] }
+        Regex("(?:define|definition of|meaning of|word|does|did)\\s+([a-z-]{3,})\\s*(?:mean|means|meant)?").findAll(q).forEach {
+            if (Regex("\\bmean").containsMatchIn(q) || q.contains("defin")) asked += it.groupValues[1]
+        }
+        Regex("([a-z-]{3,})\\s+mean").findAll(q).forEach { asked += it.groupValues[1] }
+        val stop = setOf("what", "does", "did", "the", "this", "that", "word", "verse", "bible", "kjv", "mean", "means")
+        val out = ArrayList<String>()
+        for (w in asked) {
+            if (w in stop) continue
+            bible.websterWord(w)?.let { out += it }
+            if (out.size >= 2) return out.distinct()
+        }
+        if (out.isEmpty()) {
+            // Uncommon words in the question that the KJV uses (charity, conversation, quickened...).
+            for (w in Regex("[a-z]{4,}").findAll(q).map { it.value }.distinct()) {
+                if (w in stop) continue
+                val n = bible.kjvVerseCount(w)
+                if (n in 1..250) bible.websterWord(w)?.let { out += it }
+                if (out.size >= 2) break
+            }
+        }
+        return out.distinct()
     }
 
     private suspend fun contextBlock(g: Grounding, question: String, focusVerse: Int): String = buildString {
@@ -150,6 +179,13 @@ class Assistant(private val context: Context, private val bible: BibleRepository
             appendLine("Places:")
             g.places.forEach { p -> appendLine("${p.name}: ${p.description.take(300)}") }
         }
+        for (w in g.words) {
+            val senses = bible.webster(w).take(4)
+            if (senses.isEmpty()) continue
+            appendLine()
+            appendLine("Webster's 1828 dictionary, \"$w\":")
+            senses.forEach { s -> appendLine("${s.sense}. ${s.definition.take(260)}") }
+        }
         g.strongs.forEach { s ->
             bible.lexicon(s)?.let { e -> appendLine("Strong's $s ${e.lemma} (${e.translit}): ${e.gloss}. ${e.definition.take(300)}") }
         }
@@ -162,6 +198,7 @@ class Assistant(private val context: Context, private val bible: BibleRepository
         - Prefer the verses given to you. If you cite another verse, give only its reference unless you are sure of the exact KJV words.
         - Answer plainly and warmly in under 200 words. Use short paragraphs or a short list.
         - When modern versions change a verse, explain what the KJV says and what was changed.
+        - When a Webster's 1828 definition is given, use it to explain what the English word meant in the KJV.
         - If you do not know, say so. Never invent verses.
     """.trimIndent()
 

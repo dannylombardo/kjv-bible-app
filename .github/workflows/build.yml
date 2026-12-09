@@ -27,7 +27,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       - name: LiteRT-LM versions on Google Maven
-        run: curl -s https://dl.google.com/android/maven2/com/google/ai/edge/litertlm/litertlm-android/maven-metadata.xml | grep -o "<version>[^<]*</version>" | tail -8 || true
+        run: |
+          for a in com/google/ai/edge/litertlm/litertlm-android com/android/tools/r8 com/android/tools/build/gradle; do
+            echo "$a: $(curl -s https://dl.google.com/android/maven2/$a/maven-metadata.xml | grep -o '<version>[^<]*</version>' | sed 's/<[^>]*>//g' | grep -v -- '-dev' | tail -12 | tr '\n' ' ')"
+          done
 
       - name: Launch test and release APK
         run: ./gradlew --no-daemon testDebugUnitTest assembleRelease
