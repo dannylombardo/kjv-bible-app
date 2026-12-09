@@ -1,6 +1,9 @@
 package app.kjvbible
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.hasText
@@ -23,19 +26,34 @@ class LaunchTest {
     val rule = createAndroidComposeRule<MainActivity>()
 
     private fun waitFor(text: String, substring: Boolean = false) {
-        rule.waitUntil(60_000) {
-            rule.onAllNodesWithText(text, substring = substring).fetchSemanticsNodes().isNotEmpty()
+        try {
+            rule.waitUntil(60_000) {
+                rule.onAllNodesWithText(text, substring = substring).fetchSemanticsNodes().isNotEmpty()
+            }
+        } catch (e: Throwable) {
+            val texts = rule.onAllNodes(isRoot()).fetchSemanticsNodes().flatMap { root ->
+                fun walk(n: androidx.compose.ui.semantics.SemanticsNode): List<String> =
+                    (n.config.getOrNull(SemanticsProperties.Text)?.map { it.text } ?: emptyList()) + n.children.flatMap { walk(it) }
+                walk(root)
+            }
+            throw AssertionError("\"$text\" never appeared. On screen: ${texts.take(60)}", e)
         }
     }
 
     private fun tap(text: String) {
-        // Bring the node fully on screen first: a grid may compose items just past the bottom edge.
         waitFor(text)
-        val count = rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes().size
-        for (i in 0 until count) {
-            if (runCatching { rule.onAllNodes(hasScrollAction())[i].performScrollToNode(hasText(text)) }.isSuccess) break
+        // Scroll only when the item is missing or near the bottom edge (a grid composes items just past it).
+        val height = rule.onAllNodes(isRoot()).onFirst().fetchSemanticsNode().size.height
+        val node = rule.onAllNodesWithText(text).fetchSemanticsNodes().firstOrNull()
+        fun scrollable(n: androidx.compose.ui.semantics.SemanticsNode?): Boolean =
+            n != null && (n.config.contains(androidx.compose.ui.semantics.SemanticsActions.ScrollBy) || scrollable(n.parent))
+        if (node == null || (node.boundsInRoot.bottom > height * 0.82f && scrollable(node.parent))) {
+            val count = rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes().size
+            for (i in 0 until count) {
+                if (runCatching { rule.onAllNodes(hasScrollAction())[i].performScrollToNode(hasText(text)) }.isSuccess) break
+            }
+            rule.waitForIdle()
         }
-        rule.waitForIdle()
         rule.onAllNodesWithText(text).onFirst().performClick()
         rule.waitForIdle()
     }
