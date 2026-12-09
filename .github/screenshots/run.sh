@@ -25,6 +25,23 @@ shot() {
   adb exec-out screencap -p > "shots/$name.png"
 }
 
+# Taps the first on-screen element whose text is exactly $1.
+tapText() {
+  adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+  local xy
+  xy=$(adb shell cat /sdcard/ui.xml | python3 -c "
+import sys,re,html
+x=sys.stdin.read()
+for m in re.finditer(r'<node [^>]*>', x):
+    n=m.group(0)
+    t=re.search(r' text=\"([^\"]*)\"', n); b=re.search(r'bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"', n)
+    if t and b and html.unescape(t.group(1))==sys.argv[1]:
+        a=list(map(int,b.groups())); print((a[0]+a[2])//2, (a[1]+a[3])//2); break
+" "$1")
+  [ -n "$xy" ] && adb shell input tap $xy
+  sleep 3
+}
+
 for mode in no yes; do
   adb shell cmd uimode night $mode
   sleep 2
@@ -49,6 +66,22 @@ for mode in no yes; do
     shot "16-compare-$s" "compare?book=51&chapter=1&verse=14"
     shot "17-changes-$s" "changes?v=1&word="
     shot "18-ask-$s" "ask?verse=0&q="
+    # Reading plans and notes
+    shot "22-plans-$s" "plans"
+    tapText "Bible in a Year"; tapText "Start"; sleep 3
+    adb exec-out screencap -p > "shots/23-plan-$s.png"
+    tapText "Mark day 1 read"; sleep 2
+    adb exec-out screencap -p > "shots/24-plan-day2-$s.png"
+    shot "25-plan-new-$s" "plan-new"
+    tapText "New Testament"; tapText "90 days"
+    adb exec-out screencap -p > "shots/26-plan-new-nt-$s.png"
+    shot "27-note-$s" "note?id=0&verse=43003016&end=0"
+    adb shell input text "God%sso%sloved%sthe%sworld"; sleep 2
+    adb exec-out screencap -p > "shots/28-note-typed-$s.png"
+    adb shell input keyevent 4; sleep 1; adb shell input keyevent 4; sleep 3
+    shot "29-notes-$s" "notes"
+    shot "30-read-note-$s" "read/43/3"
+    shot "31-home-plan-$s" ""
   fi
 done
 
