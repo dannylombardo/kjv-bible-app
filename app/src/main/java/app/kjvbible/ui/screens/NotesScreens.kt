@@ -137,6 +137,10 @@ private fun NotesContent() {
                             textAlign = TextAlign.Center,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        if (notes.isEmpty()) {
+                            Spacer(Modifier.height(16.dp))
+                            FilledTonalButton(onClick = { nav.go(Routes.note()) }) { Text("Write a note") }
+                        }
                     }
                 }
             } else {

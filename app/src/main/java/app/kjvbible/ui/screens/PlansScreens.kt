@@ -106,6 +106,30 @@ private fun PlansContent() {
                 }
             }
             item { PlansHeading(if (plans.isEmpty()) "Start a plan" else "Start another plan") }
+            item {
+                Surface(
+                    onClick = { nav.go(Routes.PLAN_NEW) },
+                    shape = RoundedCornerShape(22.dp),
+                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.tertiary),
+                            contentAlignment = Alignment.Center,
+                        ) { Icon(Icons.Rounded.Add, null, tint = MaterialTheme.colorScheme.onTertiary) }
+                        Spacer(Modifier.width(14.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Make your own plan", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onTertiaryContainer)
+                            Text(
+                                "Choose the books, how many days or chapters a day, and when to start.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.8f),
+                            )
+                        }
+                    }
+                }
+            }
             items(PlanTemplate.entries.toList(), key = { it.name }) { t ->
                 Surface(
                     onClick = { starting = t },

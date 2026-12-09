@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
 import org.junit.Test
@@ -54,7 +55,9 @@ class LaunchTest {
             }
             rule.waitForIdle()
         }
-        rule.onAllNodesWithText(text).onFirst().performClick()
+        // Click through semantics so an item partly under the navigation bar still gets the click.
+        val target = rule.onAllNodesWithText(text).onFirst()
+        if (runCatching { target.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick) }.isFailure) target.performClick()
         rule.waitForIdle()
     }
 
@@ -137,7 +140,7 @@ class LaunchTest {
         waitFor("Mark day 2 read")
         back()
         waitFor("Your plans")
-        tap("Make your own")
+        tap("Make your own plan")
         waitFor("Start plan")
         tap("New Testament")
         waitFor("260 chapters over 260 days", substring = true)
@@ -151,7 +154,7 @@ class LaunchTest {
         waitFor("Today's reading")
         tap("Notes")
         waitFor("New note")
-        tap("New note")
+        tap("Write a note")
         waitFor("Title")
         rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("Prayer list")
         rule.waitForIdle()
