@@ -89,7 +89,7 @@ class LaunchTest {
         tap("Cross references")
         waitFor("related passages", substring = true)
         rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-        waitFor("Defending the KJV")
+        waitFor("Cross references")
         tap("Defending the KJV")
         waitFor("Why the King James Bible")
         tap("The blood")
