@@ -54,4 +54,14 @@ class PlansTest {
         assertEquals("Genesis 1–3", readingLabel(listOf(ChapterRef(1, 1), ChapterRef(1, 2), ChapterRef(1, 3))) { names[it]!! })
         assertEquals("Genesis 50; Exodus 1–2", readingLabel(listOf(ChapterRef(1, 50), ChapterRef(2, 1), ChapterRef(2, 2))) { names[it]!! })
     }
+
+    @Test
+    fun behindCountsOnlyPastDays() {
+        val days = PlanBuilder.spread(chapters, size, 30)
+        val plan = app.kjvbible.data.ReadingPlan(1, "p", "", start = 100, days = days, done = emptySet())
+        assertEquals(0, plan.behind(today = 100))
+        assertEquals(2, plan.behind(today = 102))
+        assertEquals(0, plan.copy(done = setOf(0, 1)).behind(today = 102))
+        assertTrue(plan.copy(done = setOf(0)).doneForToday(today = 100))
+    }
 }

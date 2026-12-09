@@ -151,7 +151,7 @@ class LaunchTest {
         back()
         back()
 
-        waitFor("Today's reading")
+        waitFor("TODAY'S READING")
         tap("Notes")
         waitFor("New note")
         tap("Write a note")

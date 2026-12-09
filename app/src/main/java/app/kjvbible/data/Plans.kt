@@ -34,9 +34,11 @@ data class ReadingPlan(
     val nextDay: Int get() = days.indices.firstOrNull { it !in done } ?: total
     /** Which day of the plan today is on the schedule (may be past the end or before the start). */
     fun scheduledDay(today: Long = LocalDate.now().toEpochDay()): Int = (today - start).toInt()
-    /** Days the reader is behind the schedule (0 when on track or ahead). */
+    /** Days before today that are still unread (0 when on track or ahead). Today's reading doesn't count yet. */
     fun behind(today: Long = LocalDate.now().toEpochDay()): Int =
-        (scheduledDay(today).coerceAtMost(total - 1) + 1 - doneCount).coerceAtLeast(0)
+        (scheduledDay(today).coerceAtMost(total) - doneCount).coerceAtLeast(0)
+    /** True when today's reading (and everything before it) is done. */
+    fun doneForToday(today: Long = LocalDate.now().toEpochDay()): Boolean = nextDay > scheduledDay(today)
     fun dateOf(day: Int): LocalDate = LocalDate.ofEpochDay(start + day)
 }
 

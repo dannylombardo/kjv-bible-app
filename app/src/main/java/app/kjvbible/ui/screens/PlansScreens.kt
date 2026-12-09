@@ -220,7 +220,8 @@ internal fun PlanCard(plan: ReadingPlan, modifier: Modifier = Modifier, onClick:
                     when {
                         behind == 1 -> "1 day behind"
                         behind > 1 -> "$behind days behind"
-                        plan.scheduledDay() < plan.nextDay -> "Ahead of schedule"
+                        plan.nextDay > plan.scheduledDay() + 1 -> "Ahead of schedule"
+                        plan.doneForToday() -> "Done for today"
                         else -> "On track"
                     },
                     style = MaterialTheme.typography.labelMedium,
