@@ -138,7 +138,7 @@ private fun MapContent(book: Int, chapter: Int, verse: Int) {
         }
     }
     LaunchedEffect(dark) {
-        mapView.overlayManager.tilesOverlay.setColorFilter(if (dark) TilesOverlay.INVERTED_COLORS else null)
+        mapView.overlayManager.tilesOverlay.setColorFilter(if (dark) TilesOverlay.INVERT_COLORS else null)
         mapView.invalidate()
     }
     LaunchedEffect(places, primary) {
