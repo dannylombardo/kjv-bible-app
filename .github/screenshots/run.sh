@@ -84,10 +84,14 @@ for mode in no yes; do
     shot "31-home-plan-$s" ""
     # Timeline and journeys
     shot "32-timeline-$s" "timeline?item=0&tab=0" 8
-    tapText "After the Flood"; sleep 2
+    tapText "Creation to the Flood"; sleep 2
     adb exec-out screencap -p > "shots/33-timeline-kings-$s.png"
     adb shell input swipe 1000 504 80 504 400; sleep 1; adb shell input swipe 1000 504 80 504 400; sleep 1; tapText "Life of Christ"; sleep 2
     adb exec-out screencap -p > "shots/34-timeline-christ-$s.png"
+    shot "34b-timeline-future-$s" "timeline?item=16&tab=0" 8
+    adb shell input keyevent 4; sleep 2
+    adb shell input swipe 300 1500 900 1500 120; sleep 0.4
+    adb exec-out screencap -p > "shots/34c-timeline-fling-$s.png"
     shot "35-kings-$s" "timeline?item=0&tab=2"
     shot "36-books-$s" "timeline?item=0&tab=3"
     tapText "Genesis"; sleep 2

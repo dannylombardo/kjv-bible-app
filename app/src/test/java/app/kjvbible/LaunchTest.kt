@@ -168,7 +168,7 @@ class LaunchTest {
         waitFor("VERSE OF THE DAY")
         tap("Timeline")
         waitFor("Bible timeline")
-        waitFor("United Kingdom")
+        waitFor("Bible history")
         tap("Kings & prophets")
         waitFor("Saul")
         tap("Books")

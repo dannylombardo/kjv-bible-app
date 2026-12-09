@@ -110,13 +110,20 @@ data class Journey(val id: Int, val name: String, val about: String, val color: 
 data class JourneyStop(val seq: Int, val name: String, val lat: Double, val lon: Double, val verse: Int, val place: Int, val note: String)
 
 /** "4004 BC", "AD 30". */
+/** Prophesied events have no dates: they are stored as years after FUTURE (the Lord's coming for his church). */
+const val FUTURE = 10000.0
+const val ETERNITY = FUTURE + 1120
+
 fun yearLabel(y: Double): String {
+    if (y >= FUTURE - 1) return "Future"
     val n = kotlin.math.floor(y + 1e-6).toInt()
     return if (n <= 0) "${1 - n} BC" else "AD $n"
 }
 
 /** "975–958 BC", "4 BC – AD 30", "AD 57". */
 fun spanLabel(start: Double, end: Double): String {
+    if (start >= FUTURE - 1) return "Future"
+    if (end >= FUTURE - 1) return "${yearLabel(start)} – future"
     val a = kotlin.math.floor(start + 1e-6).toInt()
     val b = kotlin.math.floor(end + 1e-6).toInt()
     return when {

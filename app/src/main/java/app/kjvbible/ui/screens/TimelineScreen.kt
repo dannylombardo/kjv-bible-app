@@ -68,7 +68,13 @@ import app.kjvbible.ui.LocalApp
 import app.kjvbible.ui.LocalNavigator
 import app.kjvbible.ui.Routes
 import app.kjvbible.ui.components.BibleReady
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import androidx.compose.animation.core.FloatExponentialDecaySpec
+import androidx.compose.animation.core.animateDecay
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import app.kjvbible.data.ETERNITY
+import app.kjvbible.data.FUTURE
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -76,7 +82,24 @@ import kotlin.math.max
 import kotlin.math.min
 
 private const val FIRST_YEAR = -4010.0
-private const val LAST_YEAR = 105.0
+private const val HISTORY_END = 105.0 // last year of the Bible's own history, for the book bars
+
+// The chart squeezes the church age (AD 100 to the Lord's coming, length unknown) into a short gap,
+// then lays out the prophesied future in years after his coming.
+private const val GAP_START = 100.0
+private const val GAP = 220.0
+private const val FUTURE_X = GAP_START + GAP
+private fun toD(y: Double) = when {
+    y <= GAP_START -> y
+    y < FUTURE -> GAP_START + (y - GAP_START) / (FUTURE - GAP_START) * GAP
+    else -> FUTURE_X + (y - FUTURE)
+}
+private fun fromD(d: Double) = when {
+    d <= GAP_START -> d
+    d < FUTURE_X -> FUTURE // inside the gap: the church age, today
+    else -> FUTURE + (d - FUTURE_X)
+}
+private val LAST_YEAR = toD(ETERNITY) + 5
 
 internal val RightColor = Color(0xFF2E7D32)
 internal val EvilColor = Color(0xFFC62828)
@@ -91,6 +114,7 @@ internal fun kindLabel(kind: String) = when (kind) {
     "israel" -> "King of Israel"
     "united" -> "King of all Israel"
     "prophet" -> "Prophet"
+    "dispensation" -> "Dispensation"
     "book" -> "Book of the Bible"
     else -> kind
 }
@@ -99,6 +123,8 @@ internal fun kindLabel(kind: String) = when (kind) {
 internal fun lengthLabel(item: TimelineItem): String {
     val y = item.end - item.start
     return when {
+        item.end >= ETERNITY - 1 -> "for ever"
+        item.start < FUTURE - 1 && item.end >= FUTURE - 1 -> ""
         y >= 1.5 -> "${Math.round(y)} years"
         y >= 0.95 -> "1 year"
         y >= 1.5 / 12 -> "${Math.round(y * 12)} months"
@@ -302,6 +328,7 @@ private fun TimelineChart(all: List<TimelineItem>, focus: TimelineItem?, onPick:
     val dark = c.background.luminance() < 0.5f
 
     val eras = remember(all) { all.filter { it.kind == "era" } }
+    val dispensations = remember(all) { all.filter { it.kind == "dispensation" } }
     val people = remember(all) { all.filter { it.kind == "person" } }
     val events = remember(all) { all.filter { it.kind == "event" } }
     val judah = remember(all) { all.filter { it.kind == "judah" || it.kind == "united" } }
@@ -316,6 +343,7 @@ private fun TimelineChart(all: List<TimelineItem>, focus: TimelineItem?, onPick:
     var viewStart by remember { mutableDoubleStateOf(FIRST_YEAR) }
     var ppy by remember { mutableDoubleStateOf(0.0) } // pixels per year
     val hits = remember { ArrayList<Pair<Rect, TimelineItem>>() }
+    var motion by remember { mutableStateOf<Job?>(null) }
 
     fun minPpy() = if (width <= 0f) 0.1 else width / (LAST_YEAR - FIRST_YEAR)
     fun maxPpy() = if (width <= 0f) 100.0 else width / 4.0
@@ -331,7 +359,8 @@ private fun TimelineChart(all: List<TimelineItem>, focus: TimelineItem?, onPick:
         val targetStart = (start + end) / 2 - width / targetPpy / 2
         val fromPpy = ppy
         val fromStart = viewStart
-        scope.launch {
+        motion?.cancel()
+        motion = scope.launch {
             animate(0f, 1f, animationSpec = tween(650)) { t, _ ->
                 // Interpolate zoom in log space so it feels even.
                 ppy = Math.exp(Math.log(fromPpy) + (Math.log(targetPpy) - Math.log(fromPpy)) * t)
@@ -344,10 +373,10 @@ private fun TimelineChart(all: List<TimelineItem>, focus: TimelineItem?, onPick:
         if (width > 0 && ppy == 0.0) {
             ppy = minPpy()
             viewStart = FIRST_YEAR
-            focus?.let { zoomTo(it.start, max(it.end, it.start + 1)) }
+            focus?.let { zoomTo(toD(it.start), max(toD(it.end), toD(it.start) + 1)) }
         }
     }
-    LaunchedEffect(focus) { if (focus != null && width > 0) zoomTo(focus.start - 30, max(focus.end, focus.start + 1) + 30) }
+    LaunchedEffect(focus) { if (focus != null && width > 0) zoomTo(toD(focus.start) - 30, max(toD(focus.end), toD(focus.start) + 1) + 30) }
 
     val labelStyle = TextStyle(fontSize = 11.sp, color = c.onSurface)
     val smallStyle = TextStyle(fontSize = 10.sp, color = c.onSurfaceVariant)
@@ -358,6 +387,7 @@ private fun TimelineChart(all: List<TimelineItem>, focus: TimelineItem?, onPick:
     val laneGap = 26 * px
     val lanes = listOf(
         Lane("ERAS", 1, 30 * px),
+        Lane("DISPENSATIONS", 1, 26 * px),
         Lane("PATRIARCHS", (peopleRows.values.maxOrNull() ?: 0) + 1, 20 * px),
         Lane("EVENTS", 5, 18 * px),
         Lane("KINGS OF JUDAH", 1, 26 * px),
@@ -370,7 +400,8 @@ private fun TimelineChart(all: List<TimelineItem>, focus: TimelineItem?, onPick:
     Column(Modifier.fillMaxSize()) {
         LazyRow(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             item { AssistChip(onClick = { zoomTo(FIRST_YEAR + 6, LAST_YEAR - 5) }, label = { Text("All") }) }
-            items(eras, key = { it.id }) { e -> AssistChip(onClick = { zoomTo(e.start, e.end) }, label = { Text(e.title) }) }
+            item { AssistChip(onClick = { zoomTo(FIRST_YEAR + 6, HISTORY_END) }, label = { Text("Bible history") }) }
+            items(eras, key = { it.id }) { e -> AssistChip(onClick = { zoomTo(toD(e.start), toD(e.end)) }, label = { Text(e.title) }) }
         }
         Box(Modifier.weight(1f)) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -379,7 +410,10 @@ private fun TimelineChart(all: List<TimelineItem>, focus: TimelineItem?, onPick:
                         .pointerInput(Unit) {
                             awaitEachGesture {
                                 awaitFirstDown(requireUnconsumed = false)
+                                motion?.cancel() // a touch stops a fling
                                 var dragging = false
+                                var pinched = false
+                                val tracker = VelocityTracker()
                                 do {
                                     val ev = awaitPointerEvent()
                                     val pressed = ev.changes.filter { it.pressed }
@@ -393,8 +427,10 @@ private fun TimelineChart(all: List<TimelineItem>, focus: TimelineItem?, onPick:
                                         viewStart = yearAt - centroid.x / ppy - pan.x / ppy
                                         clamp()
                                         ev.changes.forEach { it.consume() }
+                                        pinched = true
                                     } else if (pressed.size == 1) {
                                         val ch = pressed[0]
+                                        tracker.addPosition(ch.uptimeMillis, ch.position)
                                         if (!ch.isConsumed) {
                                             val d = ch.positionChange()
                                             if (!dragging && abs(d.x) > abs(d.y) && abs(d.x) > 1.5f) dragging = true
@@ -406,6 +442,18 @@ private fun TimelineChart(all: List<TimelineItem>, focus: TimelineItem?, onPick:
                                         }
                                     }
                                 } while (ev.changes.any { it.pressed })
+                                // Keep gliding after the finger lifts, slowing down like a list does.
+                                val v = tracker.calculateVelocity().x
+                                if (dragging && !pinched && abs(v) > 150f) {
+                                    motion = scope.launch {
+                                        var last = 0f
+                                        animateDecay(0f, v, FloatExponentialDecaySpec(frictionMultiplier = 0.9f)) { value, _ ->
+                                            viewStart -= (value - last) / ppy
+                                            last = value
+                                            clamp()
+                                        }
+                                    }
+                                }
                             }
                         }
                         .pointerInput(Unit) {
@@ -425,7 +473,17 @@ private fun TimelineChart(all: List<TimelineItem>, focus: TimelineItem?, onPick:
                     if (width != size.width) width = size.width
                     if (ppy <= 0.0) return@Canvas
                     hits.clear()
-                    fun x(y: Double) = ((y - viewStart) * ppy).toFloat()
+                    fun x(y: Double) = ((toD(y) - viewStart) * ppy).toFloat()
+                    fun xd(d: Double) = ((d - viewStart) * ppy).toFloat()
+                    // The church age: shaded, since its length is not revealed.
+                    val g1 = xd(GAP_START)
+                    val g2 = xd(FUTURE_X)
+                    if (g2 > 0 && g1 < size.width) {
+                        drawRect(c.primary.copy(alpha = 0.06f), Offset(g1, 0f), Size(g2 - g1, size.height))
+                        val t = measurer.measure("Church age · today", smallStyle.copy(fontWeight = FontWeight.Bold, color = c.primary),
+                            maxLines = 1, overflow = TextOverflow.Ellipsis, constraints = Constraints(maxWidth = max(1, (g2 - g1 - 8 * px).toInt())))
+                        if (g2 - g1 > 40 * px) drawText(t, topLeft = Offset((g1 + g2) / 2 - t.size.width / 2f, axisH + 4 * px))
+                    }
                     drawAxis(measurer, viewStart, ppy, axisH, smallStyle, c.outlineVariant)
                     var top = axisH
                     val focusId = focus?.id
@@ -440,18 +498,23 @@ private fun TimelineChart(all: List<TimelineItem>, focus: TimelineItem?, onPick:
                                 val ink = listOf(c.onPrimaryContainer, c.onSecondaryContainer, c.onTertiaryContainer)[i % 3]
                                 bar(e, x(e.start), x(e.end), laneTop, lane.rowHeight - 4 * px, fill, ink, measurer, labelStyle, hits, e.id == focusId, c.primary)
                             }
-                            1 -> people.forEach { p ->
+                            1 -> dispensations.forEachIndexed { i, d ->
+                                val fill = listOf(c.tertiary, c.secondary, c.primary)[i % 3].copy(alpha = if (dark) 0.45f else 0.7f)
+                                bar(d, x(d.start), x(d.end), laneTop, lane.rowHeight - 4 * px, fill, Color.White, measurer,
+                                    labelStyle.copy(fontWeight = FontWeight.Medium), hits, d.id == focusId, c.primary)
+                            }
+                            2 -> people.forEach { p ->
                                 val r = peopleRows[p.id] ?: 0
                                 bar(p, x(p.start), x(p.end), laneTop + r * lane.rowHeight, lane.rowHeight - 4 * px,
                                     c.secondary.copy(alpha = 0.22f), c.onSurface, measurer, labelStyle, hits, p.id == focusId, c.primary)
                             }
-                            2 -> drawEvents(events, ::x, laneTop, lane.rowHeight, measurer, labelStyle, c.tertiary, hits, focusId, c.primary, size.width)
-                            3, 4 -> (if (li == 3) judah else israel).forEach { k ->
+                            3 -> drawEvents(events, ::x, laneTop, lane.rowHeight, measurer, labelStyle, c.tertiary, hits, focusId, c.primary, size.width)
+                            4, 5 -> (if (li == 4) judah else israel).forEach { k ->
                                 val col = when (k.tag) { "right" -> RightColor; "evil" -> EvilColor; else -> c.outline }
                                 bar(k, x(k.start), x(k.end), laneTop, lane.rowHeight - 4 * px, col.copy(alpha = if (dark) 0.55f else 0.85f), Color.White,
                                     measurer, labelStyle.copy(fontWeight = FontWeight.Medium), hits, k.id == focusId, c.primary)
                             }
-                            5 -> prophets.forEach { p ->
+                            6 -> prophets.forEach { p ->
                                 val r = prophetRows[p.id] ?: 0
                                 val y = laneTop + r * lane.rowHeight
                                 val x1 = x(p.start)
@@ -503,7 +566,7 @@ private fun TimelineChart(all: List<TimelineItem>, focus: TimelineItem?, onPick:
                 modifier = Modifier.align(Alignment.BottomStart).padding(12.dp),
             ) {
                 Text(
-                    if (ppy > 0) "${yearLabel(viewStart)} – ${yearLabel(viewStart + width / ppy)} · pinch or double-tap to zoom, tap for details" else "",
+                    if (ppy > 0) "${yearLabel(fromD(viewStart))} – ${yearLabel(fromD(viewStart + width / ppy))} · pinch or double-tap to zoom, tap for details" else "",
                     style = MaterialTheme.typography.labelSmall,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                 )
@@ -535,11 +598,20 @@ private fun DrawScope.drawAxis(measurer: TextMeasurer, viewStart: Double, ppy: D
             bc -= step
         }
     }
-    if (end > 0) {
+    if (end > 0 && viewStart < GAP_START) {
         var ad = max(step, (ceil(max(viewStart, 1.0) / step) * step).toInt())
-        while (ad <= end) {
+        while (ad <= min(end, GAP_START)) {
             tick(ad.toDouble(), "AD $ad")
             ad += step
+        }
+    }
+    // The future: years counted from the Lord's coming.
+    if (end > FUTURE_X) {
+        tick(FUTURE_X, "His coming")
+        var n = max(step, (ceil(max(viewStart - FUTURE_X, 1.0) / step) * step).toInt())
+        while (FUTURE_X + n <= end && n <= 1010) {
+            if (n * ppy >= 70 * density) tick(FUTURE_X + n, "+$n yrs")
+            n += step
         }
     }
 }
@@ -748,7 +820,7 @@ private fun BookList(all: List<TimelineItem>, onPick: (TimelineItem) -> Unit) {
                         )
                         Spacer(Modifier.height(6.dp))
                         Canvas(Modifier.fillMaxWidth().height(12.dp)) {
-                            fun x(y: Double) = ((y - FIRST_YEAR) / (LAST_YEAR - FIRST_YEAR) * size.width).toFloat()
+                            fun x(y: Double) = ((y - FIRST_YEAR) / (HISTORY_END - FIRST_YEAR) * size.width).toFloat()
                             drawRoundRect(c.surfaceContainerHighest, Offset(0f, size.height / 2 - 2 * density), Size(size.width, 4 * density), CornerRadius(2 * density))
                             val cross = x(0.0)
                             drawLine(c.outline, Offset(cross, 0f), Offset(cross, size.height), strokeWidth = density)

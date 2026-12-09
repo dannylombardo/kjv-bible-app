@@ -51,6 +51,55 @@ ERAS = [
     ("The Early Church", AD(30), AD(100), "Act.2.1", "From Pentecost to the Revelation given to John."),
 ]
 
+# Things still to come have no dates. They are stored as years after FUTURE (the
+# catching away of the church is FUTURE + 0) and the app shows them as "Future".
+FUTURE = 10000.0
+ETERNITY = FUTURE + 1120  # drawn as the end of the chart; shown as "for ever"
+
+
+def F(n):
+    return FUTURE + n
+
+
+FUTURE_ERAS = [
+    ("The Church Age", AD(100), F(0), "Eph.3.2", "The dispensation of the grace of God continues today, until the Lord comes for his church."),
+    ("The Tribulation", F(0), F(7), "Mat.24.21", "Daniel's seventieth week: seven years of trouble, the last half the great tribulation."),
+    ("The Millennium", F(7), F(1007), "Rev.20.4", "Christ reigns on the earth a thousand years while Satan is bound."),
+    ("Eternity", F(1008), ETERNITY, "Rev.21.1", "A new heaven and a new earth, wherein dwelleth righteousness."),
+]
+
+# (title, start, end, verse, note). Order follows the plain reading of the prophecies.
+FUTURE_EVENTS = [
+    ("The Lord comes for his church", F(0), F(0), "1Th.4.16", "The dead in Christ rise first; then we which are alive are caught up to meet the Lord in the air."),
+    ("Judgment seat of Christ", F(0.5), F(0.5), "2Co.5.10", "Believers' works judged and rewarded."),
+    ("The Antichrist confirms the covenant", F(0.1), F(0.1), "Dan.9.27", "He confirms the covenant with many for one week."),
+    ("The two witnesses prophesy", F(0.2), F(3.5), "Rev.11.3", "A thousand two hundred and threescore days in Jerusalem."),
+    ("The seals, trumpets and vials", F(1), F(7), "Rev.6.1", "God's judgments on the earth."),
+    ("Abomination of desolation", F(3.5), F(3.5), "Mat.24.15", "The covenant broken in the midst of the week; the great tribulation begins."),
+    ("The great tribulation", F(3.5), F(7), "Mat.24.21", "Such as was not since the beginning of the world."),
+    ("Babylon the great is fallen", F(6.8), F(6.8), "Rev.18.2", ""),
+    ("Marriage of the Lamb", F(6.9), F(6.9), "Rev.19.7", ""),
+    ("Battle of Armageddon", F(7), F(7), "Rev.16.16", ""),
+    ("Christ returns in glory", F(7), F(7), "Rev.19.11", "His feet shall stand in that day upon the mount of Olives (Zechariah 14:4)."),
+    ("Satan bound a thousand years", F(7), F(7), "Rev.20.2", ""),
+    ("Christ reigns on David's throne", F(7.1), F(1007), "Isa.9.7", "Of the increase of his government and peace there shall be no end."),
+    ("Satan loosed; Gog and Magog", F(1007), F(1007), "Rev.20.7", "Fire comes down from God out of heaven."),
+    ("The great white throne", F(1007.5), F(1007.5), "Rev.20.11", "The dead judged according to their works."),
+    ("The earth burned up", F(1007.7), F(1007.7), "2Pe.3.10", "The heavens shall pass away with a great noise."),
+    ("New heaven and new earth", F(1008), F(1008), "Rev.21.1", "The holy city, new Jerusalem, comes down from God out of heaven."),
+]
+
+# The seven dispensations, as commonly taught from the KJV (Ephesians 1:10, 3:2).
+DISPENSATIONS = [
+    ("Innocence", BC(4004), BC(4004), "Gen.2.16", "Man in the garden, until the fall."),
+    ("Conscience", BC(4004), BC(2348), "Gen.3.23", "From the fall to the flood."),
+    ("Human Government", BC(2348), BC(1921), "Gen.9.6", "From the flood to the call of Abraham."),
+    ("Promise", BC(1921), BC(1491), "Gen.12.1", "From Abraham to the law given at Sinai."),
+    ("Law", BC(1491), AD(30), "Exo.19.5", "From Sinai to the cross."),
+    ("Grace", AD(30), F(0), "Eph.3.2", "The dispensation of the grace of God, from Pentecost until the Lord comes for his church."),
+    ("Kingdom", F(7), F(1007), "Eph.1.10", "The dispensation of the fulness of times: Christ's thousand-year reign."),
+]
+
 # KJV verdicts: "did that which was right in the sight of the LORD" or "did evil".
 RIGHT = {"Asa", "Jehoshaphat", "Joash", "Amaziah", "Uzziah", "Jotham", "Hezekiah", "Josiah", "David"}
 NO_VERDICT = {"Shallum", "Tibni", "Zimri", "Saul", "Solomon"}
@@ -490,8 +539,13 @@ def load_timeline(db, folder, book_id):
                    (next_id[0], kind, title, start, max(end, start), verse, place, note, tag, w[0], w[1], parent))
         return next_id[0]
 
-    for name, s, e, ref, about in ERAS:
+    for name, s, e, ref, about in ERAS + FUTURE_ERAS:
         add("era", name, s, e, ref_id(book_id, ref), note=about)
+    for name, s, e, ref, about in DISPENSATIONS:
+        add("dispensation", name, s, e, ref_id(book_id, ref), note=about)
+    for name, s, e, ref, about in FUTURE_EVENTS:
+        v = ref_id(book_id, ref)
+        db.execute("INSERT INTO tl_verse VALUES(?,?)", (v, add("event", name, s, e, v, note=about, tag="future")))
 
     ids = {e["id"]: e for e in ev}
     kingdom = {}
