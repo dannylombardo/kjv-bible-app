@@ -373,13 +373,18 @@ private fun TimelineChart(all: List<TimelineItem>, focus: TimelineItem?, onPick:
         if (width > 0 && ppy == 0.0) {
             ppy = minPpy()
             viewStart = FIRST_YEAR
-            focus?.let { zoomTo(toD(it.start), max(toD(it.end), toD(it.start) + 1)) }
+            // On a phone the whole Bible at once is too dense: open on the first era, readable, and let the user swipe on.
+            val first = eras.firstOrNull()
+            when {
+                focus != null -> zoomTo(toD(focus.start), max(toD(focus.end), toD(focus.start) + 1))
+                first != null -> zoomTo(toD(first.start), toD(first.end))
+            }
         }
     }
     LaunchedEffect(focus) { if (focus != null && width > 0) zoomTo(toD(focus.start) - 30, max(toD(focus.end), toD(focus.start) + 1) + 30) }
 
-    val labelStyle = TextStyle(fontSize = 11.sp, color = c.onSurface)
-    val smallStyle = TextStyle(fontSize = 10.sp, color = c.onSurfaceVariant)
+    val labelStyle = TextStyle(fontSize = 12.sp, color = c.onSurface)
+    val smallStyle = TextStyle(fontSize = 11.sp, color = c.onSurfaceVariant)
     val laneTitle = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = c.primary, letterSpacing = 0.8.sp)
 
     val px = with(density) { 1.dp.toPx() }
@@ -388,20 +393,48 @@ private fun TimelineChart(all: List<TimelineItem>, focus: TimelineItem?, onPick:
     val lanes = listOf(
         Lane("ERAS", 1, 30 * px),
         Lane("DISPENSATIONS", 1, 26 * px),
-        Lane("PATRIARCHS", (peopleRows.values.maxOrNull() ?: 0) + 1, 20 * px),
-        Lane("EVENTS", 5, 18 * px),
+        Lane("PATRIARCHS", (peopleRows.values.maxOrNull() ?: 0) + 1, 22 * px),
+        Lane("EVENTS", 5, 20 * px),
         Lane("KINGS OF JUDAH", 1, 26 * px),
         Lane("KINGS OF ISRAEL", 1, 26 * px),
         Lane("PROPHETS", (prophetRows.values.maxOrNull() ?: 0) + 1, 20 * px),
         Lane("BOOKS: WRITTEN ■  TAKES PLACE ▬", (bookRows.values.maxOrNull() ?: 0) + 1, 20 * px),
     )
-    val totalHeight = axisH + lanes.sumOf { (laneGap + it.rows * it.rowHeight).toDouble() }.toFloat() + 24 * px
+    val totalHeight = 8 * px + lanes.sumOf { (laneGap + it.rows * it.rowHeight).toDouble() }.toFloat() + 24 * px
+
+    // The era in the middle of the screen is highlighted, and its chip kept in view, so you always know where you are.
+    val centre = if (ppy > 0 && width > 0) fromD(viewStart + width / ppy / 2) else FIRST_YEAR
+    val current = eras.lastOrNull { it.start <= centre + 1e-6 }
+    val chips = rememberLazyListState()
+    LaunchedEffect(current?.id) {
+        val i = eras.indexOf(current)
+        if (i >= 0 && !chips.isScrollInProgress) chips.animateScrollToItem(max(0, i + 2 - 1))
+    }
 
     Column(Modifier.fillMaxSize()) {
-        LazyRow(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            item { AssistChip(onClick = { zoomTo(FIRST_YEAR + 6, LAST_YEAR - 5) }, label = { Text("All") }) }
-            item { AssistChip(onClick = { zoomTo(FIRST_YEAR + 6, HISTORY_END) }, label = { Text("Bible history") }) }
-            items(eras, key = { it.id }) { e -> AssistChip(onClick = { zoomTo(toD(e.start), toD(e.end)) }, label = { Text(e.title) }) }
+        LazyRow(state = chips, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            item { FilterChip(selected = false, onClick = { zoomTo(FIRST_YEAR + 6, LAST_YEAR - 5) }, label = { Text("All") }) }
+            item { FilterChip(selected = false, onClick = { zoomTo(FIRST_YEAR + 6, HISTORY_END) }, label = { Text("Bible history") }) }
+            items(eras, key = { it.id }) { e ->
+                FilterChip(selected = e.id == current?.id, onClick = { zoomTo(toD(e.start), toD(e.end)) }, label = { Text(e.title) })
+            }
+        }
+        Text(
+            if (ppy > 0) "${spanLabel(fromD(viewStart), fromD(viewStart + width / ppy))} · swipe to move, pinch to zoom, tap for details" else " ",
+            style = MaterialTheme.typography.labelSmall,
+            color = c.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
+        // The year axis stays put while the lanes scroll up and down under it.
+        Canvas(Modifier.fillMaxWidth().height(with(density) { axisH.toDp() })) {
+            if (ppy <= 0.0) return@Canvas
+            fun xd(d: Double) = ((d - viewStart) * ppy).toFloat()
+            val g1 = xd(GAP_START)
+            val g2 = xd(FUTURE_X)
+            if (g2 > 0 && g1 < size.width) drawRect(c.primary.copy(alpha = 0.06f), Offset(g1, 0f), Size(g2 - g1, size.height))
+            drawAxis(measurer, viewStart, ppy, axisH, smallStyle, c.outlineVariant, labels = true)
         }
         Box(Modifier.weight(1f)) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -482,10 +515,10 @@ private fun TimelineChart(all: List<TimelineItem>, focus: TimelineItem?, onPick:
                         drawRect(c.primary.copy(alpha = 0.06f), Offset(g1, 0f), Size(g2 - g1, size.height))
                         val t = measurer.measure("Church age · today", smallStyle.copy(fontWeight = FontWeight.Bold, color = c.primary),
                             maxLines = 1, overflow = TextOverflow.Ellipsis, constraints = Constraints(maxWidth = max(1, (g2 - g1 - 8 * px).toInt())))
-                        if (g2 - g1 > 40 * px) drawText(t, topLeft = Offset((g1 + g2) / 2 - t.size.width / 2f, axisH + 4 * px))
+                        if (g2 - g1 > 40 * px) drawText(t, topLeft = Offset((g1 + g2) / 2 - t.size.width / 2f, 6 * px))
                     }
-                    drawAxis(measurer, viewStart, ppy, axisH, smallStyle, c.outlineVariant)
-                    var top = axisH
+                    drawAxis(measurer, viewStart, ppy, axisH, smallStyle, c.outlineVariant, labels = false)
+                    var top = 8 * px
                     val focusId = focus?.id
 
                     lanes.forEachIndexed { li, lane ->
@@ -560,31 +593,24 @@ private fun TimelineChart(all: List<TimelineItem>, focus: TimelineItem?, onPick:
                     zoomTo(mid - span / 2, mid + span / 2)
                 }) { Icon(Icons.Rounded.Remove, "Zoom out") }
             }
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = c.surfaceContainerHigh.copy(alpha = 0.92f),
-                modifier = Modifier.align(Alignment.BottomStart).padding(12.dp),
-            ) {
-                Text(
-                    if (ppy > 0) "${yearLabel(fromD(viewStart))} – ${yearLabel(fromD(viewStart + width / ppy))} · pinch or double-tap to zoom, tap for details" else "",
-                    style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                )
-            }
         }
     }
 }
 
-private fun DrawScope.drawAxis(measurer: TextMeasurer, viewStart: Double, ppy: Double, h: Float, style: TextStyle, line: Color) {
+private fun DrawScope.drawAxis(measurer: TextMeasurer, viewStart: Double, ppy: Double, h: Float, style: TextStyle, line: Color, labels: Boolean) {
     val span = size.width / ppy
     val steps = intArrayOf(1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000)
     val step = steps.firstOrNull { it * ppy >= 70 * density } ?: 1000
     val end = viewStart + span
-    drawLine(line, Offset(0f, h - 1), Offset(size.width, h - 1), strokeWidth = density)
+    if (labels) drawLine(line, Offset(0f, h - 1), Offset(size.width, h - 1), strokeWidth = density)
     fun tick(astro: Double, label: String) {
         val x = ((astro - viewStart) * ppy).toFloat()
         if (x < -40 || x > size.width + 40) return
-        drawLine(line, Offset(x, h - 7 * density), Offset(x, size.height), strokeWidth = 0.6f * density, alpha = 0.5f)
+        if (!labels) {
+            drawLine(line, Offset(x, 0f), Offset(x, size.height), strokeWidth = 0.6f * density, alpha = 0.5f)
+            return
+        }
+        drawLine(line, Offset(x, h - 7 * density), Offset(x, h), strokeWidth = 0.6f * density, alpha = 0.5f)
         val t = measurer.measure(label, style)
         drawText(t, topLeft = Offset(x - t.size.width / 2f, 4 * density))
     }

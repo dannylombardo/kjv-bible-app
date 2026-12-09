@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Share
@@ -64,6 +65,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material.icons.rounded.Timeline
 import androidx.compose.material.icons.rounded.Route
+import androidx.compose.material.icons.rounded.Bookmarks
 import app.kjvbible.data.Verse
 import app.kjvbible.data.bookOf
 import app.kjvbible.data.chapterOf
@@ -162,22 +164,22 @@ private fun HomeContent() {
         }
         item {
             SectionTitle("Explore")
-            Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                QuickTile(Icons.Rounded.AutoStories, "Books", Modifier.weight(1f)) { nav.go(Routes.BOOKS) }
-                QuickTile(Icons.Rounded.Timeline, "Timeline", Modifier.weight(1f)) { nav.go(Routes.timeline()) }
-                QuickTile(Icons.Rounded.Map, "Bible atlas", Modifier.weight(1f)) { nav.go(Routes.map()) }
-                QuickTile(Icons.Rounded.Route, "Journeys", Modifier.weight(1f)) { nav.go(Routes.journeys()) }
-            }
-            Spacer(Modifier.height(10.dp))
-            Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                QuickTile(Icons.Rounded.Translate, "Hebrew & Greek", Modifier.weight(1f)) {
-                    nav.go(Routes.words(position.book, position.chapter, maxOf(position.verse, 1)))
-                }
-                QuickTile(Icons.Rounded.CalendarMonth, if (plans.isEmpty()) "Reading plans" else "Reading plans (${plans.size})", Modifier.weight(1f)) {
-                    nav.go(Routes.PLANS)
-                }
-                QuickTile(Icons.Rounded.EditNote, if (notes.isEmpty()) "Notes" else "Notes (${notes.size})", Modifier.weight(1f)) {
-                    nav.go(Routes.NOTES)
+            // Two per row so every label fits on one line, even with large text.
+            val tiles = listOf<Triple<ImageVector, String, () -> Unit>>(
+                Triple(Icons.Rounded.AutoStories, "Books") { nav.go(Routes.BOOKS) },
+                Triple(Icons.Rounded.Timeline, "Timeline") { nav.go(Routes.timeline()) },
+                Triple(Icons.Rounded.Map, "Bible atlas") { nav.go(Routes.map()) },
+                Triple(Icons.Rounded.Route, "Journeys") { nav.go(Routes.journeys()) },
+                Triple(Icons.Rounded.Translate, "Hebrew & Greek") { nav.go(Routes.words(position.book, position.chapter, maxOf(position.verse, 1))) },
+                Triple(Icons.Rounded.CalendarMonth, if (plans.isEmpty()) "Reading plans" else "Plans (${plans.size})") { nav.go(Routes.PLANS) },
+                Triple(Icons.Rounded.EditNote, if (notes.isEmpty()) "Notes" else "Notes (${notes.size})") { nav.go(Routes.NOTES) },
+                Triple(Icons.Rounded.Bookmarks, "Bookmarks") { nav.go(Routes.saved(0)) },
+            )
+            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                tiles.chunked(2).forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        pair.forEach { (icon, label, go) -> QuickTile(icon, label, Modifier.weight(1f), go) }
+                    }
                 }
             }
         }
@@ -293,11 +295,13 @@ private fun QuickTile(icon: ImageVector, label: String, modifier: Modifier, onCl
         onClick = onClick,
         shape = RoundedCornerShape(22.dp),
         color = MaterialTheme.colorScheme.secondaryContainer,
-        modifier = modifier.height(96.dp),
+        modifier = modifier.heightIn(min = 60.dp),
     ) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
-            Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer, maxLines = 2)
+            Spacer(Modifier.size(12.dp))
+            Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSecondaryContainer,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
