@@ -62,6 +62,8 @@ import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material.icons.rounded.Timeline
+import androidx.compose.material.icons.rounded.Route
 import app.kjvbible.data.Verse
 import app.kjvbible.data.bookOf
 import app.kjvbible.data.chapterOf
@@ -162,13 +164,15 @@ private fun HomeContent() {
             SectionTitle("Explore")
             Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 QuickTile(Icons.Rounded.AutoStories, "Books", Modifier.weight(1f)) { nav.go(Routes.BOOKS) }
+                QuickTile(Icons.Rounded.Timeline, "Timeline", Modifier.weight(1f)) { nav.go(Routes.timeline()) }
                 QuickTile(Icons.Rounded.Map, "Bible atlas", Modifier.weight(1f)) { nav.go(Routes.map()) }
-                QuickTile(Icons.Rounded.Translate, "Hebrew & Greek", Modifier.weight(1f)) {
-                    nav.go(Routes.words(position.book, position.chapter, maxOf(position.verse, 1)))
-                }
+                QuickTile(Icons.Rounded.Route, "Journeys", Modifier.weight(1f)) { nav.go(Routes.journeys()) }
             }
             Spacer(Modifier.height(10.dp))
             Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                QuickTile(Icons.Rounded.Translate, "Hebrew & Greek", Modifier.weight(1f)) {
+                    nav.go(Routes.words(position.book, position.chapter, maxOf(position.verse, 1)))
+                }
                 QuickTile(Icons.Rounded.CalendarMonth, if (plans.isEmpty()) "Reading plans" else "Reading plans (${plans.size})", Modifier.weight(1f)) {
                     nav.go(Routes.PLANS)
                 }

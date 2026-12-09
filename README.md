@@ -43,6 +43,7 @@ python3 tools/build_db.py --kjv /tmp/KJV.json --step /tmp/step --kjv-tags /tmp/k
 - Strong's tags on KJV words and italics: aligned from [kaiserlik/kjv](https://github.com/kaiserlik/kjv) (KJV and Strong's are public domain).
 - Words of Christ in red: eBible.org KJV OSIS via [seven1m/open-bibles](https://github.com/seven1m/open-bibles) (public domain).
 - Berean Standard Bible and American Standard Version (for comparison): public domain.
+- Timeline events, reigns and lifetimes: [Theographic Bible Metadata](https://github.com/robertrouse/theographic-bible-metadata) (CC BY-SA 4.0), Ussher's chronology. Journeys, eras, prophets and book dates are in `tools/timeline.py`.
 - Webster's 1828 American Dictionary: public domain, parsed by [kayson-argyle/websters_1828](https://github.com/kayson-argyle/websters_1828).
 - Study assistant: runs [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) with Qwen models (Apache 2.0) downloaded in the app.
 - Map: [OpenFreeMap](https://openfreemap.org) vector tiles (© OpenMapTiles, © OpenStreetMap contributors), drawn with MapLibre Native.

@@ -474,6 +474,7 @@ def main():
     ap.add_argument("--versions", required=True, help="folder with BSB.json and ASV.json (scrollmapper format)")
     ap.add_argument("--webster", required=True, help="kayson-argyle/websters_1828 dictionary.db")
     ap.add_argument("--redletter", help="OSIS KJV with <q who=\"Jesus\"> markup")
+    ap.add_argument("--theographic", required=True, help="theographic-bible-metadata json folder (events, places, verses)")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     tmp = a.out + ".tmp.db"
@@ -491,6 +492,8 @@ def main():
         clean = re.sub(r"\s+", " ", clean).strip()
         if clean != desc:
             db.execute("UPDATE places SET description=? WHERE id=?", (clean, pid))
+    import timeline
+    print("timeline (items, events, journeys, stops):", timeline.load_timeline(db, a.theographic, BOOK_ID))
     nt = load_tags(db, a.kjv_tags, a.redletter)
     nv = load_vocab(db)
     nx = load_xrefs(db, a.xrefs)
@@ -501,7 +504,7 @@ def main():
         ("schema_version", "2"),
         ("attribution", "KJV text: public domain. Hebrew/Greek, lexicon and places: STEPBible.org "
                         "(Tyndale House Cambridge), CC BY 4.0, https://github.com/STEPBible/STEPBible-Data. "
-                        "Cross references: OpenBible.info, CC BY. Berean Standard Bible and ASV: public domain. Webster's 1828 American Dictionary: public domain. KJV Strong's tagging: public domain."),
+                        "Cross references: OpenBible.info, CC BY. Berean Standard Bible and ASV: public domain. Webster's 1828 American Dictionary: public domain. Timeline events and dates: Theographic Bible Metadata (Robert Rouse), CC BY-SA 4.0. KJV Strong's tagging: public domain."),
     ])
     db.commit()
     db.execute("PRAGMA user_version=1")

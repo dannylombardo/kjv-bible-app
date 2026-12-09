@@ -60,6 +60,10 @@ import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.AssistChip
+import androidx.compose.material.icons.rounded.Route
+import androidx.compose.material.icons.rounded.Timeline
 import androidx.compose.material.icons.rounded.BookmarkRemove
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FormatColorReset
@@ -467,6 +471,39 @@ private fun ChapterHeader(ref: ChapterRef) {
             Modifier.padding(top = 6.dp).size(width = 36.dp, height = 3.dp).clip(CircleShape)
                 .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
         )
+        ChapterLinks(ref)
+    }
+}
+
+/** When this chapter happened and the journeys it's part of, as small tappable chips. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ChapterLinks(ref: ChapterRef) {
+    val app = LocalApp.current
+    val nav = LocalNavigator.current
+    val events by produceState(emptyList<app.kjvbible.data.TimelineItem>(), ref) { value = app.bible.timelineForChapter(ref.book, ref.chapter) }
+    val journeys by produceState(emptyList<app.kjvbible.data.Journey>(), ref) { value = app.bible.journeysForChapter(ref.book, ref.chapter) }
+    if (events.isEmpty() && journeys.isEmpty()) return
+    androidx.compose.foundation.layout.FlowRow(
+        Modifier.padding(top = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        events.firstOrNull()?.let { e ->
+            AssistChip(
+                onClick = { nav.go(Routes.timeline(e.id)) },
+                label = { Text("${app.kjvbible.data.yearLabel(e.start)} · ${e.title}", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+                leadingIcon = { Icon(Icons.Rounded.Timeline, null, Modifier.size(16.dp)) },
+                modifier = Modifier.widthIn(max = 300.dp),
+            )
+        }
+        journeys.take(2).forEach { j ->
+            AssistChip(
+                onClick = { nav.go(Routes.journeys(j.id)) },
+                label = { Text(j.name, maxLines = 1) },
+                leadingIcon = { Icon(Icons.Rounded.Route, null, Modifier.size(16.dp), tint = Color(j.color)) },
+            )
+        }
     }
 }
 
@@ -776,6 +813,14 @@ private fun SelectionBar(selected: List<Int>, bookmarked: Boolean, onClear: () -
                 ActionButton(Icons.AutoMirrored.Outlined.CompareArrows, "Compare") {
                     val id = sorted.first()
                     nav.go(Routes.compare(bookOf(id), chapterOf(id), verseOf(id)))
+                }
+                ActionButton(Icons.Rounded.Timeline, "Timeline") {
+                    val id = sorted.first()
+                    scope.launch {
+                        val hit = bible.timelineForVerse(id).firstOrNull() ?: bible.timelineForChapter(bookOf(id), chapterOf(id)).firstOrNull()
+                        val book = bible.timeline().firstOrNull { it.kind == "book" && it.tag == "${bookOf(id)}" }
+                        nav.go(Routes.timeline((hit ?: book)?.id ?: 0))
+                    }
                 }
                 ActionButton(Icons.AutoMirrored.Outlined.CallSplit, "Cross refs") {
                     nav.go(Routes.xrefs(sorted.first()))

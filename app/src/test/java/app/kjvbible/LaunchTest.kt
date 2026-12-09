@@ -160,4 +160,21 @@ class LaunchTest {
         back()
         waitFor("Prayer list")
     }
+
+    @Test
+    fun timeline() {
+        waitFor("VERSE OF THE DAY")
+        tap("Timeline")
+        waitFor("Bible timeline")
+        waitFor("Divided Kingdom")
+        tap("Kings & prophets")
+        waitFor("Saul")
+        tap("Books")
+        waitFor("When written")
+        tap("Genesis")
+        waitFor("Moses")
+        back()
+        back()
+        waitFor("Bible atlas")
+    }
 }

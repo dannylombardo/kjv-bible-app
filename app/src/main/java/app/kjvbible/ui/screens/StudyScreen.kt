@@ -28,6 +28,8 @@ import androidx.compose.material.icons.automirrored.outlined.CallSplit
 import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.Timeline
+import androidx.compose.material.icons.outlined.Route
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
@@ -112,6 +114,12 @@ private fun StudyContent() {
         },
         StudyCard("Compare versions", "KJV beside the BSB or ASV, ${bible.refLabel(pos.book, pos.chapter)}", Icons.AutoMirrored.Outlined.CompareArrows, { MaterialTheme.colorScheme.secondary }) {
             nav.go(Routes.compare(pos.book, pos.chapter, 0))
+        },
+        StudyCard("Timeline", "Events, kings, prophets and when each book was written", Icons.Outlined.Timeline, { MaterialTheme.colorScheme.secondary }) {
+            nav.go(Routes.timeline())
+        },
+        StudyCard("Journeys", "Abraham, the Exodus, Jesus, Paul and more on the map", Icons.Outlined.Route, { MaterialTheme.colorScheme.error }) {
+            nav.go(Routes.journeys())
         },
         StudyCard("Reading plans", if (plans.isEmpty()) "Bible in a year, or make your own" else "${plans.size} active", Icons.Outlined.CalendarMonth, { MaterialTheme.colorScheme.primary }) {
             nav.go(Routes.PLANS)

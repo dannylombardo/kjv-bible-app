@@ -55,6 +55,8 @@ import app.kjvbible.ui.screens.PlansScreen
 import app.kjvbible.ui.screens.PlanScreen
 import app.kjvbible.ui.screens.PlanCreateScreen
 import app.kjvbible.ui.screens.NotesScreen
+import app.kjvbible.ui.screens.TimelineScreen
+import app.kjvbible.ui.screens.JourneysScreen
 import app.kjvbible.ui.screens.NoteScreen
 import app.kjvbible.ui.screens.AskScreen
 import app.kjvbible.ui.screens.ChangesScreen
@@ -114,6 +116,8 @@ object Routes {
     const val PLAN = "plan/{id}"
     const val PLAN_NEW = "plan-new"
     const val NOTES = "notes"
+    const val TIMELINE = "timeline?item={item}&tab={tab}"
+    const val JOURNEYS = "journeys?id={id}"
     const val NOTE = "note?id={id}&verse={verse}&end={end}"
 
     fun words(book: Int, chapter: Int, verse: Int) = "words/$book/$chapter/$verse"
@@ -128,6 +132,8 @@ object Routes {
     fun changes(version: Int, word: String) = "changes?v=$version&word=${android.net.Uri.encode(word)}"
     fun dictionary(word: String = "") = "dictionary?word=${android.net.Uri.encode(word)}"
     fun plan(id: Long) = "plan/$id"
+    fun timeline(item: Int = 0, tab: Int = 0) = "timeline?item=$item&tab=$tab"
+    fun journeys(id: Int = 0) = "journeys?id=$id"
     fun note(id: Long = 0, verse: Int = 0, end: Int = 0) = "note?id=$id&verse=$verse&end=$end"
     fun ask(verse: Int = 0, q: String = "") = "ask?verse=$verse&q=${android.net.Uri.encode(q)}"
 }
@@ -264,6 +270,16 @@ fun AppRoot(app: BibleApp, startRoute: String? = null) {
                         PlanScreen(e.arguments?.getLong("id") ?: 0L)
                     }
                     composable(Routes.NOTES) { NotesScreen() }
+                    composable(
+                        Routes.TIMELINE,
+                        arguments = listOf(
+                            navArgument("item") { type = NavType.IntType; defaultValue = 0 },
+                            navArgument("tab") { type = NavType.IntType; defaultValue = 0 },
+                        ),
+                    ) { e -> TimelineScreen(e.arguments?.getInt("item") ?: 0, e.arguments?.getInt("tab") ?: 0) }
+                    composable(Routes.JOURNEYS, arguments = listOf(navArgument("id") { type = NavType.IntType; defaultValue = 0 })) { e ->
+                        JourneysScreen(e.arguments?.getInt("id") ?: 0)
+                    }
                     composable(
                         Routes.NOTE,
                         arguments = listOf(

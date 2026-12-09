@@ -47,6 +47,7 @@ fun AboutScreen() {
             Credit("Strong's numbers on KJV words", "Public domain KJV Strong's tagging, aligned from github.com/kaiserlik/kjv.")
             Credit("Words of Christ in red", "Public domain KJV red-letter markup from the eBible.org KJV, via github.com/seven1m/open-bibles.")
             Credit("Comparison versions", "Berean Standard Bible (2023) and American Standard Version (1901), both public domain.")
+            Credit("Timeline", "Dated events, reigns and lifetimes from Theographic Bible Metadata by Robert Rouse (theographic.netlify.app), CC BY-SA 4.0, following Ussher's chronology. Eras, prophets, book dates and journeys compiled for this app.")
             Credit("Webster's 1828 dictionary", "Noah Webster's American Dictionary of the English Language (1828), public domain. Parsed edition from github.com/kayson-argyle/websters_1828.")
             Credit("Study assistant", "Google LiteRT-LM (Apache 2.0) running Qwen models by Alibaba (Apache 2.0), downloaded from Hugging Face.")
             Credit("Place locations", "Based on OpenBible.info geocoding, via STEPBible TIPNR (CC BY 4.0).")

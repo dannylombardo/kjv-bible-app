@@ -47,6 +47,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FilterCenterFocus
 import androidx.compose.material.icons.rounded.FormatQuote
 import androidx.compose.material.icons.rounded.Place
+import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.ViewDay
@@ -92,6 +93,7 @@ import app.kjvbible.data.chapterOf
 import app.kjvbible.data.verseOf
 import app.kjvbible.ui.LocalApp
 import app.kjvbible.ui.LocalNavigator
+import app.kjvbible.ui.Routes
 import app.kjvbible.ui.components.BibleReady
 import app.kjvbible.ui.theme.isDark
 import org.maplibre.android.MapLibre
@@ -111,8 +113,8 @@ import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.Point
 
 /** OpenFreeMap vector styles: sharp at any zoom and screen density, no API key. */
-private const val STYLE_LIGHT = "https://tiles.openfreemap.org/styles/liberty"
-private const val STYLE_DARK = "https://tiles.openfreemap.org/styles/dark"
+internal const val STYLE_LIGHT = "https://tiles.openfreemap.org/styles/liberty"
+internal const val STYLE_DARK = "https://tiles.openfreemap.org/styles/dark"
 private const val ATTRIBUTION = "OpenFreeMap  ·  © OpenMapTiles  ·  © OpenStreetMap contributors"
 private const val MANY = 120
 
@@ -466,6 +468,7 @@ private fun MapContent(book: Int, chapter: Int, verse: Int, place: Int) {
                 Modifier.align(Alignment.End).padding(end = 12.dp, bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                MapFab(Icons.Rounded.Route, "Journeys") { nav.go(Routes.journeys()) }
                 MapFab(Icons.Rounded.FilterCenterFocus, "Show all") { fitAll() }
                 MapFab(Icons.Rounded.Add, "Zoom in") { map?.animateCamera(CameraUpdateFactory.zoomIn(), 250) }
                 MapFab(Icons.Rounded.Remove, "Zoom out") { map?.animateCamera(CameraUpdateFactory.zoomOut(), 250) }

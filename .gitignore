@@ -9,3 +9,4 @@ captures/
 *.keystore
 /data/
 !keystore/sideload.keystore
+tools/__pycache__/

@@ -64,4 +64,13 @@ class PlansTest {
         assertEquals(0, plan.copy(done = setOf(0, 1)).behind(today = 102))
         assertTrue(plan.copy(done = setOf(0)).doneForToday(today = 100))
     }
+
+    @Test
+    fun yearLabels() {
+        assertEquals("4004 BC", app.kjvbible.data.yearLabel(-4003.0))
+        assertEquals("1 BC", app.kjvbible.data.yearLabel(0.0))
+        assertEquals("AD 30", app.kjvbible.data.yearLabel(30.3))
+        assertEquals("975–958 BC", app.kjvbible.data.spanLabel(-974.0, -957.0))
+        assertEquals("4 BC – AD 30", app.kjvbible.data.spanLabel(-3.0, 30.0))
+    }
 }

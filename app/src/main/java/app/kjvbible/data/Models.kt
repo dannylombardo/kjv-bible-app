@@ -86,3 +86,43 @@ data class WebsterSense(val word: String, val pos: String, val etymology: String
 
 @Immutable
 data class WebsterHit(val word: String, val snippet: String)
+
+/** One bar or point on the timeline. Years are astronomical: 1 BC = 0, 4004 BC = -4003. */
+@Immutable
+data class TimelineItem(
+    val id: Int,
+    val kind: String,
+    val title: String,
+    val start: Double,
+    val end: Double,
+    val verse: Int,
+    val place: Int,
+    val note: String,
+    val tag: String,
+    val writtenStart: Double,
+    val writtenEnd: Double,
+)
+
+@Immutable
+data class Journey(val id: Int, val name: String, val about: String, val color: Long, val start: Double, val end: Double, val verse: Int)
+
+@Immutable
+data class JourneyStop(val seq: Int, val name: String, val lat: Double, val lon: Double, val verse: Int, val place: Int, val note: String)
+
+/** "4004 BC", "AD 30". */
+fun yearLabel(y: Double): String {
+    val n = kotlin.math.floor(y + 1e-6).toInt()
+    return if (n <= 0) "${1 - n} BC" else "AD $n"
+}
+
+/** "975–958 BC", "4 BC – AD 30", "AD 57". */
+fun spanLabel(start: Double, end: Double): String {
+    val a = kotlin.math.floor(start + 1e-6).toInt()
+    val b = kotlin.math.floor(end + 1e-6).toInt()
+    return when {
+        a == b || b < a -> yearLabel(start)
+        a <= 0 && b <= 0 -> "${1 - a}–${1 - b} BC"
+        a > 0 && b > 0 -> "AD $a–$b"
+        else -> "${yearLabel(start)} – ${yearLabel(end)}"
+    }
+}

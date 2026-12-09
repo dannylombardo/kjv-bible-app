@@ -90,6 +90,49 @@ class BibleRepository(private val context: Context) {
         }
     }
 
+    // ------------------------------------------------------------ Timeline and journeys
+
+    @Volatile
+    private var timelineCache: List<TimelineItem>? = null
+
+    /** Every timeline item, oldest first. */
+    suspend fun timeline(): List<TimelineItem> = timelineCache ?: query(
+        "SELECT id,kind,title,start,end,verse,place,note,tag,w_start,w_end FROM tl_item ORDER BY start, id",
+    ) { TimelineItem(it.getInt(0), it.getString(1), it.getString(2), it.getDouble(3), it.getDouble(4), it.getInt(5), it.getInt(6), it.getString(7), it.getString(8), it.getDouble(9), it.getDouble(10)) }
+        .also { timelineCache = it }
+
+    /** Timeline events whose passage includes this verse. */
+    suspend fun timelineForVerse(id: Int): List<TimelineItem> {
+        val ids = query("SELECT item FROM tl_verse WHERE verse=?", id) { it.getInt(0) }.toSet()
+        return timeline().filter { it.id in ids }
+    }
+
+    /** Timeline events told in this chapter, in the order they happened. */
+    suspend fun timelineForChapter(book: Int, chapter: Int): List<TimelineItem> {
+        val lo = verseId(book, chapter, 0)
+        val ids = query("SELECT DISTINCT item FROM tl_verse WHERE verse BETWEEN ? AND ?", lo, lo + 999) { it.getInt(0) }.toSet()
+        return timeline().filter { it.id in ids }
+    }
+
+    @Volatile
+    private var journeyCache: List<Journey>? = null
+
+    suspend fun journeys(): List<Journey> = journeyCache ?: query("SELECT id,name,about,color,start,end,verse FROM journey ORDER BY start, id") {
+        Journey(it.getInt(0), it.getString(1), it.getString(2), android.graphics.Color.parseColor(it.getString(3)).toLong() and 0xFFFFFFFFL,
+            it.getDouble(4), it.getDouble(5), it.getInt(6))
+    }.also { journeyCache = it }
+
+    suspend fun journeyStops(journey: Int): List<JourneyStop> = query(
+        "SELECT seq,name,lat,lon,verse,place,note FROM journey_stop WHERE journey=? ORDER BY seq", journey,
+    ) { JourneyStop(it.getInt(0), it.getString(1), it.getDouble(2), it.getDouble(3), it.getInt(4), it.getInt(5), it.getString(6)) }
+
+    /** Journeys with a stop told in this chapter. */
+    suspend fun journeysForChapter(book: Int, chapter: Int): List<Journey> {
+        val lo = verseId(book, chapter, 0)
+        val ids = query("SELECT DISTINCT journey FROM journey_stop WHERE verse BETWEEN ? AND ?", lo, lo + 999) { it.getInt(0) }.toSet()
+        return journeys().filter { it.id in ids }
+    }
+
     @Volatile
     private var sizes: Map<ChapterRef, Int>? = null
 
