@@ -65,6 +65,8 @@ fun main(args: Array<String>) {
         }
     }.getOrNull()
 
+    Thread({ MapSupport.checkVulkan() }, "vulkan-check").apply { isDaemon = true }.start()
+
     application {
         val state = rememberWindowState(size = DpSize(1180.dp, 860.dp), position = WindowPosition(Alignment.Center))
         Window(onCloseRequest = ::exitApplication, state = state, title = "KJV Bible", icon = icon) {

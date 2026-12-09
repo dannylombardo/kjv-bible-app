@@ -1,3 +1,5 @@
+import java.util.TreeMap
+import java.util.zip.ZipFile
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 
 plugins {
@@ -137,6 +139,9 @@ dependencies {
 
     // Vector maps (the same MapLibre engine as on Android) for the map and the journeys.
     implementation("org.maplibre.compose:maplibre-compose:0.21.0")
+    // To check for a Vulkan driver before showing a map (the map engine itself brings these at runtime).
+    compileOnly("org.lwjgl:lwjgl:3.4.2")
+    compileOnly("org.lwjgl:lwjgl-vulkan:3.4.2")
     if (jdk >= 25) runtimeOnly("org.maplibre.compose:maplibre-compose-runtime-$mapRuntime-${osClassifier()}:0.21.0")
 
     // Offline study assistant: the same LiteRT-LM runtime and models as the Android app.
@@ -199,5 +204,26 @@ tasks.register("printRuntimeSizes") {
     doLast {
         configurations["runtimeClasspath"].resolve().sortedByDescending { it.length() }.take(25)
             .forEach { println("%8.1f MB  %s".format(it.length() / 1e6, it.name)) }
+    }
+}
+
+// Prints what is inside the largest jars (to decide what can be left out per OS).
+tasks.register("printJarContents") {
+    doLast {
+        configurations["runtimeClasspath"].resolve().filter { it.length() > 10_000_000 }.forEach { jar ->
+            println("== ${jar.name}")
+            val sizes = TreeMap<String, Long>()
+            ZipFile(jar).use { z ->
+                z.entries().asSequence().forEach { e ->
+                    val parts = e.name.split('/')
+                    val key = parts.take(minOf(parts.size - 1, 3)).joinToString("/").ifEmpty { "(root)" }
+                    sizes[key] = (sizes[key] ?: 0L) + e.compressedSize
+                }
+            }
+            sizes.entries.sortedByDescending { it.value }.take(25).forEach { (k, v) -> println("%8.1f MB  %s".format(v / 1e6, k)) }
+        }
+        configurations["runtimeClasspath"].resolvedConfiguration.firstLevelModuleDependencies
+            .filter { it.moduleName.startsWith("litertlm") }
+            .forEach { d -> println("litertlm deps: " + d.children.joinToString { it.name }) }
     }
 }

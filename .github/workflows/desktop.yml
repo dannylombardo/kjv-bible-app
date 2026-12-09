@@ -59,7 +59,7 @@ jobs:
           if [ "${{ matrix.name }}" = windows ]; then
             ./gradlew --no-daemon createDistributable packageMsi packageExe
           else
-            ./gradlew --no-daemon printRuntimeSizes createDistributable packageDeb
+            ./gradlew --no-daemon printRuntimeSizes printJarContents createDistributable packageDeb
           fi
 
       - name: Collect files

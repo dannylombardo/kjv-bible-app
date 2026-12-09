@@ -43,6 +43,46 @@ object MapSupport {
      * context, so with software rendering (no usable graphics driver) it can't be shown.
      */
     var gpu by androidx.compose.runtime.mutableStateOf<Boolean?>(null)
+
+    /** Whether a Vulkan driver is installed (the map engine draws with Vulkan). Null until checked. */
+    var vulkan by androidx.compose.runtime.mutableStateOf<Boolean?>(null)
+
+    /** Creates and destroys a Vulkan instance once. Run off the UI thread at startup. */
+    fun checkVulkan() {
+        if (!available || System.getProperty("kjv.mapRuntime", "vulkan") != "vulkan") {
+            vulkan = true
+            return
+        }
+        vulkan = try {
+            VulkanProbe.works()
+        } catch (t: Throwable) {
+            System.err.println("Vulkan check: $t")
+            // Only a missing loader or driver means no map; anything else, let the map try.
+            !(t is UnsatisfiedLinkError || t.message.orEmpty().contains("vulkan", ignoreCase = true))
+        }
+    }
+}
+
+private object VulkanProbe {
+    fun works(): Boolean {
+        org.lwjgl.vulkan.VK.create()
+        try {
+            org.lwjgl.system.MemoryStack.stackPush().use { st ->
+                val info = org.lwjgl.vulkan.VkInstanceCreateInfo.calloc(st)
+                    .sType(org.lwjgl.vulkan.VK10.VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO)
+                val p = st.mallocPointer(1)
+                val r = org.lwjgl.vulkan.VK10.vkCreateInstance(info, null, p)
+                if (r != org.lwjgl.vulkan.VK10.VK_SUCCESS) {
+                    System.err.println("Vulkan check: vkCreateInstance returned $r")
+                    return false
+                }
+                org.lwjgl.vulkan.VK10.vkDestroyInstance(org.lwjgl.vulkan.VkInstance(p.get(0), info), null)
+                return true
+            }
+        } finally {
+            org.lwjgl.vulkan.VK.destroy()
+        }
+    }
 }
 
 /** The map, or a note explaining why it can't be shown on this computer. */
@@ -54,7 +94,11 @@ internal fun MapOrNote(modifier: androidx.compose.ui.Modifier, map: @androidx.co
             modifier,
             "The map needs graphics acceleration, and this window is drawn without it. Updating the graphics driver usually fixes this.",
         )
-        MapSupport.gpu == null -> androidx.compose.foundation.layout.Box(modifier)
+        MapSupport.vulkan == false -> NoMap(
+            modifier,
+            "The map needs Vulkan graphics, which this computer's graphics driver doesn't provide. Installing the latest driver from your graphics card or PC maker usually adds it.",
+        )
+        MapSupport.gpu == null || MapSupport.vulkan == null -> androidx.compose.foundation.layout.Box(modifier)
         else -> map()
     }
 }
