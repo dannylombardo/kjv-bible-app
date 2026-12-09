@@ -1,0 +1,248 @@
+package app.kjvbible.ui
+
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.outlined.Bookmarks
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.rounded.Bookmarks
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.IntOffset
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import app.kjvbible.BibleApp
+import app.kjvbible.ui.screens.AboutScreen
+import app.kjvbible.ui.screens.BooksScreen
+import app.kjvbible.ui.screens.HomeScreen
+import app.kjvbible.ui.screens.MapScreen
+import app.kjvbible.ui.screens.ReaderScreen
+import app.kjvbible.ui.screens.SavedScreen
+import app.kjvbible.ui.screens.SearchScreen
+import app.kjvbible.ui.screens.StyleScreen
+import app.kjvbible.ui.screens.WordsScreen
+
+val LocalApp = staticCompositionLocalOf<BibleApp> { error("BibleApp not provided") }
+
+/** Controls whether the bottom bar is shown (the reader hides it while you scroll). */
+class ChromeState {
+    var visible by mutableStateOf(true)
+    var hiddenForSelection by mutableStateOf(false)
+}
+
+val LocalChrome = staticCompositionLocalOf { ChromeState() }
+
+object Routes {
+    const val HOME = "home"
+    const val READ = "read"
+    const val SEARCH = "search"
+    const val SAVED = "saved"
+    const val STYLE = "style"
+    const val BOOKS = "books"
+    const val WORDS = "words/{book}/{chapter}/{verse}"
+    const val MAP = "map?book={book}&chapter={chapter}&verse={verse}"
+    const val ABOUT = "about"
+
+    fun words(book: Int, chapter: Int, verse: Int) = "words/$book/$chapter/$verse"
+    fun map(book: Int = 0, chapter: Int = 0, verse: Int = 0) = "map?book=$book&chapter=$chapter&verse=$verse"
+}
+
+private data class Tab(val route: String, val label: String, val icon: ImageVector, val selectedIcon: ImageVector)
+
+private val tabs = listOf(
+    Tab(Routes.HOME, "Home", Icons.Outlined.Home, Icons.Rounded.Home),
+    Tab(Routes.READ, "Read", Icons.AutoMirrored.Outlined.MenuBook, Icons.AutoMirrored.Rounded.MenuBook),
+    Tab(Routes.SEARCH, "Search", Icons.Outlined.Search, Icons.Rounded.Search),
+    Tab(Routes.SAVED, "Saved", Icons.Outlined.Bookmarks, Icons.Rounded.Bookmarks),
+    Tab(Routes.STYLE, "Style", Icons.Outlined.Palette, Icons.Rounded.Palette),
+)
+private val tabRoutes = tabs.map { it.route }.toSet()
+
+/** Material "emphasized" easing curves. */
+val EmphasizedDecelerate = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
+val EmphasizedAccelerate = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
+
+/** App-wide navigation helpers. */
+class Navigator(private val nav: NavHostController, private val app: BibleApp) {
+    fun tab(route: String) {
+        nav.navigate(route) {
+            popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+
+    /** Opens the reader at a passage. verse = 0 means the top of the chapter. */
+    fun read(book: Int, chapter: Int, verse: Int = 0) {
+        app.requestJump(book, chapter, verse)
+        tab(Routes.READ)
+    }
+
+    fun go(route: String) = nav.navigate(route)
+    fun back() = nav.popBackStack()
+}
+
+val LocalNavigator = staticCompositionLocalOf<Navigator> { error("Navigator not provided") }
+
+@Composable
+fun AppRoot(app: BibleApp) {
+    val nav = rememberNavController()
+    val navigator = remember(nav) { Navigator(nav, app) }
+    val chrome = remember { ChromeState() }
+    val entry by nav.currentBackStackEntryAsState()
+    val route = entry?.destination?.route
+    val showBar = route in tabRoutes && chrome.visible && !chrome.hiddenForSelection
+
+    CompositionLocalProvider(LocalApp provides app, LocalNavigator provides navigator, LocalChrome provides chrome) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Box(Modifier.fillMaxSize()) {
+                NavHost(
+                    navController = nav,
+                    startDestination = Routes.HOME,
+                    modifier = Modifier.fillMaxSize(),
+                    enterTransition = { enter() },
+                    exitTransition = { exit() },
+                    popEnterTransition = { popEnter() },
+                    popExitTransition = { popExit() },
+                ) {
+                    composable(Routes.HOME) { HomeScreen() }
+                    composable(Routes.READ) { ReaderScreen() }
+                    composable(Routes.SEARCH) { SearchScreen() }
+                    composable(Routes.SAVED) { SavedScreen() }
+                    composable(Routes.STYLE) { StyleScreen() }
+                    composable(Routes.BOOKS) { BooksScreen() }
+                    composable(Routes.ABOUT) { AboutScreen() }
+                    composable(
+                        Routes.WORDS,
+                        arguments = listOf(
+                            navArgument("book") { type = NavType.IntType },
+                            navArgument("chapter") { type = NavType.IntType },
+                            navArgument("verse") { type = NavType.IntType },
+                        ),
+                    ) { e ->
+                        val a = e.arguments!!
+                        WordsScreen(a.getInt("book"), a.getInt("chapter"), a.getInt("verse"))
+                    }
+                    composable(
+                        Routes.MAP,
+                        arguments = listOf(
+                            navArgument("book") { type = NavType.IntType; defaultValue = 0 },
+                            navArgument("chapter") { type = NavType.IntType; defaultValue = 0 },
+                            navArgument("verse") { type = NavType.IntType; defaultValue = 0 },
+                        ),
+                    ) { e ->
+                        val a = e.arguments!!
+                        MapScreen(a.getInt("book"), a.getInt("chapter"), a.getInt("verse"))
+                    }
+                }
+
+                AnimatedVisibility(
+                    visible = showBar,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                    enter = slideInVertically(tween(280, easing = EmphasizedDecelerate)) { it } + fadeIn(tween(200)),
+                    exit = slideOutVertically(tween(220, easing = EmphasizedAccelerate)) { it } + fadeOut(tween(160)),
+                ) {
+                    NavigationBar {
+                        tabs.forEach { t ->
+                            val selected = route == t.route
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = { navigator.tab(t.route) },
+                                icon = { Icon(if (selected) t.selectedIcon else t.icon, contentDescription = t.label) },
+                                label = { Text(t.label) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.isTabSwitch() =
+    initialState.destination.route in tabRoutes && targetState.destination.route in tabRoutes
+
+private const val DURATION = 380
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.enter(): EnterTransition =
+    if (isTabSwitch()) {
+        fadeIn(tween(220, delayMillis = 70)) + scaleIn(tween(260, delayMillis = 70, easing = EmphasizedDecelerate), initialScale = 0.97f)
+    } else {
+        slideIntoContainer(
+            AnimatedContentTransitionScope.SlideDirection.Start,
+            tween<IntOffset>(DURATION, easing = EmphasizedDecelerate),
+            initialOffset = { it / 3 },
+        ) + fadeIn(tween(DURATION / 2, delayMillis = 60))
+    }
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.exit(): ExitTransition =
+    if (isTabSwitch()) {
+        fadeOut(tween(90))
+    } else {
+        slideOutOfContainer(
+            AnimatedContentTransitionScope.SlideDirection.Start,
+            tween<IntOffset>(DURATION, easing = EmphasizedDecelerate),
+            targetOffset = { it / 8 },
+        ) + fadeOut(tween(DURATION / 2))
+    }
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.popEnter(): EnterTransition =
+    if (isTabSwitch()) {
+        fadeIn(tween(220, delayMillis = 70))
+    } else {
+        slideIntoContainer(
+            AnimatedContentTransitionScope.SlideDirection.End,
+            tween<IntOffset>(DURATION, easing = EmphasizedDecelerate),
+            initialOffset = { it / 8 },
+        ) + fadeIn(tween(DURATION / 2))
+    }
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.popExit(): ExitTransition =
+    if (isTabSwitch()) {
+        fadeOut(tween(90))
+    } else {
+        slideOutOfContainer(
+            AnimatedContentTransitionScope.SlideDirection.End,
+            tween<IntOffset>(DURATION, easing = EmphasizedAccelerate),
+            targetOffset = { it / 3 },
+        ) + fadeOut(tween(DURATION / 2))
+    }

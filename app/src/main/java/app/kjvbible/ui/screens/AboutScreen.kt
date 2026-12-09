@@ -1,0 +1,60 @@
+package app.kjvbible.ui.screens
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import app.kjvbible.ui.LocalNavigator
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AboutScreen() {
+    val nav = LocalNavigator.current
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("About") },
+                navigationIcon = { IconButton(onClick = { nav.back() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } },
+            )
+        },
+    ) { pad ->
+        Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
+            Text("KJV Bible", style = MaterialTheme.typography.headlineMedium)
+            Text("Everything works offline except map tiles, which are cached after you view them.", style = MaterialTheme.typography.bodyLarge)
+            Spacer(Modifier.height(20.dp))
+            Credit("King James Version", "Public domain.")
+            Credit(
+                "Hebrew Old Testament, Greek New Testament, word-by-word translation, lexicons and Bible places",
+                "STEP Bible (STEPBible.org), data by Tyndale House Cambridge. Licensed CC BY 4.0. " +
+                    "github.com/STEPBible/STEPBible-Data. The Greek shown is the Textus Receptus wording that underlies the KJV.",
+            )
+            Credit("Place locations", "Based on OpenBible.info geocoding, via STEPBible TIPNR (CC BY 4.0).")
+            Credit("Map tiles", "© OpenStreetMap contributors (openstreetmap.org/copyright), shown with osmdroid (Apache 2.0).")
+            Credit(
+                "Fonts",
+                "Literata, Lora, EB Garamond, Crimson Pro, Nunito, Inter and Atkinson Hyperlegible, all under the SIL Open Font License.",
+            )
+        }
+    }
+}
+
+@Composable
+private fun Credit(title: String, body: String) {
+    Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+    Text(body, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(bottom = 16.dp))
+}

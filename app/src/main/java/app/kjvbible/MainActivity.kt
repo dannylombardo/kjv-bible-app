@@ -2,18 +2,17 @@ package app.kjvbible
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.kjvbible.data.ReaderSettings
+import app.kjvbible.ui.AppRoot
 import app.kjvbible.ui.theme.KjvTheme
+import app.kjvbible.ui.theme.isDark
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -21,11 +20,16 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val app = application as BibleApp
         setContent {
-            val settings by app.settings.settings.collectAsStateWithLifecycle(ReaderSettings())
+            val settings by app.reader.collectAsStateWithLifecycle()
+            val dark = isDark(settings)
+            DisposableEffect(dark) {
+                val transparent = Color.Transparent.toArgb()
+                val style = if (dark) SystemBarStyle.dark(transparent) else SystemBarStyle.light(transparent, transparent)
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+                onDispose { }
+            }
             KjvTheme(settings) {
-                Surface(Modifier.fillMaxSize()) {
-                    Box(contentAlignment = Alignment.Center) { Text("KJV Bible") }
-                }
+                AppRoot(app)
             }
         }
     }
