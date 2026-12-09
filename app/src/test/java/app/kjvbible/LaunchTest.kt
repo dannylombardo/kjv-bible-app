@@ -30,11 +30,12 @@ class LaunchTest {
 
     private fun tap(text: String) {
         // Bring the node fully on screen first: a grid may compose items just past the bottom edge.
-        val scrollers = rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes()
-        if (scrollers.isNotEmpty()) {
-            runCatching { rule.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText(text)) }
-            rule.waitForIdle()
+        waitFor(text)
+        val count = rule.onAllNodes(hasScrollAction()).fetchSemanticsNodes().size
+        for (i in 0 until count) {
+            if (runCatching { rule.onAllNodes(hasScrollAction())[i].performScrollToNode(hasText(text)) }.isSuccess) break
         }
+        rule.waitForIdle()
         rule.onAllNodesWithText(text).onFirst().performClick()
         rule.waitForIdle()
     }
