@@ -62,14 +62,14 @@ ask() {
   adb exec-out screencap -p > "shots/$name.png"
   adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 && adb shell cat /sdcard/ui.xml | \
     python3 -c "import sys,re,html;print('\n'.join(html.unescape(t) for t in re.findall(r'text=\"([^\"]+)\"', sys.stdin.read())))" > "shots/$name.txt" || true
-  adb logcat -d -s KjvAi:* litert:* tflite:* >> "shots/$name.txt" || true
+  adb logcat -d -s KjvAi:* litert:E tflite:E >> "shots/$name.txt" || true
 }
 if [ -s model.litertlm ]; then
   adb shell mkdir -p /sdcard/Android/data/$PKG/files/models
   adb push model.litertlm /sdcard/Android/data/$PKG/files/models/qwen3-1.7b.litertlm > /dev/null && echo pushed >> shots/models.txt
   adb shell cmd uimode night no
   adb shell cat /proc/cpuinfo | grep -c processor >> shots/models.txt || true
-  ask "20-ask-blood" "Why do modern versions take the blood out of Colossians 1:14?" 300 auto
+  ask "20-ask-blood" "Why do modern versions take the blood out of Colossians 1:14?" 480 cpu
   ask "21-ask-word" "What does conversation mean in Philippians 1:27?" 300 cpu
 fi
 
@@ -81,6 +81,7 @@ for u in \
   curl -sIL "$u" | grep -iE "^HTTP|^content-length|^x-error" >> shots/models.txt || true
 done
 
+cp host-bench.txt shots/ 2>/dev/null || true
 adb logcat -d -b crash > shots/crash.txt || true
 adb logcat -d -t 400 '*:E' > shots/errors.txt || true
 ls -la shots

@@ -48,6 +48,17 @@ jobs:
           curl -sSL -o model.litertlm https://huggingface.co/litert-community/Qwen3-1.7B/resolve/main/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm || true
           ls -la model.litertlm || true
 
+      - name: Time the model on the runner's own processor (outside the emulator)
+        continue-on-error: true
+        timeout-minutes: 15
+        run: |
+          pip install -q litert-lm==0.20.1 > /dev/null 2>&1 || pip install -q litert-lm
+          { lscpu | grep -E "Model name|^CPU\(s\)|Flags" | cut -c1-300
+            timeout 400 litert-lm benchmark ./model.litertlm -p 600 -d 64 --skip-warmup 2>&1 | tail -25
+            time timeout 400 litert-lm run ./model.litertlm --prompt "In one paragraph, why does Colossians 1:14 in the KJV say 'through his blood'?" 2>&1 | tail -20
+          } > host-bench.txt 2>&1 || true
+          cat host-bench.txt
+
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
