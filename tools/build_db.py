@@ -240,6 +240,8 @@ def key_counts(text, version):
     for w in words:
         if w == "ghost":
             w = "spirit"
+        if "blood" in w or w == "bleeding":
+            w = "blood"
         if w == "jehovah" and version == "ASV":
             w = "lord"
         if w in KEY_WORDS:
@@ -266,7 +268,8 @@ def load_versions(db, folder):
                             diffs.append((vid, id_, "", 1))
                             continue
                         a, o = key_counts(kjv[id_], "KJV"), key_counts(t, code)
-                        lost = [w for w in KEY_WORDS if a.get(w, 0) > o.get(w, 0)]
+                        # Only words the other version has nowhere in the verse, so rewording or fewer repeats don't count.
+                        lost = [w for w in KEY_WORDS if a.get(w, 0) > 0 and o.get(w, 0) == 0]
                         if lost:
                             diffs.append((vid, id_, ",".join(lost), 0))
         for id_ in kjv:

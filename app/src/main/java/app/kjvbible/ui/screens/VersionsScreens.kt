@@ -303,8 +303,8 @@ private fun DefenseContentScreen() {
             item(key = "stats") {
                 Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Stat("${counts[""] ?: 16}", "verses removed", Modifier.weight(1f)) { nav.go(Routes.changes(1, "")) }
-                    Stat("${counts["blood"] ?: "…"}", "verses without \"blood\"", Modifier.weight(1f)) { nav.go(Routes.changes(1, "blood")) }
-                    Stat("${(counts["jesus"] ?: 0) + (counts["christ"] ?: 0)}", "drop \"Jesus\" or \"Christ\"", Modifier.weight(1f)) { nav.go(Routes.changes(1, "christ")) }
+                    Stat("${counts["blood"] ?: "…"}", "verses drop \"blood\"", Modifier.weight(1f)) { nav.go(Routes.changes(1, "blood")) }
+                    Stat("${counts["jesus"] ?: "…"}", "verses drop the name \"Jesus\"", Modifier.weight(1f)) { nav.go(Routes.changes(1, "jesus")) }
                 }
                 Text(
                     "Counts compare the KJV with the Berean Standard Bible, which follows the same Greek text as the NIV and ESV. Tap to see each verse.",
@@ -585,7 +585,7 @@ private fun ChangesContent(startVersion: Int, startWord: String) {
                     when {
                         ids == null -> "Loading…"
                         word.isEmpty() -> "${ids!!.size} verses in the KJV that the ${info?.code ?: ""} leaves out completely"
-                        else -> "${ids!!.size} verses where the KJV says \"$label\" and the ${info?.code ?: ""} does not, or says it fewer times"
+                        else -> "${ids!!.size} verses where the KJV says \"$label\" and the ${info?.code ?: ""} does not"
                     },
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
