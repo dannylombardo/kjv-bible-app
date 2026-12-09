@@ -71,7 +71,7 @@ object PlanBuilder {
         val n = days.coerceIn(1, chapters.size)
         val total = chapters.sumOf { size(it).toDouble() }
         val out = ArrayList<MutableList<ChapterRef>>(n)
-        repeat(n) { out += ArrayList() }
+        repeat(n) { out.add(ArrayList()) }
         var acc = 0.0
         var day = 0
         chapters.forEachIndexed { i, c ->
