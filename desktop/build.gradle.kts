@@ -264,6 +264,7 @@ tasks.withType<JavaExec>().configureEach {
 
 // Lists the biggest runtime jars (to keep the installers small).
 tasks.register("printRuntimeSizes") {
+    dependsOn(slimIcons)
     doLast {
         configurations["runtimeClasspath"].resolve().sortedByDescending { it.length() }.take(25)
             .forEach { println("%8.1f MB  %s".format(it.length() / 1e6, it.name)) }
@@ -273,6 +274,7 @@ tasks.register("printRuntimeSizes") {
 // Prints what is inside the largest jars (to decide what can be left out per OS).
 // Lists the native libraries left in the app's jars and the largest jars (to check the per-OS trimming).
 tasks.register("printJarContents") {
+    dependsOn(slimIcons)
     doLast {
         val jars = configurations["runtimeClasspath"].resolve()
         println("runtime jars: %.1f MB".format(jars.sumOf { it.length() } / 1e6))

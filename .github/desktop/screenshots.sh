@@ -18,6 +18,8 @@ shot() {
     -Proute="$route" -Pshot="$out/$name.png" -PshotDelay="$delay" > "$out/$name.log" 2>&1
   echo "exit $?"; grep -v '^\s*at ' "$out/$name.log" | grep -iE 'exception|error|warn' | head -8
 }
+# Compile first, so the first screen's time limit isn't spent building.
+./gradlew -q --no-daemon classes slimIcons > "$out/build.log" 2>&1 || { echo "build failed"; tail -30 "$out/build.log"; }
 shot home home 12000
 shot reader read/43/3
 shot map "map?book=40&chapter=2&verse=1&place=0" 15000
