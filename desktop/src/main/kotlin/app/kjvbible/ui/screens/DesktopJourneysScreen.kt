@@ -78,7 +78,7 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun JourneysScreen(journeyId: Int) = BibleReady {
     app.kjvbible.desktop.FullWidth.Request()
-    if (MapSupport.available) JourneysContent(journeyId) else NoMap(Modifier.fillMaxSize())
+    if (MapSupport.available) JourneysContent(journeyId) else NoMap(Modifier.fillMaxSize(), "The map needs the installed app (it uses Java 25).")
 }
 
 private fun hex(c: Long) = String.format("#%06X", c and 0xFFFFFF)
@@ -219,12 +219,12 @@ private fun JourneysContent(initialId: Int) {
     }
 
     Box(Modifier.fillMaxSize()) {
-        MaplibreMap(
+        MapOrNote(Modifier.fillMaxSize()) { MaplibreMap(
             modifier = Modifier.fillMaxSize(),
             state = mapState,
             viewportInsets = PaddingValues(top = 130.dp, bottom = 250.dp),
             overlay = {},
-        )
+        ) }
 
         // Top: journey name and picker
         Surface(

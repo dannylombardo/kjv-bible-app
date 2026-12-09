@@ -27,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.BitmapPainter
@@ -70,6 +71,14 @@ fun main(args: Array<String>) {
             window.minimumSize = java.awt.Dimension(380, 560)
             DisposableEffect(window) { onDispose(MouseBack.install(window)) }
             LaunchedEffect(Unit) { Screenshot.maybeCapture(window) }
+            LaunchedEffect(window) {
+                // Known once the window has drawn; software rendering means no GPU context for the map.
+                repeat(3) {
+                    withFrameNanos { }
+                    MapSupport.gpu = !window.renderApi.name.startsWith("SOFTWARE")
+                    delay(500)
+                }
+            }
             val settings by app.reader.collectAsState()
             CompositionLocalProvider(LocalContext provides app) {
                 val content: @Composable () -> Unit = {

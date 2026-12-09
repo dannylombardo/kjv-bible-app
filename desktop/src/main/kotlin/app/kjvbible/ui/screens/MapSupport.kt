@@ -1,6 +1,9 @@
 package app.kjvbible.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
@@ -34,18 +37,40 @@ import org.maplibre.compose.style.BaseStyle
 /** Whether the MapLibre engine can run here: it needs Java 25 (bundled with the installers). -Dkjv.noMap turns it off. */
 object MapSupport {
     val available: Boolean = Runtime.version().feature() >= 25 && System.getProperty("kjv.noMap") == null
+
+    /**
+     * Whether the window draws with the graphics card (null until known). The map draws into the window's GPU
+     * context, so with software rendering (no usable graphics driver) it can't be shown.
+     */
+    var gpu by androidx.compose.runtime.mutableStateOf<Boolean?>(null)
+}
+
+/** The map, or a note explaining why it can't be shown on this computer. */
+@androidx.compose.runtime.Composable
+internal fun MapOrNote(modifier: androidx.compose.ui.Modifier, map: @androidx.compose.runtime.Composable () -> Unit) {
+    when {
+        !MapSupport.available -> NoMap(modifier, "The map needs the installed app (it uses Java 25).")
+        MapSupport.gpu == false -> NoMap(
+            modifier,
+            "The map needs graphics acceleration, and this window is drawn without it. Updating the graphics driver usually fixes this.",
+        )
+        MapSupport.gpu == null -> androidx.compose.foundation.layout.Box(modifier)
+        else -> map()
+    }
 }
 
 /** Shown instead of a map where the map engine can't run. */
 @androidx.compose.runtime.Composable
-internal fun NoMap(modifier: androidx.compose.ui.Modifier) {
+internal fun NoMap(modifier: androidx.compose.ui.Modifier, text: String) {
     androidx.compose.foundation.layout.Box(
         modifier.then(androidx.compose.ui.Modifier.background(androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer)),
         contentAlignment = androidx.compose.ui.Alignment.Center,
     ) {
         androidx.compose.material3.Text(
-            "The map needs the installed app (it uses Java 25).",
+            text,
             color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = androidx.compose.ui.Modifier.padding(32.dp),
         )
     }
 }

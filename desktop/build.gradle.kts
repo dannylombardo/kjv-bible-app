@@ -193,3 +193,11 @@ tasks.withType<JavaExec>().configureEach {
     providers.gradleProperty("shotDelay").orNull?.let { systemProperty("kjv.shotDelay", it) }
     providers.gradleProperty("press").orNull?.let { systemProperty("kjv.press", it) }
 }
+
+// Lists the biggest runtime jars (to keep the installers small).
+tasks.register("printRuntimeSizes") {
+    doLast {
+        configurations["runtimeClasspath"].resolve().sortedByDescending { it.length() }.take(25)
+            .forEach { println("%8.1f MB  %s".format(it.length() / 1e6, it.name)) }
+    }
+}

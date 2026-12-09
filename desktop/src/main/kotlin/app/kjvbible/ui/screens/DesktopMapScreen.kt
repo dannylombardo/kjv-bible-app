@@ -129,7 +129,7 @@ private enum class Scope(val label: String, val icon: ImageVector) {
 @Composable
 fun MapScreen(book: Int, chapter: Int, verse: Int, place: Int = 0) = BibleReady {
     app.kjvbible.desktop.FullWidth.Request()
-    if (MapSupport.available) MapContent(book, chapter, verse, place) else NoMap(Modifier.fillMaxSize())
+    if (MapSupport.available) MapContent(book, chapter, verse, place) else NoMap(Modifier.fillMaxSize(), "The map needs the installed app (it uses Java 25).")
 }
 
 @Composable
@@ -280,13 +280,13 @@ private fun MapContent(book: Int, chapter: Int, verse: Int, place: Int) {
     }
 
     Box(Modifier.fillMaxSize()) {
-        MaplibreMap(
+        MapOrNote(Modifier.fillMaxSize()) { MaplibreMap(
             modifier = Modifier.fillMaxSize(),
             state = mapState,
             viewportInsets = PaddingValues(top = 150.dp, bottom = 210.dp),
             interactions = MapInteractions { callbacks { click { onUnhandled { selected = null; ClickResult.Consume } } } },
             overlay = {},
-        )
+        ) }
 
         // Floating search bar, Google Maps style.
         Column(Modifier.statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp)) {

@@ -4,10 +4,17 @@
 set -u
 out="$1"; mkdir -p "$out"
 cd "$(dirname "$0")/../../desktop"
+# Usage: screenshots.sh <dir> [screen names...]  (all screens when none are given)
+shift
+only=" $* "
+if command -v xvfb-run > /dev/null; then display=(xvfb-run -a -s "-screen 0 1280x900x24"); else display=(); fi
 shot() {
   local name="$1" route="$2" delay="${3:-9000}"
+  if [ "$only" != "  " ] && [[ "$only" != *" $name "* ]]; then return; fi
   echo "== $name ($route)"
-  timeout 240 xvfb-run -a -s "-screen 0 1280x900x24" ./gradlew -q --no-daemon run \
+  # A crash report from an earlier screen would cover this one.
+  rm -f "$HOME/.local/share/KJV Bible/files/last_crash.txt" "${APPDATA:-/nonexistent}/KJV Bible/files/last_crash.txt"
+  timeout 240 "${display[@]}" ./gradlew -q --no-daemon run \
     -Proute="$route" -Pshot="$out/$name.png" -PshotDelay="$delay" > "$out/$name.log" 2>&1
   echo "exit $?"; grep -v '^\s*at ' "$out/$name.log" | grep -iE 'exception|error|warn' | head -8
 }
