@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -54,6 +55,9 @@ fun main(args: Array<String>) {
     val route = args.indexOf("--route").takeIf { it >= 0 }?.let { args.getOrNull(it + 1) } ?: System.getProperty("kjv.route")
     val app = BibleApp()
     app.onCreate()
+    // The assistant tries the GPU first on Android; on computers the CPU path is the dependable one.
+    // KJV_AI_GPU=1 tries the GPU first instead.
+    app.getSharedPreferences("ai", 0).edit().putBoolean("cpu", System.getenv("KJV_AI_GPU") != "1").apply()
     val icon = runCatching {
         BibleApp::class.java.classLoader.getResourceAsStream("icons/icon.png")!!.use {
             BitmapPainter(org.jetbrains.skia.Image.makeFromEncoded(it.readBytes()).toComposeImageBitmap())
@@ -64,6 +68,7 @@ fun main(args: Array<String>) {
         val state = rememberWindowState(size = DpSize(1180.dp, 860.dp), position = WindowPosition(Alignment.Center))
         Window(onCloseRequest = ::exitApplication, state = state, title = "KJV Bible", icon = icon) {
             window.minimumSize = java.awt.Dimension(380, 560)
+            DisposableEffect(window) { onDispose(MouseBack.install(window)) }
             LaunchedEffect(Unit) { Screenshot.maybeCapture(window) }
             val settings by app.reader.collectAsState()
             CompositionLocalProvider(LocalContext provides app) {

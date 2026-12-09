@@ -69,10 +69,11 @@ jobs:
           if [ "${{ matrix.name }}" = windows ]; then
             cp msi/*.msi "$GITHUB_WORKSPACE/dist/kjv-bible-windows.msi"
             cp exe/*.exe "$GITHUB_WORKSPACE/dist/kjv-bible-windows-setup.exe"
-            (cd app && 7z a -tzip -mx=7 "$GITHUB_WORKSPACE/dist/kjv-bible-windows-portable.zip" "KJV Bible" > /dev/null)
+            (cd app && 7z a -tzip -mx=7 "$GITHUB_WORKSPACE/dist/kjv-bible-windows-portable.zip" "$(ls | head -1)" > /dev/null)
           else
             cp deb/*.deb "$GITHUB_WORKSPACE/dist/kjv-bible-linux-amd64.deb"
-            tar -C app -czf "$GITHUB_WORKSPACE/dist/kjv-bible-linux-x64.tar.gz" kjv-bible
+            ls app
+            tar -C app -czf "$GITHUB_WORKSPACE/dist/kjv-bible-linux-x64.tar.gz" "$(ls app | head -1)"
           fi
           ls -la "$GITHUB_WORKSPACE/dist"
 
@@ -130,5 +131,5 @@ jobs:
           if ! grep -q "Windows and Linux" <<< "$body"; then
             gh release edit latest --notes "$body
 
-          **Windows and Linux:** kjv-bible-windows-setup.exe (installer), kjv-bible-windows.msi, or kjv-bible-windows-portable.zip (no install). Linux: kjv-bible-linux-amd64.deb (Debian/Ubuntu: sudo apt install ./kjv-bible-linux-amd64.deb) or kjv-bible-linux-x64.tar.gz (run kjv-bible/bin/kjv-bible)."
+          **Windows and Linux:** kjv-bible-windows-setup.exe (installer), kjv-bible-windows.msi, or kjv-bible-windows-portable.zip (no install). Linux: kjv-bible-linux-amd64.deb (Debian/Ubuntu: sudo apt install ./kjv-bible-linux-amd64.deb) or kjv-bible-linux-x64.tar.gz (extract it and run the program in its bin folder)."
           fi
