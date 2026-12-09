@@ -30,8 +30,11 @@ git clone --depth 1 https://github.com/STEPBible/STEPBible-Data.git /tmp/step
 curl -L -o /tmp/KJV.json https://raw.githubusercontent.com/scrollmapper/bible_databases/master/formats/json/KJV.json
 git clone --depth 1 https://github.com/kaiserlik/kjv.git /tmp/kjvtags
 curl -L -o /tmp/kjv-osis.xml https://raw.githubusercontent.com/seven1m/open-bibles/master/eng-kjv.osis.xml
+curl -L -o /tmp/versions/BSB.json https://raw.githubusercontent.com/scrollmapper/bible_databases/master/formats/json/BSB.json
+curl -L -o /tmp/versions/ASV.json https://raw.githubusercontent.com/scrollmapper/bible_databases/master/formats/json/ASV.json
+git clone --depth 1 https://github.com/kayson-argyle/websters_1828.git /tmp/webster
 curl -L -o /tmp/xrefs.txt https://raw.githubusercontent.com/scrollmapper/bible_databases/master/sources/extras/cross_references.txt
-python3 tools/build_db.py --kjv /tmp/KJV.json --step /tmp/step --kjv-tags /tmp/kjvtags --xrefs /tmp/xrefs.txt --redletter /tmp/kjv-osis.xml --out app/src/main/assets/bible.dat
+python3 tools/build_db.py --kjv /tmp/KJV.json --step /tmp/step --kjv-tags /tmp/kjvtags --xrefs /tmp/xrefs.txt --redletter /tmp/kjv-osis.xml --versions /tmp/versions --webster /tmp/webster/dictionary.db --out app/src/main/assets/bible.dat
 ```
 
 - KJV text: public domain.
@@ -39,6 +42,9 @@ python3 tools/build_db.py --kjv /tmp/KJV.json --step /tmp/step --kjv-tags /tmp/k
 - Cross references: [OpenBible.info](https://www.openbible.info/labs/cross-references/), CC BY.
 - Strong's tags on KJV words and italics: aligned from [kaiserlik/kjv](https://github.com/kaiserlik/kjv) (KJV and Strong's are public domain).
 - Words of Christ in red: eBible.org KJV OSIS via [seven1m/open-bibles](https://github.com/seven1m/open-bibles) (public domain).
+- Berean Standard Bible and American Standard Version (for comparison): public domain.
+- Webster's 1828 American Dictionary: public domain, parsed by [kayson-argyle/websters_1828](https://github.com/kayson-argyle/websters_1828).
+- Study assistant: runs [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) with Qwen models (Apache 2.0) downloaded in the app.
 - Map: [OpenFreeMap](https://openfreemap.org) vector tiles (© OpenMapTiles, © OpenStreetMap contributors), drawn with MapLibre Native.
 - Fonts: SIL Open Font License.
 

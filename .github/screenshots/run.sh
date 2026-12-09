@@ -52,6 +52,25 @@ for mode in no yes; do
   fi
 done
 
+# Study assistant end to end: give the app the model and ask real questions.
+ask() {
+  local name=$1 q=$2 wait=$3
+  local enc
+  enc=$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1]))" "$q")
+  adb shell "am start -S -W -n $PKG/.MainActivity --es route 'ask?verse=0&auto=1&q=$enc'" > /dev/null
+  sleep "$wait"
+  adb exec-out screencap -p > "shots/$name.png"
+  adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 && adb shell cat /sdcard/ui.xml | \
+    python3 -c "import sys,re,html;print('\n'.join(html.unescape(t) for t in re.findall(r'text=\"([^\"]+)\"', sys.stdin.read())))" > "shots/$name.txt" || true
+}
+if [ -s model.litertlm ]; then
+  adb shell mkdir -p /sdcard/Android/data/$PKG/files/models
+  adb push model.litertlm /sdcard/Android/data/$PKG/files/models/qwen3-1.7b.litertlm > /dev/null && echo pushed >> shots/models.txt
+  adb shell cmd uimode night no
+  ask "20-ask-blood" "Why do modern versions take the blood out of Colossians 1:14?" 300
+  ask "21-ask-word" "What does conversation mean in Philippians 1:27?" 240
+fi
+
 # Check the study assistant's model downloads are reachable without a Hugging Face login.
 for u in \
   https://huggingface.co/litert-community/Qwen3-1.7B/resolve/main/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm \

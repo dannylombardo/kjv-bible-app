@@ -103,7 +103,7 @@ object Routes {
     const val DEFENSE = "defense"
     const val DEFENSE_TOPIC = "defense/{key}"
     const val CHANGES = "changes?v={v}&word={word}"
-    const val ASK = "ask?verse={verse}&q={q}"
+    const val ASK = "ask?verse={verse}&q={q}&auto={auto}"
     const val DICTIONARY = "dictionary?word={word}"
 
     fun words(book: Int, chapter: Int, verse: Int) = "words/$book/$chapter/$verse"
@@ -242,8 +242,9 @@ fun AppRoot(app: BibleApp, startRoute: String? = null) {
                         arguments = listOf(
                             navArgument("verse") { type = NavType.IntType; defaultValue = 0 },
                             navArgument("q") { type = NavType.StringType; defaultValue = "" },
+                            navArgument("auto") { type = NavType.IntType; defaultValue = 0 },
                         ),
-                    ) { e -> AskScreen(e.arguments?.getInt("verse") ?: 0, e.arguments?.getString("q").orEmpty()) }
+                    ) { e -> AskScreen(e.arguments?.getInt("verse") ?: 0, e.arguments?.getString("q").orEmpty(), e.arguments?.getInt("auto") == 1) }
                     composable(Routes.BOOKS) { BooksScreen() }
                     composable(Routes.ABOUT) { AboutScreen() }
                     composable(

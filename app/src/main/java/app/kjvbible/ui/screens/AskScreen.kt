@@ -111,11 +111,11 @@ private class ChatItem(val question: String) {
 }
 
 @Composable
-fun AskScreen(verse: Int, question: String) = BibleReady { AskContent(verse, question) }
+fun AskScreen(verse: Int, question: String, auto: Boolean = false) = BibleReady { AskContent(verse, question, auto) }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AskContent(focusVerse: Int, initialQuestion: String) {
+private fun AskContent(focusVerse: Int, initialQuestion: String, auto: Boolean) {
     val app = LocalApp.current
     val nav = LocalNavigator.current
     val assistant = app.assistant
@@ -155,7 +155,7 @@ private fun AskContent(focusVerse: Int, initialQuestion: String) {
             if (active == null || setup) {
                 ModelSetup(store, onReady = { k -> store.activeKey = k; setup = false; tick++ }, onClose = if (active != null) ({ setup = false }) else null)
             } else {
-                Chat(active, focusVerse, initialQuestion)
+                Chat(active, focusVerse, initialQuestion, auto)
             }
         }
     }
@@ -303,7 +303,7 @@ private val SUGGESTIONS = listOf(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Chat(model: AiModel, focusVerse: Int, initialQuestion: String) {
+private fun Chat(model: AiModel, focusVerse: Int, initialQuestion: String, auto: Boolean) {
     val app = LocalApp.current
     val bible = app.bible
     val assistant = app.assistant
@@ -345,6 +345,9 @@ private fun Chat(model: AiModel, focusVerse: Int, initialQuestion: String) {
                 item.done = true
             }
         }
+    }
+    LaunchedEffect(loading, loadError) {
+        if (auto && !loading && loadError == null && items.isEmpty() && initialQuestion.isNotBlank()) send(initialQuestion)
     }
     LaunchedEffect(items.size, items.lastOrNull()?.answer?.length) {
         if (items.isNotEmpty()) listState.animateScrollToItem(items.size + 1)
