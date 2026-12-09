@@ -92,7 +92,7 @@ OSIS = ["Gen", "Exod", "Lev", "Num", "Deut", "Josh", "Judg", "Ruth", "1Sam", "2S
         "1Thess", "2Thess", "1Tim", "2Tim", "Titus", "Phlm", "Heb", "Jas", "1Pet", "2Pet", "1John", "2John",
         "3John", "Jude", "Rev"]
 OSIS_ID = {b: i + 1 for i, b in enumerate(OSIS)}
-TAG_SEP, ITALIC = "\u001f", "\u001e"
+TAG_SEP, ITALIC, RED = "\u001f", "\u001e", "\u001d"
 
 
 def strong_key(s):
@@ -100,7 +100,34 @@ def strong_key(s):
     return s[0] + s[1:].zfill(4)
 
 
-def load_tags(db, folder):
+def red_words(path):
+    """Words of Jesus per verse from an OSIS KJV marked with <q who="Jesus">: {verse_id: [(word, red)]}."""
+    src = open(path, encoding="utf-8").read()
+    src = src[src.index("<osisText"):]
+    out, vid, red, skip = {}, None, False, 0
+    for m in re.finditer(r"<(/?)([a-zA-Z]+)([^>]*?)(/?)>|([^<]+)", src):
+        if m.group(5) is not None:
+            if vid and not skip:
+                out.setdefault(vid, []).extend((w, red) for w in m.group(5).split())
+            continue
+        close, tag, attrs, empty = m.group(1), m.group(2), m.group(3), m.group(4)
+        if tag == "title" and not empty:
+            skip += -1 if close else 1
+        elif tag == "verse":
+            o = re.search(r'osisID="([^".]+)\.(\d+)\.(\d+)"', attrs)
+            if o and o.group(1) in OSIS_ID:
+                vid = OSIS_ID[o.group(1)] * 1000000 + int(o.group(2)) * 1000 + int(o.group(3))
+            elif "eID" in attrs:
+                vid = None
+        elif tag == "q":
+            if 'who="Jesus"' in attrs:
+                red = True
+            elif "eID" in attrs:
+                red = False
+    return {k: v for k, v in out.items() if any(r for _, r in v)}
+
+
+def load_tags(db, folder, redletter=None):
     """Aligns kaiserlik's Strong's tags and italics onto the canonical KJV words."""
     rx = re.compile(r'"([1-3]?[A-Za-z]{2,3})\|(\d+)\|(\d+)"\s*:\s*\{\s*"en"\s*:\s*"((?:[^"\\]|\\.)*)"')
     order = [list(b.values())[0] for b in json.load(open(os.path.join(folder, "books.json")))["books"]]
@@ -128,6 +155,8 @@ def load_tags(db, folder):
         return out
 
     norm = lambda w: re.sub(r"[^a-z0-9]", "", w.lower())
+    reds = red_words(redletter) if redletter else {}
+    nred = 0
     rows, srows = [], []
     for vid, book, ch, vs, text in db.execute("SELECT id,book,chapter,verse,text FROM verses ORDER BY id").fetchall():
         kt = ktoks(tagged.get((order[book - 1], ch, vs), ""))
@@ -138,13 +167,26 @@ def load_tags(db, folder):
             for i in range(blk.size):
                 k = kt[blk.a + i]
                 info[blk.b + i] = (k[1], k[2])
+        redset = set()
+        if vid in reds:
+            rv = reds[vid]
+            rm = difflib.SequenceMatcher(None, [norm(w) for w, _ in rv], [norm(w) for w in words], autojunk=False)
+            for blk in rm.get_matching_blocks():
+                for i in range(blk.size):
+                    if rv[blk.a + i][1]:
+                        redset.add(blk.b + i)
+            # Fill one-word gaps (spelling differences) between red words.
+            for i in range(1, len(words) - 1):
+                if i - 1 in redset and i + 1 in redset:
+                    redset.add(i)
+            nred += len(redset)
         toks = []
-        for w, (tags, ital) in zip(words, info):
+        for wi, (w, (tags, ital)) in enumerate(zip(words, info)):
             if w.startswith("[") or w.endswith("]"):
                 ital = True
                 w = w.strip("[]")
             keys = [strong_key(t) for t in tags]
-            toks.append((ITALIC if ital else "") + w + (TAG_SEP + ",".join(keys) if keys else ""))
+            toks.append((RED if wi in redset else "") + (ITALIC if ital else "") + w + (TAG_SEP + ",".join(keys) if keys else ""))
             clean = re.sub(r"[^A-Za-z'-]", "", w).strip("'-")
             for k in keys:
                 srows.append((k, vid, clean))
@@ -154,6 +196,7 @@ def load_tags(db, folder):
     # Displayed text drops the [brackets] the source uses for one italic word.
     db.execute("UPDATE verses SET text=replace(replace(text,'[',''),']','') WHERE text LIKE '%[%'")
     db.execute("INSERT INTO verses_fts(verses_fts) VALUES('rebuild')")
+    print(f"red-letter words={nred} verses={len(reds)}")
     return len(srows)
 
 
@@ -339,6 +382,7 @@ def main():
     ap.add_argument("--step", required=True)
     ap.add_argument("--kjv-tags", required=True)
     ap.add_argument("--xrefs", required=True)
+    ap.add_argument("--redletter", help="OSIS KJV with <q who=\"Jesus\"> markup")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     tmp = a.out + ".tmp.db"
@@ -350,7 +394,7 @@ def main():
     nw = load_words(db, a.step)
     nl = load_lexicon(db, a.step)
     np_ = load_places(db, a.step)
-    nt = load_tags(db, a.kjv_tags)
+    nt = load_tags(db, a.kjv_tags, a.redletter)
     nv = load_vocab(db)
     nx = load_xrefs(db, a.xrefs)
     print(f"kjv strongs tags={nt} vocab={nv} xrefs={nx}")

@@ -29,14 +29,16 @@ Every push to `main` runs the launch test, builds the APK and replaces the `late
 git clone --depth 1 https://github.com/STEPBible/STEPBible-Data.git /tmp/step
 curl -L -o /tmp/KJV.json https://raw.githubusercontent.com/scrollmapper/bible_databases/master/formats/json/KJV.json
 git clone --depth 1 https://github.com/kaiserlik/kjv.git /tmp/kjvtags
+curl -L -o /tmp/kjv-osis.xml https://raw.githubusercontent.com/seven1m/open-bibles/master/eng-kjv.osis.xml
 curl -L -o /tmp/xrefs.txt https://raw.githubusercontent.com/scrollmapper/bible_databases/master/sources/extras/cross_references.txt
-python3 tools/build_db.py --kjv /tmp/KJV.json --step /tmp/step --kjv-tags /tmp/kjvtags --xrefs /tmp/xrefs.txt --out app/src/main/assets/bible.dat
+python3 tools/build_db.py --kjv /tmp/KJV.json --step /tmp/step --kjv-tags /tmp/kjvtags --xrefs /tmp/xrefs.txt --redletter /tmp/kjv-osis.xml --out app/src/main/assets/bible.dat
 ```
 
 - KJV text: public domain.
 - Hebrew (TAHOT), Greek (TAGNT), lexicons (TBESH/TBESG) and places (TIPNR): [STEPBible.org](https://www.stepbible.org), Tyndale House Cambridge, CC BY 4.0.
 - Cross references: [OpenBible.info](https://www.openbible.info/labs/cross-references/), CC BY.
 - Strong's tags on KJV words and italics: aligned from [kaiserlik/kjv](https://github.com/kaiserlik/kjv) (KJV and Strong's are public domain).
+- Words of Christ in red: eBible.org KJV OSIS via [seven1m/open-bibles](https://github.com/seven1m/open-bibles) (public domain).
 - Map tiles: Esri World Street Map / Dark Gray Canvas (Esri, HERE, Garmin, © OpenStreetMap contributors).
 - Fonts: SIL Open Font License.
 

@@ -317,16 +317,19 @@ class BibleRepository(private val context: Context) {
 
         const val TAG_SEP = '\u001f'
         const val ITALIC = '\u001e'
+        const val RED = '\u001d'
 
         fun baseStrong(s: String): String = Regex("^[HG]\\d{4}").find(s)?.value
             ?: Regex("^([HG])(\\d+)").find(s)?.let { it.groupValues[1] + it.groupValues[2].padStart(4, '0') }
             ?: s
 
         fun parseTokens(raw: String): List<Token> = raw.split(' ').filter { it.isNotEmpty() }.map { t ->
-            val italic = t.startsWith(ITALIC)
-            val body = if (italic) t.substring(1) else t
+            val red = t.startsWith(RED)
+            val t1 = if (red) t.substring(1) else t
+            val italic = t1.startsWith(ITALIC)
+            val body = if (italic) t1.substring(1) else t1
             val i = body.indexOf(TAG_SEP)
-            if (i < 0) Token(body, emptyList(), italic) else Token(body.substring(0, i), body.substring(i + 1).split(','), italic)
+            if (i < 0) Token(body, emptyList(), italic, red) else Token(body.substring(0, i), body.substring(i + 1).split(','), italic, red)
         }
 
         private val DAILY_VERSES = intArrayOf(

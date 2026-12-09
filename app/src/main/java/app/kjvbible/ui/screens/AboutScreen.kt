@@ -45,11 +45,12 @@ fun AboutScreen() {
             )
             Credit("Cross references", "OpenBible.info cross references, CC BY.")
             Credit("Strong's numbers on KJV words", "Public domain KJV Strong's tagging, aligned from github.com/kaiserlik/kjv.")
+            Credit("Words of Christ in red", "Public domain KJV red-letter markup from the eBible.org KJV, via github.com/seven1m/open-bibles.")
             Credit("Place locations", "Based on OpenBible.info geocoding, via STEPBible TIPNR (CC BY 4.0).")
             Credit("Map tiles", "Esri World Street Map and Dark Gray Canvas (Esri, HERE, Garmin, © OpenStreetMap contributors), shown with osmdroid (Apache 2.0).")
             Credit(
                 "Fonts",
-                "Literata, Lora, EB Garamond, Crimson Pro, Nunito, Inter and Atkinson Hyperlegible, all under the SIL Open Font License.",
+                "IM Fell English, Texturina, Literata, Lora, EB Garamond, Crimson Pro, Nunito, Inter and Atkinson Hyperlegible, all under the SIL Open Font License.",
             )
         }
     }

@@ -38,6 +38,7 @@ data class ReaderSettings(
     val dropCap: Boolean = true,
     val showStrongs: Boolean = false,
     val showItalics: Boolean = true,
+    val redLetters: Boolean = true,
 )
 
 @Immutable
@@ -63,6 +64,7 @@ class SettingsRepository(private val context: Context) {
         val dropCap = booleanPreferencesKey("drop_cap")
         val showStrongs = booleanPreferencesKey("show_strongs")
         val showItalics = booleanPreferencesKey("show_italics")
+        val redLetters = booleanPreferencesKey("red_letters")
         val lastBook = intPreferencesKey("last_book")
         val lastChapter = intPreferencesKey("last_chapter")
         val lastVerse = intPreferencesKey("last_verse")
@@ -89,6 +91,7 @@ class SettingsRepository(private val context: Context) {
             dropCap = p[K.dropCap] ?: d.dropCap,
             showStrongs = p[K.showStrongs] ?: d.showStrongs,
             showItalics = p[K.showItalics] ?: d.showItalics,
+            redLetters = p[K.redLetters] ?: d.redLetters,
         )
     }
 
@@ -118,6 +121,8 @@ class SettingsRepository(private val context: Context) {
                 dropCap = p[K.dropCap] ?: d.dropCap,
                 showStrongs = p[K.showStrongs] ?: d.showStrongs,
                 showItalics = p[K.showItalics] ?: d.showItalics,
+                redLetters = p[K.redLetters] ?: d.redLetters,
+            redLetters = p[K.redLetters] ?: d.redLetters,
             )
             val n = transform(cur)
             p[K.font] = n.font
@@ -138,6 +143,7 @@ class SettingsRepository(private val context: Context) {
             p[K.dropCap] = n.dropCap
             p[K.showStrongs] = n.showStrongs
             p[K.showItalics] = n.showItalics
+            p[K.redLetters] = n.redLetters
         }
     }
 

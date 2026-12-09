@@ -58,7 +58,7 @@ fun verseOf(id: Int) = id % 1000
 
 /** One KJV word with its Strong's numbers; italic marks words the translators supplied. */
 @Immutable
-data class Token(val word: String, val strongs: List<String>, val italic: Boolean)
+data class Token(val word: String, val strongs: List<String>, val italic: Boolean, val red: Boolean = false)
 
 @Immutable
 data class CrossRef(val start: Int, val end: Int, val votes: Int, val text: String)

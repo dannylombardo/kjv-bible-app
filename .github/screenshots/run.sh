@@ -32,6 +32,7 @@ for mode in no yes; do
   shot "01-home-$s" ""
   shot "02-read-$s" "read"
   shot "03-study-$s" "study"
+  shot "03b-redletter-$s" "read/40/5"
   shot "04-map-verse-$s" "map?book=40&chapter=2&verse=1" 14
   shot "05-map-all-$s" "map?book=0&chapter=0&verse=0" 14
   if [ "$s" = light ]; then

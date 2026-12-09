@@ -85,6 +85,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -434,6 +435,10 @@ private fun ChapterHeader(ref: ChapterRef) {
     }
 }
 
+/** Red-letter ink that reads well on the current page color. */
+private fun redInk(background: Color): Color =
+    if (background.luminance() > 0.45f) Color(0xFFB3261E) else Color(0xFFFF8A80)
+
 /** Builds a verse's styled text. Returns the text and, for tagged words, their character ranges and Strong's numbers. */
 private fun AnnotatedString.Builder.appendVerse(
     verse: Verse,
@@ -443,6 +448,7 @@ private fun AnnotatedString.Builder.appendVerse(
     strongColor: Color,
     first: Boolean,
     hits: MutableList<Pair<IntRange, String>>,
+    redInk: Color = Color.Unspecified,
 ) {
     val dropCap = settings.dropCap && first
     if (!dropCap && settings.showVerseNumbers) {
@@ -456,11 +462,16 @@ private fun AnnotatedString.Builder.appendVerse(
         if (i > 0) append(' ')
         val begin = length
         val italic = settings.showItalics && t.italic
+        val red = settings.redLetters && t.red
+        val wordStyle = SpanStyle(
+            fontStyle = if (italic) FontStyle.Italic else null,
+            color = if (red) redInk else Color.Unspecified,
+        )
         if (dropCap && i == 0) {
-            withStyle(SpanStyle(fontSize = 2.1.em, fontWeight = FontWeight.SemiBold, color = accent)) { append(t.word.take(1)) }
-            if (italic) withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(t.word.drop(1)) } else append(t.word.drop(1))
-        } else if (italic) {
-            withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(t.word) }
+            withStyle(SpanStyle(fontSize = 2.1.em, fontWeight = FontWeight.SemiBold, color = if (red) redInk else accent)) { append(t.word.take(1)) }
+            withStyle(wordStyle) { append(t.word.drop(1)) }
+        } else if (italic || red) {
+            withStyle(wordStyle) { append(t.word) }
         } else {
             append(t.word)
         }
@@ -511,10 +522,10 @@ private fun VerseRow(
         label = "verseBg",
     )
     val hits = remember(verse, tokens, settings) { ArrayList<Pair<IntRange, String>>() }
-    val text = remember(verse, tokens, settings, colors.primary, colors.tertiary, bookmarked, hasPlace) {
+    val text = remember(verse, tokens, settings, colors.primary, colors.tertiary, colors.background, bookmarked, hasPlace) {
         hits.clear()
         buildAnnotatedString {
-            appendVerse(verse, tokens, settings, colors.primary, colors.tertiary, verse.verse == 1, hits)
+            appendVerse(verse, tokens, settings, colors.primary, colors.tertiary, verse.verse == 1, hits, redInk(colors.background))
             if (bookmarked) {
                 append(" ")
                 appendInlineContent("bm", "[bookmark]")
@@ -605,7 +616,7 @@ private fun ParagraphChapter(
                     textDecoration = if (sel) TextDecoration.Underline else null,
                 ),
             ) {
-                appendVerse(v, markup[v.verse], settings, colors.primary, colors.tertiary, i == 0, hits)
+                appendVerse(v, markup[v.verse], settings, colors.primary, colors.tertiary, i == 0, hits, redInk(colors.background))
                 if (v.id in bookmarks) append(" ✦")
             }
             ranges += (start until length) to v.id
@@ -756,6 +767,9 @@ private fun QuickStyle(settings: ReaderSettings, onMore: () -> Unit) {
         }
         QuickSwitch("Strong's numbers", "Tap a word to study the Hebrew or Greek behind it", settings.showStrongs) { v ->
             app.updateReader { it.copy(showStrongs = v) }
+        }
+        QuickSwitch("Words of Christ in red", "Red-letter edition", settings.redLetters) { v ->
+            app.updateReader { it.copy(redLetters = v) }
         }
         QuickSwitch("Paragraph layout", "Off shows one verse per line", settings.layout == VerseLayout.PARAGRAPH) { v ->
             app.updateReader { it.copy(layout = if (v) VerseLayout.PARAGRAPH else VerseLayout.VERSE_PER_LINE) }

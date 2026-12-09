@@ -115,6 +115,7 @@ fun StyleScreen() {
                 modifier = Modifier.padding(horizontal = 4.dp).clickable { nav.go(Routes.FONTS) },
             )
             Toggle("Italic supplied words", "KJV words added by the translators, as printed", s.showItalics) { v -> set { it.copy(showItalics = v) } }
+            Toggle("Words of Christ in red", "Red-letter edition: Jesus' words in red", s.redLetters) { v -> set { it.copy(redLetters = v) } }
             Toggle("Strong's numbers", "Show the Hebrew/Greek number by each word; tap a word to study it", s.showStrongs) { v ->
                 set { it.copy(showStrongs = v) }
             }

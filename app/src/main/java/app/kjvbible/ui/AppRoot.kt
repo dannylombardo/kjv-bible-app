@@ -150,7 +150,15 @@ fun AppRoot(app: BibleApp, startRoute: String? = null) {
     val showBar = route in tabRoutes && chrome.visible && !chrome.hiddenForSelection
     androidx.compose.runtime.LaunchedEffect(startRoute) {
         if (!startRoute.isNullOrBlank()) {
-            if (startRoute in tabRoutes) navigator.tab(startRoute) else navigator.go(startRoute)
+            val jump = Regex("^read/(\\d+)/(\\d+)$").find(startRoute)
+            when {
+                jump != null -> {
+                    app.requestJump(jump.groupValues[1].toInt(), jump.groupValues[2].toInt())
+                    navigator.tab(Routes.READ)
+                }
+                startRoute in tabRoutes -> navigator.tab(startRoute)
+                else -> navigator.go(startRoute)
+            }
         }
     }
 
