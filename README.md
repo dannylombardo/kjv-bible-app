@@ -37,7 +37,7 @@ python3 tools/build_db.py --kjv /tmp/KJV.json --step /tmp/step --kjv-tags /tmp/k
 - Hebrew (TAHOT), Greek (TAGNT), lexicons (TBESH/TBESG) and places (TIPNR): [STEPBible.org](https://www.stepbible.org), Tyndale House Cambridge, CC BY 4.0.
 - Cross references: [OpenBible.info](https://www.openbible.info/labs/cross-references/), CC BY.
 - Strong's tags on KJV words and italics: aligned from [kaiserlik/kjv](https://github.com/kaiserlik/kjv) (KJV and Strong's are public domain).
-- Map tiles: © OpenStreetMap contributors © CARTO.
+- Map tiles: Esri World Street Map / Dark Gray Canvas (Esri, HERE, Garmin, © OpenStreetMap contributors).
 - Fonts: SIL Open Font License.
 
 ## Signing

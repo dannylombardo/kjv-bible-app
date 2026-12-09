@@ -94,22 +94,29 @@ import app.kjvbible.ui.LocalApp
 import app.kjvbible.ui.LocalNavigator
 import app.kjvbible.ui.components.BibleReady
 import app.kjvbible.ui.theme.isDark
-import org.osmdroid.tileprovider.tilesource.XYTileSource
+import org.osmdroid.tileprovider.MapTileProviderBasic
+import org.osmdroid.tileprovider.tilesource.OnlineTileSourceBase
+import org.osmdroid.util.MapTileIndex
+import org.osmdroid.views.overlay.TilesOverlay
 import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.CustomZoomButtonsController
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
 
-/** Clean, label-friendly basemaps from CARTO (OpenStreetMap data), in light and dark. */
-private fun basemap(dark: Boolean) = XYTileSource(
-    if (dark) "CartoDarkMatter" else "CartoVoyager",
-    1, 19, 256, "@2x.png",
-    listOf("a", "b", "c", "d").map {
-        if (dark) "https://$it.basemaps.cartocdn.com/dark_all/" else "https://$it.basemaps.cartocdn.com/rastertiles/voyager/"
-    }.toTypedArray(),
-    "© OpenStreetMap contributors © CARTO",
-)
+/** Esri basemaps (no API key needed): a clean street map in light mode, dark gray canvas plus labels in dark mode. */
+private class EsriSource(name: String, service: String, maxZoom: Int) : OnlineTileSourceBase(
+    name, 1, maxZoom, 256, "",
+    arrayOf("https://server.arcgisonline.com/ArcGIS/rest/services/$service/MapServer/tile/"),
+    "Esri, HERE, Garmin, © OpenStreetMap contributors",
+) {
+    override fun getTileURLString(index: Long): String =
+        baseUrl + MapTileIndex.getZoom(index) + "/" + MapTileIndex.getY(index) + "/" + MapTileIndex.getX(index)
+}
+
+private val LightStreets = EsriSource("EsriWorldStreet", "World_Street_Map", 19)
+private val DarkBase = EsriSource("EsriDarkGrayBase", "Canvas/World_Dark_Gray_Base", 16)
+private val DarkLabels = EsriSource("EsriDarkGrayLabels", "Canvas/World_Dark_Gray_Reference", 16)
 
 private enum class Scope(val label: String, val icon: ImageVector) {
     VERSE("This verse", Icons.Rounded.FormatQuote),
@@ -184,8 +191,17 @@ private fun MapContent(book: Int, chapter: Int, verse: Int) {
             mapView.onDetach()
         }
     }
+    val labels = remember {
+        TilesOverlay(MapTileProviderBasic(context, DarkLabels), context).apply {
+            setLoadingBackgroundColor(android.graphics.Color.TRANSPARENT)
+            setLoadingLineColor(android.graphics.Color.TRANSPARENT)
+        }
+    }
     LaunchedEffect(dark) {
-        mapView.setTileSource(basemap(dark))
+        mapView.setTileSource(if (dark) DarkBase else LightStreets)
+        mapView.maxZoomLevel = if (dark) 16.0 else 18.0
+        mapView.overlays.remove(labels)
+        if (dark) mapView.overlays.add(0, labels)
         mapView.invalidate()
     }
 
@@ -209,6 +225,7 @@ private fun MapContent(book: Int, chapter: Int, verse: Int) {
     LaunchedEffect(places, dot) {
         val list = places ?: return@LaunchedEffect
         mapView.overlays.removeAll { it is Marker }
+        if (dark && labels !in mapView.overlays) mapView.overlays.add(0, labels)
         markers.clear()
         val many = list.size > 120
         list.forEach { p ->
@@ -443,7 +460,7 @@ private fun PlacesStrip(places: List<Place>?, scope: Scope, onPick: (Place) -> U
                 }
             }
             Text(
-                "© OpenStreetMap contributors © CARTO",
+                "Esri, HERE, Garmin, © OpenStreetMap contributors",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.outline,
                 modifier = Modifier.padding(start = 20.dp, top = 8.dp),
@@ -542,13 +559,13 @@ private fun pin(context: android.content.Context, fill: Int, stroke: Int, densit
 }
 
 private fun dot(context: android.content.Context, color: Int, density: Float): BitmapDrawable {
-    val r = 6f * density
+    val r = 4.5f * density
     val size = (r * 2 + 4 * density).toInt()
     val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
     val c = Canvas(bmp)
     c.drawCircle(size / 2f, size / 2f, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color })
     c.drawCircle(size / 2f, size / 2f, r, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        this.color = android.graphics.Color.WHITE; style = Paint.Style.STROKE; strokeWidth = 2f * density
+        this.color = android.graphics.Color.WHITE; style = Paint.Style.STROKE; strokeWidth = 1.5f * density
     })
     return BitmapDrawable(context.resources, bmp)
 }

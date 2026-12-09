@@ -64,6 +64,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -238,7 +239,7 @@ private fun WordCard(w: Word, scale: Float, translit: Boolean, hebrew: Boolean, 
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier.widthIn(min = 64.dp),
-    ) {
+    ) { CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 w.original,
@@ -250,14 +251,14 @@ private fun WordCard(w: Word, scale: Float, translit: Boolean, hebrew: Boolean, 
             if (translit && w.translit.isNotBlank()) {
                 Text(
                     w.translit,
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelMedium.copy(textDirection = TextDirection.Ltr),
                     fontStyle = FontStyle.Italic,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             Text(
                 w.gloss,
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelLarge.copy(textDirection = TextDirection.Ltr),
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.primary,
                 textAlign = TextAlign.Center,
@@ -268,7 +269,7 @@ private fun WordCard(w: Word, scale: Float, translit: Boolean, hebrew: Boolean, 
                 color = MaterialTheme.colorScheme.outline,
             )
         }
-    }
+    } }
 }
 
 @Composable
