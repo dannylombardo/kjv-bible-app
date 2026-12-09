@@ -1,6 +1,8 @@
 package app.kjvbible
 
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.performScrollToNode
@@ -93,5 +95,46 @@ class LaunchTest {
         waitFor("Hebrew & Greek")
         tap("Hebrew & Greek")
         waitFor("Greek · Textus Receptus")
+    }
+
+    private fun back() {
+        rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        rule.waitForIdle()
+    }
+
+    @Test
+    fun readingPlansAndNotes() {
+        waitFor("VERSE OF THE DAY")
+        tap("Reading plans")
+        waitFor("Bible in a Year")
+        tap("Bible in a Year")
+        waitFor("Start")
+        tap("Start")
+        waitFor("Mark day 1 read")
+        waitFor("Genesis 1–3")
+        tap("Mark day 1 read")
+        waitFor("Mark day 2 read")
+        back()
+        waitFor("Your plans")
+        tap("Make your own")
+        waitFor("Start plan")
+        tap("New Testament")
+        waitFor("260 chapters over 260 days", substring = true)
+        tap("90 days")
+        waitFor("260 chapters over 90 days", substring = true)
+        tap("Start plan")
+        waitFor("Mark day 1 read")
+        back()
+        back()
+
+        waitFor("Today's reading")
+        tap("Notes")
+        waitFor("New note")
+        tap("New note")
+        waitFor("Title")
+        rule.onAllNodes(hasSetTextAction()).onFirst().performTextInput("Prayer list")
+        rule.waitForIdle()
+        back()
+        waitFor("Prayer list")
     }
 }

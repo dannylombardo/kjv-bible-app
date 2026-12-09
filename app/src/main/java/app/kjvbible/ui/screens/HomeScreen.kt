@@ -58,6 +58,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material3.FilledIconButton
 import app.kjvbible.data.Verse
 import app.kjvbible.data.bookOf
 import app.kjvbible.data.chapterOf
@@ -87,6 +91,8 @@ private fun HomeContent() {
     val settings by app.reader.collectAsStateWithLifecycle()
     val position by app.position.collectAsStateWithLifecycle()
     val highlights by app.user.highlights.collectAsStateWithLifecycle()
+    val plans by app.user.plans.collectAsStateWithLifecycle()
+    val notes by app.user.notes.collectAsStateWithLifecycle()
     val votd by produceState<Verse?>(null) { value = bible.verseOfTheDay() }
     val recent by produceState(emptyList<Verse>(), highlights) {
         value = bible.verses(highlights.keys.take(5)).sortedBy { v -> highlights.keys.indexOf(v.id) }
@@ -127,6 +133,11 @@ private fun HomeContent() {
                 }, onOriginal = { nav.go(Routes.words(v.book, v.chapter, v.verse)) }) }
             }
         }
+        val active = plans.filter { !it.finished }.take(2)
+        if (active.isNotEmpty()) {
+            item { SectionTitle("Today's reading") }
+            items(active, key = { "plan${it.id}" }) { p -> TodayReading(p) }
+        }
         item {
             Card(
                 onClick = { nav.read(position.book, position.chapter, 0) },
@@ -154,6 +165,15 @@ private fun HomeContent() {
                 QuickTile(Icons.Rounded.Map, "Bible atlas", Modifier.weight(1f)) { nav.go(Routes.map()) }
                 QuickTile(Icons.Rounded.Translate, "Hebrew & Greek", Modifier.weight(1f)) {
                     nav.go(Routes.words(position.book, position.chapter, maxOf(position.verse, 1)))
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                QuickTile(Icons.Rounded.CalendarMonth, if (plans.isEmpty()) "Reading plans" else "Reading plans (${plans.size})", Modifier.weight(1f)) {
+                    nav.go(Routes.PLANS)
+                }
+                QuickTile(Icons.Rounded.EditNote, if (notes.isEmpty()) "Notes" else "Notes (${notes.size})", Modifier.weight(1f)) {
+                    nav.go(Routes.NOTES)
                 }
             }
         }
@@ -226,6 +246,39 @@ private fun VerseOfTheDay(v: Verse, font: String, onRead: () -> Unit, onShare: (
                     FilledTonalIconButton(onClick = onShare) { Icon(Icons.Outlined.Share, "Share") }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun TodayReading(p: app.kjvbible.data.ReadingPlan) {
+    val app = LocalApp.current
+    val nav = LocalNavigator.current
+    val day = p.nextDay
+    val c = MaterialTheme.colorScheme
+    Card(
+        onClick = { nav.go(Routes.plan(p.id)) },
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = c.secondaryContainer),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp),
+    ) {
+        Row(Modifier.padding(start = 18.dp, top = 14.dp, bottom = 14.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "${p.name} · Day ${day + 1} of ${p.total}",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = c.onSecondaryContainer.copy(alpha = 0.8f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(dayLabel(app.bible, p.days[day]), style = MaterialTheme.typography.titleLarge, color = c.onSecondaryContainer)
+                val behind = p.behind()
+                if (behind > 0) Text(if (behind == 1) "1 day behind" else "$behind days behind", style = MaterialTheme.typography.labelMedium, color = c.error)
+            }
+            FilledTonalIconButton(onClick = { p.days[day].firstOrNull()?.let { nav.read(it.book, it.chapter) } }) {
+                Icon(Icons.AutoMirrored.Rounded.MenuBook, "Read")
+            }
+            FilledIconButton(onClick = { app.user.setDayDone(p.id, day, true) }) { Icon(Icons.Rounded.Check, "Mark read") }
         }
     }
 }

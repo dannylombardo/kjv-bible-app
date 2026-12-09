@@ -90,6 +90,14 @@ class BibleRepository(private val context: Context) {
         }
     }
 
+    @Volatile
+    private var sizes: Map<ChapterRef, Int>? = null
+
+    /** Verse count of every chapter, for balancing reading plans. */
+    suspend fun chapterSizes(): Map<ChapterRef, Int> = sizes ?: query(
+        "SELECT book,chapter,COUNT(*) FROM verses GROUP BY book,chapter",
+    ) { ChapterRef(it.getInt(0), it.getInt(1)) to it.getInt(2) }.toMap().also { sizes = it }
+
     suspend fun chapter(book: Int, chapter: Int): List<Verse> = query(
         "SELECT book,chapter,verse,text FROM verses WHERE book=? AND chapter=? ORDER BY verse",
         book, chapter,

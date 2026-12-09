@@ -3,6 +3,7 @@ package app.kjvbible.ui.screens
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.automirrored.outlined.CompareArrows
 import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Button
 import androidx.compose.foundation.layout.heightIn
@@ -165,6 +166,8 @@ private fun ReaderContent() {
     val settings by app.reader.collectAsStateWithLifecycle()
     val highlights by app.user.highlights.collectAsStateWithLifecycle()
     val bookmarks by app.user.bookmarks.collectAsStateWithLifecycle()
+    val allNotes by app.user.notes.collectAsStateWithLifecycle()
+    val noted = remember(allNotes) { notesByVerse(allNotes) }
     val dark = isDark(settings)
 
     val start = remember { app.position.value }
@@ -225,6 +228,8 @@ private fun ReaderContent() {
                 dark = dark,
                 highlights = highlights,
                 bookmarks = bookmarks.keys,
+                noted = noted,
+                onOpenNote = { nav.go(Routes.note(it)) },
                 selected = selected,
                 flashVerse = flashTarget?.takeIf { it.first == page }?.second,
                 onFlashDone = { flashTarget = null },
@@ -349,6 +354,8 @@ private fun ChapterPage(
     dark: Boolean,
     highlights: Map<Int, Int>,
     bookmarks: Set<Int>,
+    noted: Map<Int, Long>,
+    onOpenNote: (Long) -> Unit,
     selected: List<Int>,
     flashVerse: Int?,
     onFlashDone: () -> Unit,
@@ -397,6 +404,8 @@ private fun ChapterPage(
                     highlight = highlights[v.id]?.let { highlightColor(it, dark) },
                     selected = v.id in selected,
                     bookmarked = v.id in bookmarks,
+                    noteId = noted[v.id],
+                    onOpenNote = onOpenNote,
                     hasPlace = v.verse in placeVerses,
                     flash = flashVerse == v.verse,
                     onFlashDone = onFlashDone,
@@ -407,7 +416,7 @@ private fun ChapterPage(
             }
         } else {
             item(key = "paragraph") {
-                ParagraphChapter(list, markup, style, settings, dark, highlights, bookmarks, selected, onToggle, onStrong)
+                ParagraphChapter(list, markup, style, settings, dark, highlights, bookmarks, noted.keys, selected, onToggle, onStrong)
                 if (flashVerse != null) LaunchedEffect(Unit) { onFlashDone() }
             }
         }
@@ -521,6 +530,8 @@ private fun VerseRow(
     highlight: Color?,
     selected: Boolean,
     bookmarked: Boolean,
+    noteId: Long?,
+    onOpenNote: (Long) -> Unit,
     hasPlace: Boolean,
     flash: Boolean,
     onFlashDone: () -> Unit,
@@ -548,13 +559,17 @@ private fun VerseRow(
         label = "verseBg",
     )
     val hits = remember(verse, tokens, settings) { ArrayList<Pair<IntRange, String>>() }
-    val text = remember(verse, tokens, settings, colors.primary, colors.tertiary, colors.background, bookmarked, hasPlace) {
+    val text = remember(verse, tokens, settings, colors.primary, colors.tertiary, colors.background, bookmarked, hasPlace, noteId) {
         hits.clear()
         buildAnnotatedString {
             appendVerse(verse, tokens, settings, colors.primary, colors.tertiary, verse.verse == 1, hits, redInk(colors.background))
             if (bookmarked) {
                 append(" ")
                 appendInlineContent("bm", "[bookmark]")
+            }
+            if (noteId != null) {
+                append(" ")
+                appendInlineContent("note", "[note]")
             }
             if (hasPlace) {
                 append(" ")
@@ -569,6 +584,14 @@ private fun VerseRow(
                 contentDescription = "Show on map",
                 tint = colors.tertiary,
                 modifier = Modifier.fillMaxSize().clip(CircleShape).clickable(onClick = onOpenMap),
+            )
+        },
+        "note" to InlineTextContent(Placeholder(1.05.em, 1.05.em, PlaceholderVerticalAlign.TextCenter)) {
+            Icon(
+                Icons.Outlined.EditNote,
+                contentDescription = "Open note",
+                tint = colors.secondary,
+                modifier = Modifier.fillMaxSize().clip(CircleShape).clickable { noteId?.let(onOpenNote) },
             )
         },
         "bm" to InlineTextContent(Placeholder(0.9.em, 0.9.em, PlaceholderVerticalAlign.TextCenter)) {
@@ -618,6 +641,7 @@ private fun ParagraphChapter(
     dark: Boolean,
     highlights: Map<Int, Int>,
     bookmarks: Set<Int>,
+    noted: Set<Int>,
     selected: List<Int>,
     onToggle: (Int) -> Unit,
     onStrong: (String) -> Unit,
@@ -644,6 +668,7 @@ private fun ParagraphChapter(
             ) {
                 appendVerse(v, markup[v.verse], settings, colors.primary, colors.tertiary, i == 0, hits, redInk(colors.background))
                 if (v.id in bookmarks) append(" ✦")
+                if (v.id in noted) withStyle(SpanStyle(color = colors.secondary)) { append(" ✎") }
             }
             ranges += (start until length) to v.id
             append(" ")
@@ -733,6 +758,11 @@ private fun SelectionBar(selected: List<Int>, bookmarked: Boolean, onClear: () -
             ) {
                 ActionButton(if (bookmarked) Icons.Rounded.BookmarkRemove else Icons.Outlined.BookmarkAdd, if (bookmarked) "Remove" else "Bookmark") {
                     app.user.toggleBookmarks(sorted); onClear()
+                }
+                ActionButton(Icons.Outlined.EditNote, "Note") {
+                    val existing = app.user.notes.value.firstOrNull { it.verseId == sorted.first() && (sorted.size == 1 || it.verseEnd == sorted.last()) }
+                    nav.go(if (existing != null) Routes.note(existing.id) else Routes.note(0, sorted.first(), if (sorted.size > 1) sorted.last() else 0))
+                    onClear()
                 }
                 ActionButton(Icons.Outlined.ContentCopy, "Copy") {
                     scope.launch { clipboard.setText(AnnotatedString(selectedText())); onClear() }

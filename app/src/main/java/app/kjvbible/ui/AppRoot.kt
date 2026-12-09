@@ -51,6 +51,11 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import app.kjvbible.BibleApp
+import app.kjvbible.ui.screens.PlansScreen
+import app.kjvbible.ui.screens.PlanScreen
+import app.kjvbible.ui.screens.PlanCreateScreen
+import app.kjvbible.ui.screens.NotesScreen
+import app.kjvbible.ui.screens.NoteScreen
 import app.kjvbible.ui.screens.AskScreen
 import app.kjvbible.ui.screens.ChangesScreen
 import app.kjvbible.ui.screens.CompareScreen
@@ -105,6 +110,11 @@ object Routes {
     const val CHANGES = "changes?v={v}&word={word}"
     const val ASK = "ask?verse={verse}&q={q}&auto={auto}"
     const val DICTIONARY = "dictionary?word={word}"
+    const val PLANS = "plans"
+    const val PLAN = "plan/{id}"
+    const val PLAN_NEW = "plan-new"
+    const val NOTES = "notes"
+    const val NOTE = "note?id={id}&verse={verse}&end={end}"
 
     fun words(book: Int, chapter: Int, verse: Int) = "words/$book/$chapter/$verse"
     fun map(book: Int = 0, chapter: Int = 0, verse: Int = 0, place: Int = 0) = "map?book=$book&chapter=$chapter&verse=$verse&place=$place"
@@ -117,6 +127,8 @@ object Routes {
     fun defense(key: String) = "defense/$key"
     fun changes(version: Int, word: String) = "changes?v=$version&word=${android.net.Uri.encode(word)}"
     fun dictionary(word: String = "") = "dictionary?word=${android.net.Uri.encode(word)}"
+    fun plan(id: Long) = "plan/$id"
+    fun note(id: Long = 0, verse: Int = 0, end: Int = 0) = "note?id=$id&verse=$verse&end=$end"
     fun ask(verse: Int = 0, q: String = "") = "ask?verse=$verse&q=${android.net.Uri.encode(q)}"
 }
 
@@ -246,6 +258,23 @@ fun AppRoot(app: BibleApp, startRoute: String? = null) {
                         ),
                     ) { e -> AskScreen(e.arguments?.getInt("verse") ?: 0, e.arguments?.getString("q").orEmpty(), e.arguments?.getInt("auto") == 1) }
                     composable(Routes.BOOKS) { BooksScreen() }
+                    composable(Routes.PLANS) { PlansScreen() }
+                    composable(Routes.PLAN_NEW) { PlanCreateScreen() }
+                    composable(Routes.PLAN, arguments = listOf(navArgument("id") { type = NavType.LongType })) { e ->
+                        PlanScreen(e.arguments?.getLong("id") ?: 0L)
+                    }
+                    composable(Routes.NOTES) { NotesScreen() }
+                    composable(
+                        Routes.NOTE,
+                        arguments = listOf(
+                            navArgument("id") { type = NavType.LongType; defaultValue = 0L },
+                            navArgument("verse") { type = NavType.IntType; defaultValue = 0 },
+                            navArgument("end") { type = NavType.IntType; defaultValue = 0 },
+                        ),
+                    ) { e ->
+                        val a = e.arguments
+                        NoteScreen(a?.getLong("id") ?: 0L, a?.getInt("verse") ?: 0, a?.getInt("end") ?: 0)
+                    }
                     composable(Routes.ABOUT) { AboutScreen() }
                     composable(
                         Routes.WORDS,

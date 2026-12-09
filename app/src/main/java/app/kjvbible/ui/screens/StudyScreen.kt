@@ -28,6 +28,8 @@ import androidx.compose.material.icons.automirrored.outlined.CallSplit
 import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.automirrored.outlined.CompareArrows
 import androidx.compose.material.icons.outlined.BorderColor
@@ -82,6 +84,8 @@ private fun StudyContent() {
     val pos by app.position.collectAsStateWithLifecycle()
     val bookmarks by app.user.bookmarks.collectAsStateWithLifecycle()
     val highlights by app.user.highlights.collectAsStateWithLifecycle()
+    val plans by app.user.plans.collectAsStateWithLifecycle()
+    val notes by app.user.notes.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
     val here = verseId(pos.book, pos.chapter, maxOf(pos.verse, 1))
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 96.dp
@@ -108,6 +112,12 @@ private fun StudyContent() {
         },
         StudyCard("Compare versions", "KJV beside the BSB or ASV, ${bible.refLabel(pos.book, pos.chapter)}", Icons.AutoMirrored.Outlined.CompareArrows, { MaterialTheme.colorScheme.secondary }) {
             nav.go(Routes.compare(pos.book, pos.chapter, 0))
+        },
+        StudyCard("Reading plans", if (plans.isEmpty()) "Bible in a year, or make your own" else "${plans.size} active", Icons.Outlined.CalendarMonth, { MaterialTheme.colorScheme.primary }) {
+            nav.go(Routes.PLANS)
+        },
+        StudyCard("Notes", if (notes.isEmpty()) "Notes on verses and general notes" else "${notes.size} notes", Icons.Outlined.EditNote, { MaterialTheme.colorScheme.tertiary }) {
+            nav.go(Routes.NOTES)
         },
         StudyCard("Concordance", "Every word in the KJV and every verse it's in", Icons.Outlined.Spellcheck, { MaterialTheme.colorScheme.primary }) {
             nav.go(Routes.concordance(""))
