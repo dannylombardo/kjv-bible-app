@@ -1,0 +1,5 @@
+[Shell Search Provider]
+DesktopId=@APP_ID@.desktop
+BusName=@APP_ID@
+ObjectPath=/io/github/dannylombardo/KJVBible/SearchProvider
+Version=2

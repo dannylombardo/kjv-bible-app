@@ -1,0 +1,47 @@
+/* Built on libadwaita's own classes; only what the Bible app adds. */
+.reader { background: @view_bg_color; }
+.reader text { background: transparent; }
+
+.book-label { letter-spacing: 3px; font-size: 0.85em; font-weight: 600; color: @accent_color; }
+.chapter-number { font-family: "Literata", serif; font-size: 3.4em; font-weight: 300; }
+.serif { font-family: "Literata", serif; }
+.display { font-family: "Literata", serif; font-size: 2em; font-weight: 400; }
+.verse-text { font-family: "Literata", serif; font-size: 1.05em; }
+.hero-text { font-family: "Literata", serif; font-size: 1.5em; }
+.original { font-family: "SBL BibLit", "SBL Hebrew", "Noto Serif Hebrew", "Gentium Plus", "Literata", "Noto Serif", serif; font-size: 1.5em; }
+.original-large { font-family: "SBL BibLit", "SBL Hebrew", "Noto Serif Hebrew", "Gentium Plus", "Literata", "Noto Serif", serif; font-size: 2.6em; }
+
+.chip { border-radius: 99px; padding: 2px 11px; min-height: 24px; font-size: 0.88em; font-weight: 500; }
+.badge { border-radius: 99px; padding: 1px 9px; font-size: 0.8em; font-weight: 600; background: alpha(currentColor, 0.1); }
+.badge.bad { color: @error_color; background: alpha(@error_color, 0.14); }
+.badge.good { color: @success_color; background: alpha(@success_color, 0.14); }
+
+.swatch { min-width: 22px; min-height: 22px; padding: 0; border-radius: 99px; border: 1px solid alpha(currentColor, 0.18); }
+.swatch:hover { box-shadow: 0 0 0 3px alpha(currentColor, 0.12); }
+.swatch0 { background: #ffe066; } .swatch1 { background: #9be59b; } .swatch2 { background: #8ec9ff; }
+.swatch3 { background: #ffa8c5; } .swatch4 { background: #ffc078; } .swatch5 { background: #c9b3ff; }
+
+.inline-mark { min-width: 0; min-height: 0; padding: 0 2px; margin: 0; }
+.kjv-floating { border-radius: 99px; padding: 6px 8px; background: @popover_bg_color; color: @popover_fg_color;
+  box-shadow: 0 1px 3px alpha(black, 0.25), 0 4px 18px alpha(black, 0.18); }
+
+.palette { padding: 0; border-radius: 12px; min-width: 76px; min-height: 58px; border: 1px solid alpha(currentColor, 0.15); }
+.palette:checked { box-shadow: 0 0 0 3px @accent_bg_color; }
+
+.book-grid button { padding: 4px 8px; min-height: 26px; }
+.chapter-grid button { padding: 0; min-width: 38px; min-height: 34px; }
+
+listview.verses { background: transparent; }
+listview.verses > row { padding: 9px 14px; border-radius: 10px; margin: 0 6px; }
+
+.compare-missing { background: alpha(@error_color, 0.08); }
+.question { background: @accent_bg_color; color: @accent_fg_color; border-radius: 16px 16px 4px 16px; padding: 9px 14px; }
+
+.map-pin { padding: 0; min-width: 0; min-height: 0; }
+.map-pin .dot { min-width: 12px; min-height: 12px; border-radius: 99px; background: #b3261e; border: 2px solid white; box-shadow: 0 1px 3px alpha(black, 0.5); }
+.map-pin .stop { min-width: 20px; min-height: 20px; border-radius: 99px; color: white; font-size: 0.78em; font-weight: 700; border: 2px solid white; box-shadow: 0 1px 3px alpha(black, 0.5); }
+.map-pin .name { font-family: "Literata", serif; font-size: 0.86em; font-weight: 600; color: #2b2118; text-shadow: 0 0 2px white, 0 0 3px white, 0 1px 3px white; }
+.map-dark .map-pin .name { color: #f3e6d0; text-shadow: 0 0 2px black, 0 0 3px black, 0 1px 3px black; }
+.map-pin.current .dot, .map-pin.current .stop { box-shadow: 0 0 0 4px alpha(@accent_bg_color, 0.55); }
+.map-credit { font-size: 0.72em; padding: 1px 6px; background: alpha(@window_bg_color, 0.75); border-radius: 6px 0 0 0; }
+.note-body, .note-body text { background: transparent; }

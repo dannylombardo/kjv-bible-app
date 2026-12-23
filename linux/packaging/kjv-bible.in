@@ -1,0 +1,8 @@
+#!/usr/bin/python3
+import sys
+
+sys.path.insert(1, "@PKGDATADIR@")
+
+from kjv_bible.application import main
+
+sys.exit(main())

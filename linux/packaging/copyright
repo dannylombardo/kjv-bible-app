@@ -1,0 +1,34 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: KJV Bible
+Source: https://github.com/dannylombardo/kjv-bible-app
+
+Files: *
+Copyright: 2026 Daniel Lombardo
+License: private
+ All rights reserved.
+
+Files: usr/share/kjv-bible/bible.db
+Copyright: Tyndale House, Cambridge (STEPBible.org); OpenBible.info; Theographic Bible Metadata contributors
+License: CC-BY-4.0 and CC-BY-SA-4.0
+ The KJV, ASV, BSB, Strong's numbers and Webster's 1828 dictionary are in the public domain.
+ Hebrew and Greek texts, lexicons and places: STEPBible.org, CC BY 4.0.
+ Cross references: OpenBible.info, CC BY.
+ Timeline: Theographic Bible Metadata, CC BY-SA 4.0.
+ .
+ https://creativecommons.org/licenses/by/4.0/
+ https://creativecommons.org/licenses/by-sa/4.0/
+
+Files: usr/share/kjv-bible/basemap.db
+Copyright: none
+License: public-domain
+ Made with Natural Earth, https://www.naturalearthdata.com
+
+Files: usr/share/kjv-bible/fonts/*
+Copyright: The Literata, Lora, EB Garamond, Crimson Pro, IM FELL, Texturina, Inter, Nunito and Atkinson Hyperlegible authors
+License: OFL-1.1
+ https://openfontlicense.org
+
+Files: usr/lib/kjv-bible/*
+Copyright: Google LLC
+License: Apache-2.0
+ On Debian systems the full text is in /usr/share/common-licenses/Apache-2.0

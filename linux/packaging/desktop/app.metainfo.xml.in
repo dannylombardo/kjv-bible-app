@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>@APP_ID@</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LicenseRef-proprietary</project_license>
+  <name>KJV Bible</name>
+  <summary>Read and study the King James Bible</summary>
+  <developer id="io.github.dannylombardo"><name>Daniel Lombardo</name></developer>
+  <description>
+    <p>The King James Bible with the Hebrew and Greek underneath it. Everything works offline.</p>
+    <ul>
+      <li>Read in tabs, with a study pane that explains each word of the verse you select</li>
+      <li>Search the whole Bible, or look words up in a concordance, Strong’s lexicon and Webster’s 1828 dictionary</li>
+      <li>Compare the KJV with modern versions and see what they leave out</li>
+      <li>Follow Bible journeys on a map and all of Bible history on a timeline</li>
+      <li>Keep bookmarks, highlights, notes and reading plans</li>
+      <li>Ask questions of a study assistant that runs on your own computer</li>
+      <li>Find verses from the desktop’s search and from the terminal</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">@APP_ID@.desktop</launchable>
+  <provides>
+    <binary>kjv-bible</binary>
+    <mediatype>x-scheme-handler/kjv</mediatype>
+  </provides>
+  <url type="homepage">https://github.com/dannylombardo/kjv-bible-app</url>
+  <branding>
+    <color type="primary" scheme_preference="light">#e9d7b8</color>
+    <color type="primary" scheme_preference="dark">#4a3420</color>
+  </branding>
+  <recommends>
+    <control>pointing</control>
+    <control>keyboard</control>
+    <control>touch</control>
+  </recommends>
+  <requires>
+    <display_length compare="ge">360</display_length>
+  </requires>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="@VERSION@" date="@DATE@"/>
+  </releases>
+</component>
