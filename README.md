@@ -11,6 +11,10 @@ An offline King James Bible with the Hebrew and Greek underneath it, an interact
 
 Every push to `main` runs the launch test, builds the APK and replaces the `latest` release, so that link always gets the newest build (see `.github/workflows/build.yml`). `.github/workflows/screenshots.yml` also runs each build on an emulator and saves light/dark screenshots and any crash log to the `screenshots` branch.
 
+## Install on Windows
+
+Download [kjv-bible-windows-setup.exe](https://github.com/dannylombardo/kjv-bible-app/releases/latest/download/kjv-bible-windows-setup.exe) (Windows 10 or 11, 64-bit; no administrator needed), or [kjv-bible-windows-portable.zip](https://github.com/dannylombardo/kjv-bible-app/releases/latest/download/kjv-bible-windows-portable.zip) to run it without installing. It is a separate app made for Windows; see [windows/README.md](windows/README.md).
+
 ## Features
 
 - **Reader**: swipe between chapters, verse-by-verse or paragraph layout, drop caps, tap verses to highlight (6 colors), bookmark, copy or share.
