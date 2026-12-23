@@ -303,21 +303,33 @@ public static class Ui
 }
 
 /// <summary>A list that asks for each row's content as the row comes into view.</summary>
-public sealed partial class RowList(Func<object, UIElement?> row, Func<object, string?> name) : ListView
+public sealed partial class RowList : ListView
 {
-    protected override void PrepareContainerForItemOverride(DependencyObject element, object item)
+    private const string Shell = """
+        <DataTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+            <ContentControl HorizontalContentAlignment="Stretch" IsTabStop="False" />
+        </DataTemplate>
+        """;
+
+    public RowList(Func<object, UIElement?> row, Func<object, string?> name)
     {
-        base.PrepareContainerForItemOverride(element, item);
-        if (element is not ListViewItem container) return;
-        container.Content = row(item);
-        AutomationProperties.SetName(container, name(item) ?? "");
+        ItemTemplate = (DataTemplate)Microsoft.UI.Xaml.Markup.XamlReader.Load(Shell);
+        ContainerContentChanging += (_, e) =>
+        {
+            if (e.ItemContainer.ContentTemplateRoot is not ContentControl shell) return;
+            shell.Content = e.InRecycleQueue ? null : row(e.Item);
+            if (!e.InRecycleQueue) AutomationProperties.SetName(e.ItemContainer, name(e.Item) ?? "");
+            e.Handled = true;
+        };
     }
 
     /// <summary>For the self test: rows on screen, and how many of them show something.</summary>
+    internal string? FirstRow => Items.Count == 0 ? null : $"{Items[0]?.GetType()}, {(ContainerFromIndex(0) as ListViewItem)?.ContentTemplateRoot}";
+
     internal (int Items, int Rows, int Filled) Describe()
     {
         var rows = Enumerable.Range(0, Items.Count).Take(200).Select(ContainerFromIndex).OfType<ListViewItem>().ToList();
-        return (Items.Count, rows.Count, rows.Count(r => r.Content is UIElement && r.ActualHeight > 10));
+        return (Items.Count, rows.Count, rows.Count(r => r.ContentTemplateRoot is ContentControl { Content: UIElement } && r.ActualHeight > 10));
     }
 }
 

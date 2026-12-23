@@ -67,7 +67,7 @@ internal static class SelfTest
         if (from is RowList list && list.ActualHeight > 50)
         {
             var (items, rows, filled) = list.Describe();
-            Check($"{page}: list of {items}, {filled} of {rows} rows filled", items == 0 || filled > 0);
+            Check($"{page}: list of {items}, {filled} of {rows} rows filled, {list.FirstRow}", items == 0 || filled > 0);
         }
         for (var i = 0; i < Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(from); i++) Lists(Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(from, i), page);
     }

@@ -198,6 +198,7 @@ public sealed partial class AtlasPage : AppPage
             p.Region.Length > 0 ? Ui.Text(p.Region, "Secondary") : null,
             p.Description.Length > 0 ? Ui.Selectable(p.Description) : null,
             Ui.Text(verses.Count == 1 ? "1 verse" : $"{verses.Count} verses", "Section")), 12, 4, 12, 4);
+        list.ItemsSource = verses;
         return list;
     }
 
