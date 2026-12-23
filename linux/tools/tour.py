@@ -69,6 +69,14 @@ def look(win, **settings):
         app.settings[key.replace("_", "-")] = value
 
 
+def streets(win):
+    """Close enough that only the online tiles have anything to draw."""
+    win.go("atlas")
+    atlas = win.pages["atlas"]
+    GLib.timeout_add(1500, lambda: atlas.map.go_to_full(31.775, 35.23, 12.5))
+    GLib.timeout_add(9000, lambda: print("online tiles:", atlas.online_url, flush=True))
+
+
 STEPS = [
     ("today", lambda w: w.go("today")),
     ("reader", lambda w: w.go("reader", 43001000)),
@@ -86,13 +94,14 @@ STEPS = [
     ("timeline-king", lambda w: w.go("timeline", event(w, "Hezekiah"))),
     ("atlas", lambda w: w.go("atlas", ("place", place(w, "Jerusalem")))),
     ("journey", lambda w: w.go("atlas", ("journey", 17))),
+    ("streets", streets),
     ("ask", lambda w: w.go("ask")),
     ("dark", lambda w: (look(w, theme="dark"), w.open_verse(43003016))),
     ("dark-parchment", lambda w: (look(w, palette="parchment"), w.go("timeline"))),
     ("dark-atlas", lambda w: w.go("atlas", ("journey", 17))),
     ("sepia", lambda w: (look(w, theme="light", palette="sepia", font="EB Garamond", font_size=17.0), w.open_verse(19023001))),
 ]
-SLOW = {"atlas", "journey", "dark-atlas"}
+SLOW = {"atlas": 4000, "journey": 4000, "dark-atlas": 4000, "streets": 10000}
 
 
 def snap(win, name):
@@ -122,7 +131,7 @@ def run(steps):
         GLib.idle_add(run, rest)
         return False
 
-    GLib.timeout_add(4000 if name in SLOW else 900, after)
+    GLib.timeout_add(SLOW.get(name, 900), after)
     return False
 
 
