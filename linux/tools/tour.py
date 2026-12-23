@@ -3,6 +3,7 @@
 xvfb-run -s "-screen 0 1240x820x24" dbus-run-session -- python3 linux/tools/tour.py OUT_FOLDER [NAME...]
 """
 
+import logging
 import os
 import sys
 import tempfile
@@ -29,7 +30,13 @@ def failed(kind, value, tb):
     traceback.print_exception(kind, value, tb)
 
 
+class Complaints(logging.Handler):
+    def emit(self, record):
+        problems.append(record.getMessage())
+
+
 sys.excepthook = failed
+logging.getLogger().addHandler(Complaints(logging.ERROR))
 app = Application()
 app.set_application_id(None)
 
@@ -128,4 +135,5 @@ def start(*_):
 
 app.connect_after("activate", start)
 app.run([])
+print("\n".join(["Problems:", *problems]) if problems else "No problems")
 sys.exit(1 if problems else 0)

@@ -120,6 +120,8 @@ jobs:
           app=io.github.dannylombardo.KJVBible
           flatpak run --user $app --version
           test "$(flatpak run --user $app -p john 11:35 | tail -1)" = "35  Jesus wept."
+          grep -i "introspection\|typelib\|gir-scanner" /tmp/flatpak.log | cut -c1-200 | head -20 || true
+          flatpak run --user --command=sh $app -c 'echo "$GI_TYPELIB_PATH"; find /app -name "*humate*"; python3 -c "import gi; gi.require_version(\"Shumate\", \"1.0\")"'
           mkdir -p "$HOME/tour" && cp linux/tools/tour.py "$HOME/tour/"
           xvfb-run -a -s "-screen 0 1240x820x24" dbus-run-session -- flatpak run --user --filesystem="$HOME/tour" --env=KJV_APP=/app/share/kjv-bible \
             --env=GSK_RENDERER=cairo --command=python3 $app "$HOME/tour/tour.py" "$HOME/tour/shots" study dark journey timeline
