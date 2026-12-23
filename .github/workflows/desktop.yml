@@ -1,6 +1,6 @@
 name: Desktop build
 
-# Builds the Windows and Linux apps from desktop/ (which shares the Android app's code).
+# Builds the Linux app from desktop/ (which shares the Android app's code). Windows has its own app and workflow: windows.yml.
 # On main it runs after each Android build, then adds the installers to the rolling `latest` release,
 # next to the APK (the Android workflow recreates that release, so this must run after it).
 on:
@@ -29,8 +29,6 @@ jobs:
         include:
           - os: ubuntu-22.04
             name: linux
-          - os: windows-latest
-            name: windows
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -165,8 +163,8 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           body="$(gh release view latest --json body --jq .body)"
-          if ! grep -q "Windows and Linux" <<< "$body"; then
+          if ! grep -q "kjv-bible-linux" <<< "$body"; then
             gh release edit latest --notes "$body
 
-          **Windows and Linux:** kjv-bible-windows-setup.exe (installer), kjv-bible-windows.msi, or kjv-bible-windows-portable.zip (no install). Linux: kjv-bible-linux-amd64.deb (Debian/Ubuntu: sudo apt install ./kjv-bible-linux-amd64.deb) or kjv-bible-linux-x64.tar.gz (extract it and run the program in its bin folder)."
+          **Linux:** kjv-bible-linux-amd64.deb (Debian/Ubuntu: sudo apt install ./kjv-bible-linux-amd64.deb) or kjv-bible-linux-x64.tar.gz (extract it and run the program in its bin folder)."
           fi

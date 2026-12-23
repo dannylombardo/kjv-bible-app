@@ -229,7 +229,7 @@ public static class Ui
     {
         var t = Selectable("", style);
         bool bold = false, italic = false;
-        foreach (var part in System.Text.RegularExpressions.Regex.Split(html, "(<[^>]*>)"))
+        foreach (var part in System.Text.RegularExpressions.Regex.Split(html.Replace("__", "\u2003"), "(<[^>]*>)"))
         {
             if (part.StartsWith('<') && part.EndsWith('>'))
             {
@@ -254,6 +254,10 @@ public static class Ui
         }
         return t;
     }
+
+    /// <summary>The red of the theme the window shows, for runs of text, which can't follow the theme by themselves.</summary>
+    public static Brush Critical => new SolidColorBrush(App.Window.Root.ActualTheme == ElementTheme.Dark
+        ? Color.FromArgb(255, 0xFF, 0x99, 0xA4) : Color.FromArgb(255, 0xC4, 0x2B, 0x1C));
 
     public static Brush Resource(string key) => (Brush)Application.Current.Resources[key];
 

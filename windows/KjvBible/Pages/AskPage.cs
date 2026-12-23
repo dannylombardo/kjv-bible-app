@@ -45,7 +45,7 @@ public sealed partial class AskPage : AppPage
 
     public AskPage()
     {
-        _scroll = new ScrollViewer { Content = new Border { Child = _talk, MaxWidth = 820, Padding = new Thickness(24, 8, 24, 24) } };
+        _scroll = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, HorizontalScrollMode = ScrollMode.Disabled, Content = new Border { Child = _talk, MaxWidth = 820, Padding = new Thickness(24, 8, 24, 24) } };
         AutomationProperties.SetName(_input, "Your question");
         _send.Click += (_, _) => SendOrStop();
         _input.TextChanged += (_, _) => ShowSendButton();

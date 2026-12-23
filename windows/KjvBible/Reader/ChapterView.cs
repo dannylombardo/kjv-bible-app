@@ -225,6 +225,7 @@ public sealed partial class ChapterView : UserControl
     public void Render()
     {
         if (_verses.Count == 0) return;
+        HideWordCard();
         var s = App.Settings;
         var (accent, ink, red, faint, paper) = Colors();
         Brush accentBrush = new SolidColorBrush(accent), inkBrush = new SolidColorBrush(ink), redBrush = new SolidColorBrush(red),
@@ -374,7 +375,16 @@ public sealed partial class ChapterView : UserControl
         foreach (var group in parts.GroupBy(r => (r.Run.ReadLocalValue(TextElement.ForegroundProperty) as SolidColorBrush ?? ink).Color))
         {
             var h = new TextHighlighter { Background = new SolidColorBrush(color), Foreground = new SolidColorBrush(group.Key) };
-            foreach (var (run, start) in group) h.Ranges.Add(new TextRange { StartIndex = start, Length = run.Text.Length });
+            var (from, to) = (-1, -1);
+            foreach (var (run, start) in group.Append((null!, -1)))
+            {
+                if (start != to)
+                {
+                    if (to > from) h.Ranges.Add(new TextRange { StartIndex = from, Length = to - from });
+                    from = start;
+                }
+                to = start + (run?.Text.Length ?? 0);
+            }
             _text.TextHighlighters.Add(h);
         }
     }

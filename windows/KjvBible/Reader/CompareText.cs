@@ -50,7 +50,7 @@ public static class CompareText
             var run = new Run { Text = s.Text };
             if (s.Marked && critical)
             {
-                run.Foreground = (Brush)Microsoft.UI.Xaml.Application.Current.Resources["SystemFillColorCriticalBrush"];
+                run.Foreground = Ui.Critical;
                 run.FontWeight = FontWeights.Bold;
             }
             else if (s.Marked) run.TextDecorations = TextDecorations.Underline;

@@ -18,7 +18,7 @@ public sealed partial class SearchPage : AppPage
     public SearchPage()
     {
         _box = Ui.SearchBox("Words, or a “phrase in quotes”", _ => Search());
-        _list = Ui.List<Verse>(v => Ui.Column(2, Ui.Text(App.Bible.Label(v.Id), "Accent"), Ui.Emphasized(v.Text, BibleStore.SearchTerms(_box.Text), prefixes: true)),
+        _list = Ui.List<Verse>(v => Ui.Column(2, Ui.Text(App.Bible.Label(v.Id), "Accent"), Ui.Emphasized(v.Text, Emphasis(), prefixes: true)),
             v => Read(v.Id), v => $"{App.Bible.Label(v.Id)}. {v.Text}");
         _where.SelectionChanged += (_, _) => Search();
         _books.Picked += Filter;
@@ -27,6 +27,14 @@ public sealed partial class SearchPage : AppPage
         {
             Style = Ui.Style("Pane"), BorderThickness = new Thickness(1, 0, 0, 0), Child = _books,
         });
+    }
+
+    /// <summary>The words to embolden: what was searched for, less the little words every verse has.</summary>
+    private List<string> Emphasis()
+    {
+        var terms = BibleStore.SearchTerms(_box.Text);
+        var telling = terms.Where(t => t is not ("a" or "an" or "and" or "be" or "for" or "in" or "is" or "it" or "of" or "that" or "the" or "to" or "unto" or "with")).ToList();
+        return telling.Count > 0 ? telling : terms;
     }
 
     public override void Show(Route route)
