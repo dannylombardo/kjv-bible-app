@@ -60,9 +60,6 @@ jobs:
           brew install --quiet xcodegen
           xcodegen generate --quiet
 
-      - name: Tests
-        run: ./gradlew iosSimulatorArm64Test
-
       - name: Build for the simulator
         run: |
           set -o pipefail
@@ -83,6 +80,10 @@ jobs:
             sips -s format jpeg -s formatOptions 55 -Z 900 "$f" --out "${f%.png}.jpg" > /dev/null
             echo "SHOT $(basename "$f" .png) $(base64 -i "${f%.png}.jpg" | tr -d '\n')"
           done
+
+      - name: Tests
+        if: success() || failure()
+        run: ./gradlew iosSimulatorArm64Test
 
       # Unsigned: Sideloadly, AltStore or Xcode signs it with your own Apple ID when it is installed.
       - name: Build for iPhone and iPad

@@ -128,9 +128,9 @@ kotlin {
     }
 }
 
-// Downloads every library (used by CI to export the ones that are only on Google Maven).
-tasks.register("resolveDependencies") {
-    val files = listOf("iosArm64CompileKlibraries", "iosSimulatorArm64CompileKlibraries", "kotlinNativeCompilerPluginClasspath")
-        .mapNotNull { configurations.findByName(it) }
-    doLast { files.forEach { c -> println("${c.name}: ${c.files.size} files") } }
+tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinTest>().configureEach {
+    testLogging {
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        showStandardStreams = true
+    }
 }
