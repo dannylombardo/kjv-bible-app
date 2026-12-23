@@ -22,6 +22,8 @@
     <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
     <!-- One folder with everything in it: no Store package, no runtime to install first. -->
     <WindowsPackageType>None</WindowsPackageType>
+    <!-- Without this, publishing leaves out the file that holds the compiled XAML. -->
+    <EnableMsixTooling>true</EnableMsixTooling>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <SelfContained>true</SelfContained>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
