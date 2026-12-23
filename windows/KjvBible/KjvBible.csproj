@@ -1,0 +1,87 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
+    <RootNamespace>KjvBible</RootNamespace>
+    <AssemblyName>KJV Bible</AssemblyName>
+    <Version>2.0.0</Version>
+    <Product>KJV Bible</Product>
+    <Company>dannylombardo</Company>
+    <Description>KJV Bible</Description>
+    <ApplicationIcon>Assets/icon.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Platforms>x64</Platforms>
+    <Platform>x64</Platform>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWinUI>true</UseWinUI>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <EnableDefaultPageItems>false</EnableDefaultPageItems>
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+    <!-- One folder with everything in it: no Store package, no runtime to install first. -->
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <SelfContained>true</SelfContained>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <PublishReadyToRun Condition="'$(Configuration)' == 'Release'">true</PublishReadyToRun>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <SharedAssets>$(MSBuildThisFileDirectory)../../app/src/main/</SharedAssets>
+  </PropertyGroup>
+
+  <!--
+    The XAML compiler only runs on Windows. With CheckOnly=true the C# can still be compiled on any system:
+    dotnet build -p:CheckOnly=true
+  -->
+  <PropertyGroup Condition="'$(CheckOnly)' == 'true'">
+    <EnableDefaultApplicationDefinition>false</EnableDefaultApplicationDefinition>
+    <DefineConstants>$(DefineConstants);CHECK_ONLY</DefineConstants>
+    <ApplicationManifest />
+    <WindowsAppSDKSelfContained>false</WindowsAppSDKSelfContained>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(CheckOnly)' != 'true'">
+    <Page Include="Styles.xaml" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(CheckOnly)' == 'true'">
+    <ApplicationDefinition Remove="App.xaml" />
+    <None Include="*.xaml" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../KjvBible.Core/KjvBible.Core.csproj" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.2" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.Runtime" Version="2.7.2" />
+    <PackageReference Include="LLamaSharp" Version="1.1.2" />
+    <PackageReference Include="LLamaSharp.Backend.Cpu" Version="1.1.2" />
+    <PackageReference Include="LLamaSharp.Backend.Vulkan.Windows" Version="1.1.2" />
+  </ItemGroup>
+
+  <!-- The fonts and the Bible database are the ones the phone app ships. -->
+  <ItemGroup>
+    <Content Include="$(SharedAssets)res/font/*.ttf" Link="Assets/Fonts/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets/**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <UsingTask TaskName="Gunzip" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Source ParameterType="System.String" Required="true" />
+      <Target ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.IO.Compression" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        Directory.CreateDirectory(Path.GetDirectoryName(Target));
+        using (var input = new GZipStream(File.OpenRead(Source), CompressionMode.Decompress))
+        using (var output = File.Create(Target)) input.CopyTo(output);
+      ]]></Code>
+    </Task>
+  </UsingTask>
+  <Target Name="UnpackBible" BeforeTargets="AssignTargetPaths" Inputs="$(SharedAssets)assets/bible.dat" Outputs="$(BaseIntermediateOutputPath)bible.db">
+    <Gunzip Source="$(SharedAssets)assets/bible.dat" Target="$(BaseIntermediateOutputPath)bible.db" />
+  </Target>
+  <ItemGroup>
+    <Content Include="$(BaseIntermediateOutputPath)bible.db" Link="Assets/bible.db" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
