@@ -1,0 +1,137 @@
+name: Windows app
+
+# Builds the Windows app in windows/ (C#, WinUI 3): tests, installer, portable zip, and a self test that opens every page.
+# On main it runs after each Android build, then adds the installer to the rolling `latest` release
+# (the Android workflow recreates that release, so this must run after it).
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['windows/**', '.github/workflows/windows.yml']
+  workflow_run:
+    workflows: ['Android build']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      model:
+        description: Also download the small language model and ask it a question
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-${{ github.event_name == 'workflow_run' && 'main' || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      DOTNET_NOLOGO: 1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Test the Bible engine
+        run: dotnet test windows/KjvBible.Tests -c Release
+
+      - name: Build
+        run: dotnet publish windows/KjvBible -c Release -o dist/app -p:DebugType=none
+
+      - name: What was built
+        run: Get-ChildItem dist/app -Recurse -File | Where-Object { $_.Length -gt 3MB -or $_.Extension -in '.pri', '.xbf' } | Format-Table Length, FullName -AutoSize
+
+      - name: Open every page and take pictures
+        run: |
+          $exe = "dist\app\KJV Bible.exe"
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force | Out-Null } catch { "Screen size unchanged: $_" }
+          $env:KJV_SELFTEST = "$env:RUNNER_TEMP\pictures"
+          $env:KJV_DATA = "$env:RUNNER_TEMP\data"
+          New-Item -ItemType Directory -Force $env:KJV_DATA, $env:KJV_SELFTEST | Out-Null
+          if ('${{ inputs.model || contains(github.event.head_commit.message, '[model]') }}' -eq 'true') { $env:KJV_SELFTEST_MODEL = '1' }
+          $app = Start-Process $exe -PassThru
+          $done = $app.WaitForExit(1500000)
+          if (-not $done) { $app.Kill() }
+          Get-Content "$env:KJV_SELFTEST\report.txt" -ErrorAction SilentlyContinue
+          Get-Content "$env:KJV_DATA\log.txt" -ErrorAction SilentlyContinue | Select-Object -First 80
+          if (-not $done) { throw 'The self test did not finish.' }
+          if ($app.ExitCode -ne 0) {
+            Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Level = 2 } -MaxEvents 5 -ErrorAction SilentlyContinue | Format-List TimeCreated, ProviderName, Message
+            throw "The self test ended with code $($app.ExitCode)."
+          }
+
+      # The pictures as text, for reviewing the UI from the log.
+      - name: Pictures
+        if: always() && github.event_name != 'workflow_run'
+        run: |
+          Get-ChildItem "$env:RUNNER_TEMP\pictures\*.jpg" | ForEach-Object {
+            $text = [Convert]::ToBase64String([IO.File]::ReadAllBytes($_))
+            for ($i = 0; $i -lt $text.Length; $i += 4000) { "SHOT $($_.BaseName) $($text.Substring($i, [Math]::Min(4000, $text.Length - $i)))" }
+          }
+
+      - name: Installer and portable zip
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          $version = ([xml](Get-Content windows/KjvBible/KjvBible.csproj)).Project.PropertyGroup.Version | Where-Object { $_ }
+          & $iscc /Qp "/DSource=$PWD\dist\app" "/DVersion=$version" "/O$PWD\dist" windows\installer\kjv-bible.iss
+          if ($LASTEXITCODE) { exit 1 }
+          Move-Item dist/app "dist/KJV Bible"
+          7z a -tzip -mx=7 dist/kjv-bible-windows-portable.zip "./dist/KJV Bible" | Out-Null
+          Get-ChildItem dist -File | Format-Table Name, Length
+
+      - name: Install it, open it, uninstall it
+        run: |
+          Start-Process dist/kjv-bible-windows-setup.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait
+          $folder = "$env:LOCALAPPDATA\Programs\KJV Bible"
+          $app = Start-Process "$folder\KJV Bible.exe" -ArgumentList '"kjvbible:John 3:16"' -PassThru
+          Start-Sleep 12
+          $app.Refresh()
+          if ($app.HasExited -or -not $app.MainWindowHandle) { Get-Content "$env:LOCALAPPDATA\KJV Bible\log.txt" -ErrorAction SilentlyContinue; throw 'The installed app did not open.' }
+          if (-not (Test-Path "$([Environment]::GetFolderPath('Programs'))\KJV Bible.lnk")) { throw 'There is no Start menu shortcut.' }
+          if (-not (Test-Path HKCU:\Software\Classes\kjvbible)) { throw 'kjvbible: links are not registered.' }
+          $app.CloseMainWindow() | Out-Null
+          if (-not $app.WaitForExit(10000)) { throw 'The app did not close.' }
+          Get-Content "$env:LOCALAPPDATA\KJV Bible\log.txt" -ErrorAction SilentlyContinue
+          Start-Process "$folder\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES' -Wait
+          Start-Sleep 3
+          if (Test-Path "$folder\KJV Bible.exe") { throw 'Uninstalling left the app behind.' }
+
+      # For trying a branch out. Artifact storage is small on a private repository, so it is kept briefly and may be refused.
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'workflow_run'
+        continue-on-error: true
+        with:
+          name: kjv-bible-windows
+          path: dist/kjv-bible-windows-setup.exe
+          retention-days: 3
+          compression-level: 0
+
+      - name: Add to latest release
+        if: github.event_name == 'workflow_run' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          for i in $(seq 1 30); do gh release view latest > /dev/null 2>&1 && break; sleep 20; done
+          gh release upload latest dist/kjv-bible-windows-setup.exe dist/kjv-bible-windows-portable.zip --clobber
+          body="$(gh release view latest --json body --jq .body)"
+          if ! grep -q "kjv-bible-windows-setup.exe" <<< "$body"; then
+            gh release edit latest --notes "$body
+
+          **Windows 10 and 11:** kjv-bible-windows-setup.exe (installer), or kjv-bible-windows-portable.zip (unzip it and run KJV Bible.exe)."
+          fi

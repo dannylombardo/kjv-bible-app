@@ -1,89 +1,24 @@
 name: Desktop build
 
-# Builds the Windows app from desktop/ (which shares the Android app's code). Linux has its own app and workflow: linux.yml.
-# On main it runs after each Android build, then adds the installers to the rolling `latest` release,
-# next to the APK (the Android workflow recreates that release, so this must run after it).
+# Checks that desktop/ (which shares the Android app's code, and lends some of its own to ios/) still builds and
+# opens. It ships nothing: Windows, Linux and Mac have their own apps and workflows (windows.yml, linux.yml, mac.yml).
 on:
   push:
     branches: ['claude/**']
     paths: ['desktop/**', 'app/src/main/**', '.github/workflows/desktop.yml']
-  workflow_run:
-    workflows: ['Android build']
-    types: [completed]
-    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: desktop-${{ github.event_name == 'workflow_run' && 'main' || github.ref }}
+  group: desktop-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  build:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            name: windows
-    runs-on: ${{ matrix.os }}
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
-
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 25
-
-      - uses: gradle/actions/setup-gradle@v4
-
-      - name: Build installers
-        working-directory: desktop
-        run: ./gradlew --no-daemon createDistributable packageMsi packageExe
-
-      - name: Collect files
-        working-directory: desktop/build/compose/binaries/main
-        run: |
-          mkdir -p "$GITHUB_WORKSPACE/dist"
-          cp msi/*.msi "$GITHUB_WORKSPACE/dist/kjv-bible-windows.msi"
-          cp exe/*.exe "$GITHUB_WORKSPACE/dist/kjv-bible-windows-setup.exe"
-          (cd app && 7z a -tzip -mx=7 "$GITHUB_WORKSPACE/dist/kjv-bible-windows-portable.zip" "$(ls | head -1)" > /dev/null)
-          ls -la "$GITHUB_WORKSPACE/dist"
-
-      # To try a branch's build. Only a convenience, and kept briefly: stored artifacts count toward the
-      # account's storage quota, and a full quota must not fail the build. (Release files don't count.)
-      - uses: actions/upload-artifact@v4
-        if: github.event_name == 'push'
-        continue-on-error: true
-        with:
-          name: kjv-bible-${{ matrix.name }}
-          path: dist/*
-          retention-days: 3
-
-      # Adds this system's files to the release the Android build just made, so these links always serve the
-      # newest build: https://github.com/<repo>/releases/latest/download/<file name>
-      - name: Add to latest release
-        if: github.event_name == 'workflow_run' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          ls -la dist
-          for i in $(seq 1 30); do gh release view latest > /dev/null 2>&1 && break; sleep 20; done
-          gh release upload latest dist/* --clobber
-
   # Opens the app on several screens and pushes PNGs to the desktop-screenshots branch (for checking the UI).
   # Linux runners have no GPU, so the maps are checked on Windows (Direct3D's software adapter).
   screenshots:
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-22.04
     needs: screenshots-windows
     steps:
@@ -113,7 +48,6 @@ jobs:
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" desktop-screenshots
 
   screenshots-windows:
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
     defaults:
       run:
@@ -134,20 +68,3 @@ jobs:
           name: screenshots-windows
           path: ${{ runner.temp }}/shots
           retention-days: 1
-
-  release:
-    needs: build
-    if: github.event_name == 'workflow_run' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
-    runs-on: ubuntu-latest
-    steps:
-      - name: Describe the files in the release notes
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          body="$(gh release view latest --json body --jq .body)"
-          if ! grep -q "kjv-bible-windows" <<< "$body"; then
-            gh release edit latest --notes "$body
-
-          **Windows:** kjv-bible-windows-setup.exe (installer), kjv-bible-windows.msi, or kjv-bible-windows-portable.zip (no install)."
-          fi

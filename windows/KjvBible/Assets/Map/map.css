@@ -1,0 +1,18 @@
+html, body, #map { margin: 0; height: 100%; font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif; }
+body { background: #cfe0ea; }
+body.dark { background: #0f1c26; color-scheme: dark; }
+#note {
+  position: absolute; left: 12px; bottom: 12px; padding: 6px 12px; border-radius: 6px; font-size: 12px;
+  background: rgba(255, 255, 255, .9); color: #1b1b1b; border: 1px solid rgba(0, 0, 0, .1);
+}
+.dark #note { background: rgba(44, 44, 44, .92); color: #fff; border-color: rgba(255, 255, 255, .1); }
+
+/* Map buttons in the style of the rest of Windows. */
+.maplibregl-ctrl-group { border-radius: 6px; box-shadow: 0 2px 8px rgba(0, 0, 0, .18) !important; overflow: hidden; }
+.maplibregl-ctrl-group button { width: 34px; height: 34px; }
+.dark .maplibregl-ctrl-group { background: #2c2c2c; }
+.dark .maplibregl-ctrl-group button + button { border-top-color: #444; }
+.dark .maplibregl-ctrl-group .maplibregl-ctrl-icon { filter: invert(1); }
+.dark .maplibregl-ctrl-attrib { background: rgba(32, 32, 32, .75); }
+.dark .maplibregl-ctrl-attrib, .dark .maplibregl-ctrl-attrib a { color: #ddd; }
+.dark .maplibregl-ctrl-scale { background: rgba(32, 32, 32, .6); color: #ddd; border-color: #aaa; }
