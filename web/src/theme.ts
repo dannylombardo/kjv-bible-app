@@ -127,17 +127,21 @@ effect(() => {
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 export const reducedMotion = signal(reduced.matches);
 reduced.addEventListener("change", (e) => (reducedMotion.value = e.matches));
-let webgl: boolean | undefined;
+let webgl: boolean | undefined, software = false;
 export function hasWebGL(): boolean {
   if (webgl === undefined) {
     try {
       const gl = document.createElement("canvas").getContext("webgl2");
       webgl = !!gl;
+      const info = gl?.getExtension("WEBGL_debug_renderer_info");
+      software = !!info && /swiftshader|llvmpipe|softpipe|basic render/i.test(String(gl!.getParameter(info.UNMASKED_RENDERER_WEBGL)));
       gl?.getExtension("WEBGL_lose_context")?.loseContext();
     } catch { webgl = false; }
   }
   return webgl;
 }
+/** Without a graphics card every frame is drawn by the processor: fine for a book, too slow for a globe with mountains. */
+export const slowGraphics = () => hasWebGL() && software;
 /** Whether to show 3D depth and motion at all (Style > 3D). */
 export const threeD = computed(() => settings.value.threeD);
 effect(() => { document.documentElement.classList.toggle("flat", !threeD.value); });

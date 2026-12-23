@@ -8,7 +8,7 @@ export default defineConfig({
   timeout: 45_000,
   expect: { timeout: 15_000 },
   fullyParallel: true,
-  workers: 3,
+  workers: process.env.CI ? 2 : 3,
   use: {
     baseURL: "http://localhost:4173/",
     serviceWorkers: "block",

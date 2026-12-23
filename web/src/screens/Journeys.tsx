@@ -4,7 +4,7 @@ import { idLabel, journeys as allJourneys, spanLabel, verse, type Journey, type 
 import { Icon } from "../icons";
 import { createMap, fit, flyTo, FONT, point, setData, type MapGL } from "../map";
 import { note, route } from "../router";
-import { dark, hasWebGL, reducedMotion, threeD } from "../theme";
+import { dark, hasWebGL, reducedMotion, slowGraphics, threeD } from "../theme";
 import { back, Btn, cx, go, IconButton, openVerse, Sheet, to, useAsync } from "../ui";
 import { MapFrame } from "./Atlas";
 
@@ -23,7 +23,7 @@ export function Journeys() {
   const stop = j?.stops[step - 1];
   const host = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<{ map: MapGL; simple: boolean } | null>(null);
-  const isDark = dark.value, deep = threeD.value, still = reducedMotion.value;
+  const isDark = dark.value, deep = threeD.value && !slowGraphics(), still = reducedMotion.value;
   const pick = useRef<(seq: number) => void>(() => {});
   pick.current = (seq) => { setPlaying(false); setStep(seq + 1); };
 
@@ -84,7 +84,7 @@ export function Journeys() {
   const strip = useRef<HTMLDivElement>(null);
   useEffect(() => { strip.current?.querySelector(".on")?.scrollIntoView({ block: "nearest", inline: "center", behavior: still ? "auto" : "smooth" }); }, [step, j]);
   return (
-    <MapFrame host={host} note={view?.simple ? "Showing the simple map: the detailed one couldn't be reached. " : ""}>
+    <MapFrame host={host} note={(view?.simple ? "Showing the simple map: the detailed one couldn't be reached. " : "") + (threeD.value && slowGraphics() ? "Flat map: this browser isn't using a graphics card. " : "")}>
       <div class="map-top">
         <div class="field map-field journey-field">
           <IconButton icon="back" label="Back" onClick={back} />

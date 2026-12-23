@@ -3,7 +3,7 @@ import { idLabel, places as allPlaces, placesForChapter, placesForVerse, refLabe
 import { Icon } from "../icons";
 import { createMap, CREDIT, fit, flyTo, FONT, pinImage, point, setData, type MapGL } from "../map";
 import { route } from "../router";
-import { dark, hasWebGL, reducedMotion, threeD } from "../theme";
+import { dark, hasWebGL, reducedMotion, slowGraphics, threeD } from "../theme";
 import { back, Btn, Chip, Chips, go, IconButton, openVerse, Spinner, to, useAsync } from "../ui";
 
 const MANY = 120;
@@ -23,7 +23,7 @@ export function Atlas() {
   const shown = list?.scope === scope ? list.places : undefined;
   const host = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<{ map: MapGL; simple: boolean } | null>(null);
-  const isDark = dark.value, deep = threeD.value, still = reducedMotion.value;
+  const isDark = dark.value, deep = threeD.value && !slowGraphics(), still = reducedMotion.value;
 
   const pick = (p: Place) => {
     setQuery("");
@@ -67,6 +67,15 @@ export function Atlas() {
     if (!view) return;
     if (places.length > MANY) flyTo(view.map, { lat: 31.6, lon: 35.3 }, 5.8, still); else fit(view.map, places, 8.6, still);
   };
+  // The place asked for, or the only one, opens on its own; the lists don't wait for the map.
+  const opened = useRef<Place[] | null>(null), wanted = useRef<Place | undefined>(undefined);
+  useEffect(() => {
+    if (!shown || opened.current === shown) return;
+    const target = !opened.current && passage.place ? shown.find((p) => p.id === passage.place) : shown.length === 1 ? shown[0] : undefined;
+    opened.current = shown;
+    wanted.current = target;
+    if (target) setSelected(target);
+  }, [shown]);
   useEffect(() => {
     if (!view || !shown) return;
     const many = shown.length > MANY;
@@ -74,9 +83,9 @@ export function Atlas() {
     setData(view.map, "selected", selected ? [point(selected.lon, selected.lat, { id: selected.id, name: selected.name })] : []);
     for (const [l, on] of [["dots", many], ["dot-names", many], ["pins", !many]] as const) view.map.setLayoutProperty(l, "visibility", on ? "visible" : "none");
     if (fitted.current === shown) return;
-    const target = !fitted.current && passage.place ? shown.find((p) => p.id === passage.place) : shown.length === 1 ? shown[0] : undefined;
     fitted.current = shown;
-    if (target) pick(target); else if (!selected) showAll(shown);
+    const at = selected ?? wanted.current;
+    if (at) flyTo(view.map, at, Math.max(view.map.getZoom(), 9.3), still); else showAll(shown);
   }, [view, shown, selected]);
 
   const text = query.trim().toLowerCase();
@@ -84,7 +93,7 @@ export function Atlas() {
   const scopes = !has ? [] : ([["verse", "This verse"], ["chapter", "This chapter"], ["all", "All places"]] as const).slice(v ? 0 : 1);
   const hint = scope === "verse" ? `Places in ${refLabel(b, c, v)}` : scope === "chapter" ? `Places in ${refLabel(b, c)}` : "Search Bible places";
   return (
-    <MapFrame host={host} note={view?.simple ? "Showing the simple map: the detailed one couldn't be reached. " : ""}>
+    <MapFrame host={host} note={(view?.simple ? "Showing the simple map: the detailed one couldn't be reached. " : "") + (threeD.value && slowGraphics() ? "Flat map: this browser isn't using a graphics card. " : "")}>
       <div class="map-top">
         <form class="field map-field" role="search" onSubmit={(e) => { e.preventDefault(); if (suggestions[0]) pick(suggestions[0]); }}>
           <IconButton icon="back" label="Back" onClick={back} />

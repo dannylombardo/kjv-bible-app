@@ -153,6 +153,8 @@ test.describe("without WebGL", () => {
     await expect(page.getByRole("button", { name: "John", exact: true })).toBeVisible();
     await page.goto("#/map?book=44&chapter=16");
     await expect(page.getByText("15 places mentioned")).toBeVisible();
+    await page.locator(".place-tile", { hasText: "Derbe" }).click();
+    await expect(page.locator(".map-card h2")).toHaveText("Derbe");
   });
 });
 
