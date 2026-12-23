@@ -16,9 +16,9 @@ namespace KjvBible;
 public static class Glyph
 {
     public const string Home = "\uE80F", Read = "\uE736", Search = "\uE721", Library = "\uE8F1", Dictionary = "\uE82D", Translate = "\uE8C1",
-        Compare = "\uE89A", Shield = "\uEA18", Bookmark = "\uE8A4", BookmarkFilled = "\uE735", Note = "\uE70B", Calendar = "\uE787", Timeline = "\uE81C",
+        Compare = "\uE89A", Shield = "\uEA18", Bookmark = "\uE734", BookmarkFilled = "\uE735", Note = "\uE70B", Calendar = "\uE787", Timeline = "\uE81C",
         Globe = "\uE909", Pin = "\uE707", Route = "\uE7AD", Ask = "\uE8BD", Settings = "\uE713", Copy = "\uE8C8", Share = "\uE72D",
-        Highlight = "\uE7E6", Previous = "\uE76B", Next = "\uE76C", Pane = "\uE90D", Font = "\uE8D2", Paragraph = "\uE8E4", Numbers = "\uE8EF",
+        Highlight = "\uE7E6", Previous = "\uE76B", Next = "\uE76C", Pane = "\uE90D", Font = "\uE8D2", Paragraph = "\uE8E4", Numbers = "\uE8C1",
         Add = "\uE710", Delete = "\uE74D", Check = "\uE73E", More = "\uE712", NewWindow = "\uE8A7", ZoomIn = "\uE8A3", ZoomOut = "\uE71F",
         Play = "\uE768", Pause = "\uE769", Stop = "\uE71A", Send = "\uE724", Download = "\uE896", Link = "\uE71B", Sun = "\uE706",
         List = "\uE8FD", Clear = "\uE894", FullScreen = "\uE740", Dot = "\uF136";
@@ -168,20 +168,13 @@ public static class Ui
     /// <summary>A virtualized list whose rows are built in code.</summary>
     public static ListView List<T>(Func<T, UIElement> row, Action<T>? click = null, Func<T, string>? name = null)
     {
-        var list = new ListView
+        var list = new RowList(item => item is T t ? row(t) : null, item => item is T t && name != null ? name(t) : null)
         {
             SelectionMode = ListViewSelectionMode.None,
             IsItemClickEnabled = click != null,
             ItemContainerStyle = Style("Row"),
             ItemContainerTransitions = [],
             Padding = new Thickness(0, 0, 0, 24),
-        };
-        list.ContainerContentChanging += (_, e) =>
-        {
-            if (e.InRecycleQueue || e.Item is not T item) return;
-            e.ItemContainer.Content = row(item);
-            if (name != null) AutomationProperties.SetName(e.ItemContainer, name(item));
-            e.Handled = true;
         };
         if (click != null) list.ItemClick += (_, e) => { if (e.ClickedItem is T item) click(item); };
         return list;
@@ -306,6 +299,25 @@ public static class Ui
         {
             Platform.AppFolders.Log("Page", e);
         }
+    }
+}
+
+/// <summary>A list that asks for each row's content as the row comes into view.</summary>
+public sealed partial class RowList(Func<object, UIElement?> row, Func<object, string?> name) : ListView
+{
+    protected override void PrepareContainerForItemOverride(DependencyObject element, object item)
+    {
+        base.PrepareContainerForItemOverride(element, item);
+        if (element is not ListViewItem container) return;
+        container.Content = row(item);
+        AutomationProperties.SetName(container, name(item) ?? "");
+    }
+
+    /// <summary>For the self test: rows on screen, and how many of them show something.</summary>
+    internal (int Items, int Rows, int Filled) Describe()
+    {
+        var rows = Enumerable.Range(0, Items.Count).Take(200).Select(ContainerFromIndex).OfType<ListViewItem>().ToList();
+        return (Items.Count, rows.Count, rows.Count(r => r.Content is UIElement && r.ActualHeight > 10));
     }
 }
 

@@ -57,7 +57,19 @@ internal static class SelfTest
             await then();
             await Task.Delay(900);
         }
+        Lists(App.Window.Root, picture);
         await Picture(picture);
+    }
+
+    /// <summary>Every list with items must show rows.</summary>
+    private static void Lists(DependencyObject from, string page)
+    {
+        if (from is RowList list && list.ActualHeight > 50)
+        {
+            var (items, rows, filled) = list.Describe();
+            Check($"{page}: list of {items}, {filled} of {rows} rows filled", items == 0 || filled > 0);
+        }
+        for (var i = 0; i < Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(from); i++) Lists(Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(from, i), page);
     }
 
     /// <summary>A style that is missing or broken shows up here by name, not as a crash on some page.</summary>
@@ -110,6 +122,7 @@ internal static class SelfTest
             window.Page<ReadPage>()!.Active.Page.TestWordCard();
             return Task.CompletedTask;
         }, 2000);
+        Check("The word card opens", window.Page<ReadPage>()!.Active.Page.WordCardOpen);
         await Open("read-refs", new ReadRoute(1001001), () =>
         {
             var reader = window.Page<ReadPage>()!;

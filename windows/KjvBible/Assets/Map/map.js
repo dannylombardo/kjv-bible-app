@@ -102,7 +102,7 @@ function addLayers() {
   });
   const line = { 'line-cap': 'round', 'line-join': 'round' };
   const color = state.journey?.color ?? pin;
-  map.addLayer({ id: 'route', type: 'line', source: 'route', layout: line, paint: { 'line-color': color, 'line-width': 3, 'line-opacity': 0.45, 'line-dasharray': [1, 2] } });
+  map.addLayer({ id: 'route', type: 'line', source: 'route', layout: line, paint: { 'line-color': color, 'line-width': 3, 'line-opacity': 0.8, 'line-dasharray': [1, 2] } });
   map.addLayer({ id: 'done', type: 'line', source: 'done', layout: line, paint: { 'line-color': color, 'line-width': 4 } });
   map.addLayer({
     id: 'stop-dots', type: 'circle', source: 'stops',

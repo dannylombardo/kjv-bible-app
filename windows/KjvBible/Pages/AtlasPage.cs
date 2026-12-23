@@ -152,6 +152,7 @@ public sealed partial class AtlasPage : AppPage
     {
         await _loading;
         Pause();
+        Send(new { type = "theme", dark = Dark }); // the theme may have changed while another page was open
         var atlas = (AtlasRoute)route;
         if (atlas.Journey > 0 && _journeys.FirstOrDefault(j => j.Id == atlas.Journey) is { } journey)
         {

@@ -27,7 +27,7 @@ public sealed partial class AskPage : AppPage
     ];
 
     private readonly Assistant _assistant = new();
-    private readonly StackPanel _talk = new() { Spacing = 16, MaxWidth = 820, Padding = new Thickness(24, 8, 24, 24) };
+    private readonly StackPanel _talk = new() { Spacing = 16 };
     private readonly ScrollViewer _scroll;
     private readonly StackPanel _intro = new() { Spacing = 12 };
     private readonly TextBox _input = new() { PlaceholderText = "Ask about a verse, word or place", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MaxHeight = 140 };
@@ -45,7 +45,7 @@ public sealed partial class AskPage : AppPage
 
     public AskPage()
     {
-        _scroll = new ScrollViewer { Content = _talk };
+        _scroll = new ScrollViewer { Content = new Border { Child = _talk, MaxWidth = 820, Padding = new Thickness(24, 8, 24, 24) } };
         AutomationProperties.SetName(_input, "Your question");
         _send.Click += (_, _) => SendOrStop();
         _input.TextChanged += (_, _) => ShowSendButton();

@@ -179,7 +179,17 @@ public sealed partial class MainWindow : Window
             _host.Content = page;
             Ui.FadeIn(page);
         }
-        page.Show(route);
+        // Some controls ignore changes made before they are on screen, so a page is filled once it is.
+        if (page.IsLoaded) page.Show(route);
+        else
+        {
+            void Shown(object sender, RoutedEventArgs e)
+            {
+                page.Loaded -= Shown;
+                if (_current == route) page.Show(route);
+            }
+            page.Loaded += Shown;
+        }
         _titleBar.IsBackButtonEnabled = _back.Count > 0;
         if (_nav.IsLoaded) SelectCurrent();
     }

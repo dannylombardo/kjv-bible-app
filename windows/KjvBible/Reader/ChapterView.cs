@@ -37,6 +37,7 @@ public sealed partial class ChapterView : UserControl
     private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _flash;
 
     private readonly List<Piece> _pieces = [];
+    private readonly List<(Run Run, int Start)> _runs = [];
     private readonly List<(Run Run, int VerseId, MarkKind Kind)> _marks = [];
     /// <summary>Where each verse's text starts and ends, counted in characters, for the text highlighters.</summary>
     private readonly Dictionary<int, (int Start, int Length)> _ranges = [];
@@ -247,6 +248,7 @@ public sealed partial class ChapterView : UserControl
         _pieces.Clear();
         _marks.Clear();
         _ranges.Clear();
+        _runs.Clear();
         var notes = App.User.NotesByVerse();
         var position = 0;
         Paragraph? paragraph = null;
@@ -255,6 +257,7 @@ public sealed partial class ChapterView : UserControl
         {
             var run = new Run { Text = text };
             paragraph!.Inlines.Add(run);
+            _runs.Add((run, position));
             position += text.Length;
             return run;
         }
@@ -296,6 +299,7 @@ public sealed partial class ChapterView : UserControl
                 if (style.Italic && s.Italics) run.FontStyle = Windows.UI.Text.FontStyle.Italic;
                 if (style.Red && s.RedLetters) run.Foreground = redBrush;
                 _pieces.Add(new Piece(run, verse.Id, firstToken, [.. starts]));
+                if (style.Italic && s.Italics) Add("\u200A\u200A"); // slanted letters lean into the next word
                 firstToken += starts.Count;
                 words.Clear();
                 starts.Clear();
@@ -364,9 +368,15 @@ public sealed partial class ChapterView : UserControl
 
     private void Shade(IEnumerable<int> verses, Color color)
     {
-        var h = new TextHighlighter { Background = new SolidColorBrush(color), Foreground = null };
-        foreach (var v in verses) h.Ranges.Add(new TextRange { StartIndex = _ranges[v].Start, Length = _ranges[v].Length });
-        if (h.Ranges.Count > 0) _text.TextHighlighters.Add(h);
+        // A highlighter also sets the color of the text, so there is one for each color in the verses: red letters stay red.
+        var ink = (SolidColorBrush)_text.Foreground;
+        var parts = verses.SelectMany(v => _runs.Where(r => r.Start >= _ranges[v].Start && r.Start < _ranges[v].Start + _ranges[v].Length));
+        foreach (var group in parts.GroupBy(r => (r.Run.ReadLocalValue(TextElement.ForegroundProperty) as SolidColorBrush ?? ink).Color))
+        {
+            var h = new TextHighlighter { Background = new SolidColorBrush(color), Foreground = new SolidColorBrush(group.Key) };
+            foreach (var (run, start) in group) h.Ranges.Add(new TextRange { StartIndex = start, Length = run.Text.Length });
+            _text.TextHighlighters.Add(h);
+        }
     }
 
     // ------------------------------------------------------------ Finding what is under the pointer
@@ -624,7 +634,13 @@ public sealed partial class ChapterView : UserControl
     {
         var piece = _pieces.Last(p => p.VerseId == Ref.Verse(Chapter.Book, Chapter.Chapter, 2));
         var r = piece.Run.ContentStart.GetCharacterRect(LogicalDirection.Forward);
-        _pointer = new Point(r.X + 4, r.Y + r.Height / 2);
+        for (var x = r.X + 4; x < r.X + 400; x += 8)
+        {
+            _pointer = new Point(x, r.Y + r.Height / 2);
+            if (Find(_pointer) is { Token.Strongs.Length: > 0 }) break;
+        }
         Ui.Run(ShowWordCard);
     }
+
+    internal bool WordCardOpen => _card.IsOpen;
 }

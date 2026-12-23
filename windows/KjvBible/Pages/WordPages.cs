@@ -2,6 +2,7 @@ using KjvBible.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 
 namespace KjvBible.Pages;
 
@@ -131,13 +132,19 @@ public sealed partial class StrongsPage : AppPage
         if (_strong != strong) return;
 
         VerseResults results = null!;
-        var filter = new GridView { SelectionMode = ListViewSelectionMode.Single, ItemsSource = renderings.Take(40).Select(r => $"{r.English}  {r.Count}").ToList() };
-        AutomationProperties.SetName(filter, "How the KJV translates it. Pick one to filter the verses.");
-        filter.SelectionChanged += (_, _) =>
+        // Picking a translation shows only its verses; picking it again shows them all.
+        var words = new List<ToggleButton>();
+        foreach (var r in renderings.Take(24))
         {
-            var word = filter.SelectedIndex < 0 ? null : renderings[filter.SelectedIndex].English;
-            results.Show(word == null ? hits : hits.Where(h => h.Words.Contains(word)).ToList());
-        };
+            var b = new ToggleButton { Content = $"{r.English}  {r.Count}", Padding = new Thickness(10, 3, 10, 4) };
+            b.Click += (_, _) =>
+            {
+                foreach (var other in words) if (other != b) other.IsChecked = false;
+                results.Show(b.IsChecked == true ? hits.Where(h => h.Words.Contains(r.English)).ToList() : hits);
+            };
+            words.Add(b);
+        }
+        var filter = Ui.Wrap(6, words);
         var lemma = Ui.Selectable(entry?.Lemma ?? strong, "Original");
         lemma.FontSize = 40;
         results = new VerseResults(Ui.Column(8,

@@ -61,7 +61,7 @@ jobs:
           $env:KJV_SELFTEST = "$env:RUNNER_TEMP\pictures"
           $env:KJV_DATA = "$env:RUNNER_TEMP\data"
           New-Item -ItemType Directory -Force $env:KJV_DATA, $env:KJV_SELFTEST | Out-Null
-          if ('${{ inputs.model }}' -eq 'true') { $env:KJV_SELFTEST_MODEL = '1' }
+          if ('${{ inputs.model || contains(github.event.head_commit.message, '[model]') }}' -eq 'true') { $env:KJV_SELFTEST_MODEL = '1' }
           $app = Start-Process $exe -PassThru
           $done = $app.WaitForExit(1500000)
           if (-not $done) { $app.Kill() }
@@ -79,7 +79,7 @@ jobs:
         run: |
           Get-ChildItem "$env:RUNNER_TEMP\pictures\*.jpg" | ForEach-Object {
             $text = [Convert]::ToBase64String([IO.File]::ReadAllBytes($_))
-            for ($i = 0; $i -lt $text.Length; $i += 8000) { "SHOT $($_.BaseName) $($text.Substring($i, [Math]::Min(8000, $text.Length - $i)))" }
+            for ($i = 0; $i -lt $text.Length; $i += 4000) { "SHOT $($_.BaseName) $($text.Substring($i, [Math]::Min(4000, $text.Length - $i)))" }
           }
 
       - name: Installer and portable zip
