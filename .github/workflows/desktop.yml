@@ -77,10 +77,27 @@ jobs:
           fi
           ls -la "$GITHUB_WORKSPACE/dist"
 
+      # To try a branch's build. Only a convenience, and kept briefly: stored artifacts count toward the
+      # account's storage quota, and a full quota must not fail the build. (Release files don't count.)
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push'
+        continue-on-error: true
         with:
           name: kjv-bible-${{ matrix.name }}
           path: dist/*
+          retention-days: 3
+
+      # Adds this system's files to the release the Android build just made, so these links always serve the
+      # newest build: https://github.com/<repo>/releases/latest/download/<file name>
+      - name: Add to latest release
+        if: github.event_name == 'workflow_run' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          ls -la dist
+          for i in $(seq 1 30); do gh release view latest > /dev/null 2>&1 && break; sleep 20; done
+          gh release upload latest dist/* --clobber
 
   # Opens the app on several screens and pushes PNGs to the desktop-screenshots branch (for checking the UI).
   # Linux runners have no GPU, so the maps are checked on Windows (Direct3D's software adapter).
@@ -100,6 +117,7 @@ jobs:
       - name: Screenshots
         run: .github/desktop/screenshots.sh /tmp/shots
       - uses: actions/download-artifact@v4
+        continue-on-error: true
         with:
           name: screenshots-windows
           path: /tmp/shots/windows
@@ -130,30 +148,22 @@ jobs:
         run: .github/desktop/screenshots.sh "$RUNNER_TEMP/shots" map journeys home
       - uses: actions/upload-artifact@v4
         if: always()
+        continue-on-error: true
         with:
           name: screenshots-windows
           path: ${{ runner.temp }}/shots
+          retention-days: 1
 
   release:
     needs: build
     if: github.event_name == 'workflow_run' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
-        with:
-          path: dist
-          merge-multiple: true
-
-      # Adds the desktop files to the release the Android build just made, so these links always serve
-      # the newest build: https://github.com/<repo>/releases/latest/download/<file name>
-      - name: Add to latest release
+      - name: Describe the files in the release notes
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          ls -la dist
-          for i in $(seq 1 30); do gh release view latest > /dev/null 2>&1 && break; sleep 20; done
-          gh release upload latest dist/* --clobber
           body="$(gh release view latest --json body --jq .body)"
           if ! grep -q "Windows and Linux" <<< "$body"; then
             gh release edit latest --notes "$body
