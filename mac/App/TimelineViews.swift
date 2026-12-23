@@ -93,6 +93,10 @@ struct TimelineInspector: View {
 
 // MARK: - Tables
 
+private extension TimelineItem {
+    var duration: Double { end - start }
+}
+
 private struct ItemTable: View {
     enum Columns { case events, kings, books }
     @Environment(AppModel.self) private var app
@@ -112,14 +116,10 @@ private struct ItemTable: View {
                 }
             }
             .width(min: 140, ideal: 260)
-            if columns == .books {
-                TableColumn("Written", value: \.writtenStart) { Text($0.written).monospacedDigit() }.width(min: 90, ideal: 130)
-            } else {
-                TableColumn(columns == .kings ? "Office" : "Length", value: columns == .kings ? \.kind.label : \.length) { t in
-                    Text(columns == .kings ? t.kind.label : t.length)
-                }
-                .width(min: 80, ideal: 120)
+            TableColumn(columns == .kings ? "Office" : columns == .books ? "Written" : "Length", value: columns == .books ? \.writtenStart : \.duration) { t in
+                Text(columns == .kings ? t.kind.label : columns == .books ? t.written : t.length).monospacedDigit()
             }
+            .width(min: 90, ideal: 130)
             TableColumn("Passage", value: \.verse) { t in
                 if t.verse > 0 { Button(app.bible.label(t.verse)) { window.read(t.verse) }.buttonStyle(.link) }
             }

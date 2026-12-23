@@ -48,7 +48,7 @@ public final class Bible: @unchecked Sendable {
     }
 
     /// Queries only fail if the app's own file is damaged, so callers get an empty list instead of an error to handle.
-    private func query<T>(_ sql: String, _ args: [Bindable] = [], _ map: (Row) -> T) -> [T] {
+    private func query<T>(_ sql: String, _ args: [SQLValue] = [], _ map: (Row) -> T) -> [T] {
         do { return try db.query(sql, args, map) } catch {
             assertionFailure("\(error) in \(sql)")
             return []

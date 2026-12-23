@@ -56,8 +56,9 @@ struct MapCanvas: NSViewRepresentable {
             return r
         }
 
-        func mapView(_ view: MKMapView, didSelect annotation: MKAnnotation) {
+        func mapView(_ view: MKMapView, didSelect annotationView: MKAnnotationView) {
             if quiet { return }
+            let annotation = annotationView.annotation
             if let mark = annotation as? Mark {
                 map.selection = mark.pin.id
             } else if let cluster = annotation as? MKClusterAnnotation {

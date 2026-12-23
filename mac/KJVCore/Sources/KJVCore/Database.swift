@@ -11,19 +11,19 @@ public struct DatabaseError: Error, LocalizedError {
 }
 
 /// A value that can be bound to a `?` in a query.
-public protocol Bindable {
+public protocol SQLValue {
     func bind(to statement: OpaquePointer, at index: Int32)
 }
 
 private let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
-extension Int: Bindable {
+extension Int: SQLValue {
     public func bind(to s: OpaquePointer, at i: Int32) { sqlite3_bind_int64(s, i, Int64(self)) }
 }
-extension Double: Bindable {
+extension Double: SQLValue {
     public func bind(to s: OpaquePointer, at i: Int32) { sqlite3_bind_double(s, i, self) }
 }
-extension String: Bindable {
+extension String: SQLValue {
     public func bind(to s: OpaquePointer, at i: Int32) { sqlite3_bind_text(s, i, self, -1, transient) }
 }
 
@@ -64,7 +64,7 @@ public final class Database: @unchecked Sendable {
 
     deinit { sqlite3_close(handle) }
 
-    public func query<T>(_ sql: String, _ args: [Bindable] = [], _ map: (Row) -> T) throws -> [T] {
+    public func query<T>(_ sql: String, _ args: [SQLValue] = [], _ map: (Row) -> T) throws -> [T] {
         lock.lock()
         defer { lock.unlock() }
         var statement: OpaquePointer?
@@ -81,7 +81,7 @@ public final class Database: @unchecked Sendable {
         }
     }
 
-    public func run(_ sql: String, _ args: [Bindable] = []) throws {
+    public func run(_ sql: String, _ args: [SQLValue] = []) throws {
         _ = try query(sql, args) { _ in () }
     }
 

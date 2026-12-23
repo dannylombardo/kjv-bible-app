@@ -198,15 +198,15 @@ enum KingColor {
 }
 
 /// Text with some ranges marked.
-func marked(_ text: String, _ ranges: [NSRange], _ style: (inout AttributedString.SubSequence) -> Void) -> AttributedString {
+func marked(_ text: String, _ ranges: [NSRange], _ style: (inout AttributedString) -> Void) -> AttributedString {
     var out = AttributedString()
     let ns = text as NSString
     var last = 0
     for r in ranges where r.location >= last {
         out += AttributedString(ns.substring(with: NSRange(location: last, length: r.location - last)))
-        var piece = AttributedString(ns.substring(with: r))[...]
+        var piece = AttributedString(ns.substring(with: r))
         style(&piece)
-        out += AttributedString(piece)
+        out += piece
         last = NSMaxRange(r)
     }
     return out + AttributedString(ns.substring(from: last))

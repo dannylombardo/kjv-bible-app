@@ -306,31 +306,42 @@ struct CompareView: View {
 
     private func column(_ s: String) -> some View { Text(s).frame(maxWidth: .infinity, alignment: .leading) }
 
-    private func row(_ line: Line) -> some View {
+    /// The KJV's words, with the key words other versions leave out marked.
+    private func kjv(_ line: Line) -> AttributedString {
         let keys = Set(line.others.flatMap { $0?.dropped ?? [] })
-        return HStack(alignment: .top, spacing: 20) {
-            Button("\(line.verse.verse)") { window.read(line.id) }.buttonStyle(.link).monospacedDigit().frame(width: 28, alignment: .trailing)
-            Text(marked(line.verse.text, line.others.compactMap { $0 }.max { $0.text.count < $1.text.count }.map {
-                differences(in: line.verse.text, from: line.others.allSatisfy { $0?.missing == true } ? "" : $0.text, onlyKeys: keys)
-            } ?? []) { $0.backgroundColor = .green.opacity(0.28) })
-                .frame(maxWidth: .infinity, alignment: .leading)
-            ForEach(Array(line.others.enumerated()), id: \.offset) { _, alt in
-                VStack(alignment: .leading, spacing: 4) {
-                    if let alt, !alt.missing { Text(alt.text) } else { Text("Verse left out").foregroundStyle(.red) }
-                    if let alt, !alt.dropped.isEmpty, !alt.missing {
-                        Text("Leaves out: \(alt.dropped.joined(separator: ", "))").font(.callout).foregroundStyle(.red)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
+        guard !keys.isEmpty else { return AttributedString(line.verse.text) }
+        // Compare with the version that leaves out the most.
+        let other = line.others.compactMap { $0 }.max { $0.dropped.count < $1.dropped.count }?.text ?? ""
+        let ranges = differences(in: line.verse.text, from: other, onlyKeys: keys)
+        return marked(line.verse.text, ranges) { $0.swiftUI.backgroundColor = Color.green.opacity(0.28) }
+    }
+
+    private func row(_ line: Line) -> some View {
+        HStack(alignment: .top, spacing: 20) {
+            Button("\(line.verse.verse)") { window.read(line.id) }
+                .buttonStyle(.link).monospacedDigit().frame(width: 28, alignment: .trailing)
+            Text(kjv(line)).frame(maxWidth: .infinity, alignment: .leading)
+            ForEach(Array(line.others.enumerated()), id: \.offset) { _, alt in other(alt) }
         }
         .font(.system(size: 14, design: .serif))
         .lineSpacing(3)
         .textSelection(.enabled)
         .padding(.horizontal, 20).padding(.vertical, 9)
-        .background(line.changed ? AnyShapeStyle(.red.opacity(0.05)) : AnyShapeStyle(.clear))
+        .background(Color.red.opacity(line.changed ? 0.05 : 0))
         .overlay(alignment: .bottom) { Divider().padding(.leading, 68) }
         .id(line.id)
+    }
+
+    private func other(_ alt: AltVerse?) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let alt, !alt.missing {
+                Text(alt.text)
+                if !alt.dropped.isEmpty { Text("Leaves out: \(alt.dropped.joined(separator: ", "))").font(.callout).foregroundStyle(.red) }
+            } else {
+                Text("Verse left out").foregroundStyle(.red)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -494,7 +505,7 @@ private struct SideBySide: View {
             Button(app.bible.label(from: id, to: end)) { window.read(id) }.buttonStyle(.link).font(.headline)
             HStack(alignment: .top, spacing: 12) {
                 card("KJV", Text(marked(kjv, dropped.isEmpty ? [] : differences(in: kjv, from: first.map(\.text).joined(separator: " "), onlyKeys: dropped)) {
-                    $0.backgroundColor = .green.opacity(0.3)
+                    $0.swiftUI.backgroundColor = Color.green.opacity(0.3)
                 }), .green)
                 ForEach(Array(versions.enumerated()), id: \.offset) { i, v in
                     let texts = ids.compactMap { alts[i][$0] }
