@@ -10,9 +10,9 @@
         "--socket=wayland",
         "--device=dri",
         "--share=network",
-        "--env=GI_TYPELIB_PATH=/app/lib/girepository-1.0",
         "--filesystem=~/.local/share/KJV Bible:ro"
     ],
+    "build-options": { "libdir": "/app/lib" },
     "cleanup": ["/include", "/lib/pkgconfig", "/share/man", "/share/gir-1.0", "*.la", "*.a"],
     "modules": [
         {
