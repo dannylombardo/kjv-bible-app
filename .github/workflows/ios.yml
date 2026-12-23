@@ -99,7 +99,8 @@ jobs:
           cp -R "build/xcode/Build/Products/Release-iphoneos/KJV Bible.app" build/ipa/Payload/
           (cd build/ipa && zip -qry ../kjv-bible.ipa Payload)
           ls -la build/kjv-bible.ipa
-          du -sh "build/ipa/Payload/KJV Bible.app"/* | sort -h | tail -8
+          du -sh "build/ipa/Payload/KJV Bible.app"/* "build/ipa/Payload/KJV Bible.app"/Frameworks/* | sort -h | tail -10
+          for f in KjvShared CLiteRTLM; do test -f "build/ipa/Payload/KJV Bible.app/Frameworks/$f.framework/$f"; done
 
       # https://github.com/<repo>/releases/latest/download/kjv-bible.ipa always serves the newest build.
       - name: Add to latest release

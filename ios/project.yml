@@ -62,3 +62,23 @@ targets:
       - name: Build the shared Kotlin code
         script: cd "$SRCROOT" && ./gradlew embedAndSignAppleFrameworkForXcode
         basedOnDependencyAnalysis: false
+    postBuildScripts:
+      # Xcode links LiteRT-LM's engine (a prebuilt framework inside the Swift package) but leaves it out of the
+      # app, which then can't start.
+      - name: Embed the LiteRT-LM engine
+        script: |
+          set -e
+          name=CLiteRTLM.framework
+          dest="$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH"
+          [ -d "$dest/$name" ] && exit 0
+          if [ ! -d "$BUILT_PRODUCTS_DIR/$name" ]; then
+            echo "error: $name is not in $BUILT_PRODUCTS_DIR"
+            ls "$BUILT_PRODUCTS_DIR"
+            exit 1
+          fi
+          mkdir -p "$dest"
+          rsync -a --exclude Headers --exclude Modules "$BUILT_PRODUCTS_DIR/$name" "$dest/"
+          if [ "$CODE_SIGNING_ALLOWED" != NO ] && [ -n "$EXPANDED_CODE_SIGN_IDENTITY" ]; then
+            codesign --force --sign "$EXPANDED_CODE_SIGN_IDENTITY" --timestamp=none "$dest/$name"
+          fi
+        basedOnDependencyAnalysis: false
