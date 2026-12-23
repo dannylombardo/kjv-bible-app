@@ -11,7 +11,13 @@ An offline King James Bible with the Hebrew and Greek underneath it, an interact
 
 Every push to `main` runs the launch test, builds the APK and replaces the `latest` release, so that link always gets the newest build (see `.github/workflows/build.yml`). `.github/workflows/screenshots.yml` also runs each build on an emulator and saves light/dark screenshots and any crash log to the `screenshots` branch.
 
-The same app for [Windows and Linux](desktop/README.md) and for [iPhone and iPad](ios/README.md) is built from this code.
+## Install on iPhone or iPad
+
+[kjv-bible.ipa](https://github.com/dannylombardo/kjv-bible-app/releases/latest/download/kjv-bible.ipa) is the same app, built from this code. It has to be signed with your Apple ID to install; [ios/README.md](ios/README.md) has the steps.
+
+## Install on Linux
+
+Download [kjv-bible-linux-amd64.deb](https://github.com/dannylombardo/kjv-bible-app/releases/latest/download/kjv-bible-linux-amd64.deb) (Ubuntu 24.04, Debian 13, Mint 22 or newer) or [kjv-bible-linux.flatpak](https://github.com/dannylombardo/kjv-bible-app/releases/latest/download/kjv-bible-linux.flatpak) (any other distribution). It is a separate app made for the Linux desktop; see [linux/README.md](linux/README.md).
 
 ## Features
 

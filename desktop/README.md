@@ -13,9 +13,7 @@ Sign in to GitHub first (the repo is private), then download from the `latest` r
 
 The installer isn't code-signed, so Windows SmartScreen may say it "protected your PC": click **More info**, then **Run anyway**. New versions install over the old one.
 
-**Linux (64-bit)**
-- Debian, Ubuntu, Mint, Pop!_OS: https://github.com/dannylombardo/kjv-bible-app/releases/latest/download/kjv-bible-linux-amd64.deb, then `sudo apt install ./kjv-bible-linux-amd64.deb`. It appears in the app menu under Education.
-- Any distribution: https://github.com/dannylombardo/kjv-bible-app/releases/latest/download/kjv-bible-linux-x64.tar.gz, extract it and run the program in its `bin` folder.
+**Linux** has its own app, in [`linux/`](../linux/README.md).
 
 Your bookmarks, highlights, notes, plans and settings are kept in `%APPDATA%\KJV Bible` on Windows and `~/.local/share/KJV Bible` on Linux.
 
@@ -42,4 +40,4 @@ cd desktop
 ./gradlew packageMsi packageExe   # Windows installers (on Windows)
 ```
 
-`.github/workflows/desktop.yml` builds the Windows and Linux files on every push, and on `main` adds them to the `latest` release after the Android build. It also opens the app on several screens and pushes screenshots to the `desktop-screenshots` branch.
+`.github/workflows/desktop.yml` builds the Windows files on every push, and on `main` adds them to the `latest` release after the Android build. It also opens the app on several screens and pushes screenshots to the `desktop-screenshots` branch.

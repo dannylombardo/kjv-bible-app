@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Service
+Name=KJV Bible
+Comment=Find Bible verses
+Icon=@APP_ID@
+X-KDE-ServiceTypes=Plasma/Runner
+X-Plasma-API=DBus
+X-Plasma-DBusRunner-Service=@APP_ID@
+X-Plasma-DBusRunner-Path=/io/github/dannylombardo/KJVBible/krunner
+X-Plasma-Request-Actions-Once=true
+X-KDE-PluginInfo-Name=@APP_ID@
+X-KDE-PluginInfo-EnabledByDefault=true
