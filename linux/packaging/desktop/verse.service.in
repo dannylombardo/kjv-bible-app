@@ -1,0 +1,8 @@
+[Unit]
+Description=Verse of the day
+ConditionEnvironment=|DISPLAY
+ConditionEnvironment=|WAYLAND_DISPLAY
+
+[Service]
+Type=oneshot
+ExecStart=@BINDIR@/kjv-bible --notify

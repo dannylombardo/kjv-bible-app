@@ -1,0 +1,66 @@
+{
+    "id": "io.github.dannylombardo.KJVBible",
+    "runtime": "org.gnome.Platform",
+    "runtime-version": "51",
+    "sdk": "org.gnome.Sdk",
+    "command": "kjv-bible",
+    "finish-args": [
+        "--share=ipc",
+        "--socket=fallback-x11",
+        "--socket=wayland",
+        "--device=dri",
+        "--share=network",
+        "--filesystem=~/.local/share/KJV Bible:ro"
+    ],
+    "build-options": { "libdir": "/app/lib" },
+    "cleanup": ["/include", "/lib/pkgconfig", "/share/man", "/share/gir-1.0", "*.la", "*.a"],
+    "modules": [
+        {
+            "name": "protobuf-c",
+            "config-opts": ["--disable-protoc"],
+            "sources": [
+                {
+                    "type": "archive",
+                    "url": "https://github.com/protobuf-c/protobuf-c/releases/download/v1.5.2/protobuf-c-1.5.2.tar.gz",
+                    "sha256": "e2c86271873a79c92b58fef7ebf8de1aa0df4738347a8bd5d4e65a80a16d0d24"
+                }
+            ]
+        },
+        {
+            "name": "libshumate",
+            "buildsystem": "meson",
+            "config-opts": ["-Ddemos=false", "-Dgtk_doc=false", "-Dvapi=false"],
+            "sources": [
+                {
+                    "type": "archive",
+                    "url": "https://download.gnome.org/sources/libshumate/1.7/libshumate-1.7.1.tar.xz",
+                    "sha256": "5316878f7d6a2124d8d53bdd3a34b3656f1c2337b2082aa59ed667969c0bd8f4"
+                }
+            ]
+        },
+        {
+            "name": "litert-lm",
+            "buildsystem": "simple",
+            "build-commands": ["python3 -m zipfile -e litert_lm_api-*.whl /app/lib/kjv-bible"],
+            "sources": [
+                {
+                    "type": "file",
+                    "url": "https://files.pythonhosted.org/packages/b8/47/c273b02d2f0bd97fc90707d18ed99918ade660f8d5d5a7a7142a25c6c223/litert_lm_api-0.21.0-py3-none-manylinux_2_27_x86_64.whl",
+                    "sha256": "abd1741a9236016f6d43d0ee64a5bc9e40752181021a314eaac48e2879656709"
+                }
+            ]
+        },
+        {
+            "name": "kjv-bible",
+            "buildsystem": "meson",
+            "subdir": "linux",
+            "config-opts": ["-Dsystemd=false"],
+            "post-install": ["python3 -m compileall -q --invalidation-mode unchecked-hash /app/share/kjv-bible/kjv_bible"],
+            "sources": [
+                { "type": "dir", "path": "../linux", "dest": "linux", "skip": ["build", "dist", ".flatpak-builder", "data/bible.db"] },
+                { "type": "dir", "path": "../app/src/main/res/font", "dest": "app/src/main/res/font" },
+                { "type": "file", "path": "../app/src/main/assets/bible.dat", "dest": "app/src/main/assets" }
+            ]
+        }
+    ]
+}

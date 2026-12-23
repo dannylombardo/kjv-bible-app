@@ -1,0 +1,351 @@
+{
+ "intro": "For over four hundred years the King James Bible has been the Bible of the English-speaking world. Every major modern version since 1881 is built on a different Greek text from the one the KJV translators used, and the differences are not only in style. Verses are removed, the blood is taken out, and titles of the Lord Jesus Christ are changed. This section shows the history, the manuscripts, and the verses themselves, with the KJV and two public domain modern versions side by side so you can see every change for yourself.",
+ "arguments": [
+  {
+   "title": "God promised to preserve his words",
+   "text": "The Bible says God would keep his words, not just their general ideas. The KJV stands in the line of the text that believers used, copied and read in the churches for centuries.",
+   "refs": [
+    19012006,
+    19012007,
+    40024035,
+    60001025
+   ]
+  },
+  {
+   "title": "It follows the text the churches used",
+   "text": "The KJV New Testament is translated from the Received Text, which agrees with the great body of Greek manuscripts copied and used through church history. Modern versions lean mainly on a few old manuscripts that disagree with the majority and often with each other.",
+   "refs": []
+  },
+  {
+   "title": "A word-for-word translation",
+   "text": "The translators kept close to the Hebrew and Greek, and printed words they had to add in italics so the reader can see them. Thee, thou and thy are singular and ye and you are plural, a distinction the original languages make and modern English has lost.",
+   "refs": []
+  },
+  {
+   "title": "Warnings against changing God's word",
+   "text": "Scripture warns against adding to or taking away from the words of God.",
+   "refs": [
+    5004002,
+    20030006,
+    66022018,
+    66022019,
+    47002017
+   ]
+  }
+ ],
+ "history": [
+  {
+   "year": "1382",
+   "title": "Wycliffe's Bible",
+   "text": "The first complete Bible in English, translated from the Latin Vulgate and copied by hand."
+  },
+  {
+   "year": "1516",
+   "title": "Erasmus prints the Greek New Testament",
+   "text": "The first published Greek New Testament. With the later editions of Stephanus (1550) and Beza, it became the Received Text (Textus Receptus)."
+  },
+  {
+   "year": "1524",
+   "title": "The Hebrew Masoretic Text",
+   "text": "Daniel Bomberg's Second Rabbinic Bible, edited by Jacob ben Chayyim (1524 to 1525), gave the Hebrew Old Testament text the KJV translators used."
+  },
+  {
+   "year": "1526",
+   "title": "Tyndale's New Testament",
+   "text": "William Tyndale translated the New Testament from Greek, the first printed in English. He was strangled and burned at the stake in 1536 for it. Much of his wording lives on in the KJV."
+  },
+  {
+   "year": "1535 to 1568",
+   "title": "Coverdale, Great, Geneva and Bishops' Bibles",
+   "text": "Coverdale gave the first complete printed English Bible (1535), followed by the Great Bible (1539), the Geneva Bible (1560) and the Bishops' Bible (1568)."
+  },
+  {
+   "year": "1604",
+   "title": "Hampton Court Conference",
+   "text": "John Rainolds proposed a new translation and King James I approved it. About 47 scholars worked in six companies at Westminster, Oxford and Cambridge, checking each other's work."
+  },
+  {
+   "year": "1611",
+   "title": "The Authorized Version",
+   "text": "Printed by Robert Barker. The translators worked from the Hebrew and Greek and compared every earlier English Bible."
+  },
+  {
+   "year": "1769",
+   "title": "The standard text",
+   "text": "Benjamin Blayney's Oxford edition standardized spelling and printing. It is the KJV text printed today."
+  },
+  {
+   "year": "1844 to 1859",
+   "title": "Codex Sinaiticus",
+   "text": "Constantin von Tischendorf took leaves from St. Catherine's Monastery at Mount Sinai in 1844, and the rest of the codex in 1859. It is full of corrections by many later hands."
+  },
+  {
+   "year": "1475 / 1800s",
+   "title": "Codex Vaticanus",
+   "text": "Kept in the Vatican Library (listed in its 1475 catalogue). It leaves out Mark 16:9 to 20, leaving a blank space where the ending would go."
+  },
+  {
+   "year": "1881",
+   "title": "Westcott and Hort, and the Revised Version",
+   "text": "B. F. Westcott and F. J. A. Hort published a new Greek text built mainly on Vaticanus and Sinaiticus, and the Revised Version followed it. Dean John Burgon answered them in The Revision Revised (1883)."
+  },
+  {
+   "year": "1901 to today",
+   "title": "The modern versions",
+   "text": "The ASV (1901), RSV (1952), NASB (1971), NIV (1978), ESV (2001), CSB and BSB all follow this critical text, now edited as Nestle-Aland and UBS."
+  }
+ ],
+ "two_texts": "There are over 5,800 Greek manuscripts of the New Testament. Most of them agree closely with each other. This family, often called the Byzantine or Majority text, was copied and read by Greek-speaking churches for over a thousand years, and the Received Text behind the KJV belongs to it.\n\nModern versions follow a critical text that gives most weight to a small number of old manuscripts from Egypt, chiefly Codex Vaticanus and Codex Sinaiticus. These two disagree with each other in thousands of places, and where they leave words out, every version built on them leaves them out too.\n\nIn the Old Testament the KJV follows the Hebrew Masoretic Text. Modern versions also start from the Masoretic Text, but sometimes replace its readings with the Greek Septuagint, the Dead Sea Scrolls, or a scholar's guess.",
+ "topics": [
+  {
+   "key": "blood",
+   "title": "The blood",
+   "subtitle": "Where the blood of Christ is taken out or weakened",
+   "intro": "Without shedding of blood is no remission (Hebrews 9:22). In these verses modern versions remove or soften what the KJV says about the blood of Jesus Christ and how he purged our sins.",
+   "verses": [
+    {
+     "id": 51001014,
+     "title": "\"Through his blood\" removed",
+     "note": "Modern versions read \"in whom we have redemption, the forgiveness of sins\" and leave out \"through his blood\". The KJV keeps the price of our redemption in the verse.",
+     "end": 0
+    },
+    {
+     "id": 66001005,
+     "title": "\"Washed\" becomes \"loosed\" or \"freed\"",
+     "note": "The KJV says he washed us from our sins in his own blood. The ASV reads \"loosed\" and the NIV and BSB read \"freed\" or \"released\".",
+     "end": 0
+    },
+    {
+     "id": 58001003,
+     "title": "\"By himself\" removed",
+     "note": "Most Greek manuscripts say he purged our sins by himself. Modern versions drop \"by himself\" and read \"provided purification\" or \"made purification\".",
+     "end": 0
+    },
+    {
+     "id": 40026028,
+     "title": "\"New testament\" becomes \"covenant\"",
+     "note": "Most Greek manuscripts read the NEW testament in his blood. Modern versions drop \"new\".",
+     "end": 0
+    },
+    {
+     "id": 44020028,
+     "title": "\"Church of God\" becomes \"church of the Lord\"",
+     "note": "The KJV says God purchased the church with his own blood, a plain statement that Jesus is God. The ASV changes it to \"the church of the Lord\".",
+     "end": 0
+    }
+   ]
+  },
+  {
+   "key": "jesus",
+   "title": "Who Jesus is",
+   "subtitle": "His deity, virgin birth and titles",
+   "intro": "These verses teach that Jesus Christ is God manifest in the flesh, the only begotten Son, born of a virgin, whose goings forth have been from everlasting. Modern versions change them.",
+   "verses": [
+    {
+     "id": 54003016,
+     "title": "\"God was manifest in the flesh\"",
+     "note": "Most Greek manuscripts read \"God\". Modern versions read \"He\" or \"He who\", which removes one of the clearest verses on the deity of Christ.",
+     "end": 0
+    },
+    {
+     "id": 43001018,
+     "title": "\"The only begotten Son\"",
+     "note": "The NASB reads \"the only begotten God\" and the NIV and BSB \"the one and only Son, who is himself God\", following a few Egyptian manuscripts.",
+     "end": 0
+    },
+    {
+     "id": 42002033,
+     "title": "\"Joseph\" becomes \"his father\"",
+     "note": "Most Greek manuscripts read \"Joseph and his mother\". Modern versions call Joseph his father, which clouds the virgin birth.",
+     "end": 0
+    },
+    {
+     "id": 42002043,
+     "title": "\"Joseph and his mother\" becomes \"his parents\"",
+     "note": "The same change again: the KJV never calls Joseph the father of Jesus here.",
+     "end": 0
+    },
+    {
+     "id": 40001025,
+     "title": "\"Her firstborn son\" shortened",
+     "note": "Modern versions read only \"a son\" and drop \"her firstborn\".",
+     "end": 0
+    },
+    {
+     "id": 33005002,
+     "title": "\"From everlasting\"",
+     "note": "The KJV says the ruler from Bethlehem has goings forth from everlasting, that is, he is eternal. The NIV reads \"from ancient times\".",
+     "end": 0
+    },
+    {
+     "id": 27003025,
+     "title": "\"The Son of God\" becomes \"a son of the gods\"",
+     "note": "In the fire with Shadrach, Meshach and Abednego, the KJV says the fourth is like the Son of God. Modern versions read \"a son of the gods\".",
+     "end": 0
+    },
+    {
+     "id": 23014012,
+     "title": "\"Lucifer\" becomes \"day star\" or \"morning star\"",
+     "note": "The KJV names Lucifer. Modern versions read \"day star\" or \"morning star\", a title the Lord Jesus gives himself in Revelation 22:16.",
+     "end": 0
+    },
+    {
+     "id": 46015047,
+     "title": "\"The Lord from heaven\"",
+     "note": "Most Greek manuscripts read \"the second man is the Lord from heaven\". Modern versions drop \"the Lord\".",
+     "end": 0
+    },
+    {
+     "id": 49003009,
+     "title": "\"Created all things by Jesus Christ\"",
+     "note": "Most Greek manuscripts say God created all things by Jesus Christ. Modern versions drop \"by Jesus Christ\".",
+     "end": 0
+    },
+    {
+     "id": 48004007,
+     "title": "\"An heir of God through Christ\"",
+     "note": "Modern versions read \"an heir through God\" and leave Christ out.",
+     "end": 0
+    },
+    {
+     "id": 43006069,
+     "title": "\"That Christ, the Son of the living God\"",
+     "note": "Peter's confession in most Greek manuscripts. Modern versions read \"the Holy One of God\".",
+     "end": 0
+    },
+    {
+     "id": 45014010,
+     "title": "\"The judgment seat of Christ\"",
+     "note": "Most Greek manuscripts read \"of Christ\", and verse 11 then calls him Lord and God. Modern versions read \"of God\".",
+     "end": 0
+    },
+    {
+     "id": 42023042,
+     "title": "\"Lord, remember me\"",
+     "note": "The thief on the cross called Jesus Lord. Modern versions drop \"Lord\".",
+     "end": 0
+    },
+    {
+     "id": 43003013,
+     "title": "\"The Son of man which is in heaven\"",
+     "note": "Jesus said he was in heaven while speaking on earth, showing he is everywhere present. Modern versions drop \"which is in heaven\".",
+     "end": 0
+    },
+    {
+     "id": 40019017,
+     "title": "\"Why callest thou me good?\"",
+     "note": "Jesus asks the young man why he calls him good, since none is good but God. Modern versions change the question to \"why do you ask me about what is good?\"",
+     "end": 0
+    },
+    {
+     "id": 66001011,
+     "title": "\"I am Alpha and Omega, the first and the last\"",
+     "note": "Modern versions remove these words of the Lord Jesus from Revelation 1:11.",
+     "end": 0
+    }
+   ]
+  },
+  {
+   "key": "salvation",
+   "title": "Salvation and faith",
+   "subtitle": "Verses about believing on Christ",
+   "intro": "Some of the plainest verses on how to be saved are changed or removed.",
+   "verses": [
+    {
+     "id": 44008037,
+     "title": "The eunuch's confession removed",
+     "note": "\"I believe that Jesus Christ is the Son of God.\" Modern versions remove the whole verse. Irenaeus quoted it around AD 180, long before Vaticanus and Sinaiticus were copied.",
+     "end": 0
+    },
+    {
+     "id": 43006047,
+     "title": "\"Believeth on me\"",
+     "note": "Most Greek manuscripts read \"on me\". Modern versions read only \"he who believes has eternal life\", without saying who to believe on.",
+     "end": 0
+    },
+    {
+     "id": 40018011,
+     "title": "\"To save that which was lost\"",
+     "note": "Removed from modern versions.",
+     "end": 0
+    },
+    {
+     "id": 42009056,
+     "title": "\"Not come to destroy men's lives, but to save them\"",
+     "note": "Modern versions remove these words of Jesus.",
+     "end": 0
+    },
+    {
+     "id": 62005007,
+     "title": "The Father, the Word and the Holy Ghost",
+     "note": "The clearest statement of the Trinity in Scripture. Modern versions remove it. KJV defenders point to Latin witnesses such as Cyprian (around AD 250) and to the Greek grammar of the passage, which reads awkwardly without it.",
+     "end": 0
+    }
+   ]
+  },
+  {
+   "key": "words",
+   "title": "The words of Christ shortened",
+   "subtitle": "Sayings of Jesus cut down",
+   "intro": "In these places modern versions shorten what the Lord Jesus said.",
+   "verses": [
+    {
+     "id": 40005044,
+     "title": "\"Bless them that curse you\"",
+     "note": "Most Greek manuscripts include \"bless them that curse you, do good to them that hate you\". Modern versions cut it.",
+     "end": 0
+    },
+    {
+     "id": 40006013,
+     "title": "\"For thine is the kingdom\"",
+     "note": "Most Greek manuscripts end the Lord's Prayer with \"For thine is the kingdom, and the power, and the glory, for ever. Amen.\" Modern versions remove it.",
+     "end": 0
+    },
+    {
+     "id": 42004004,
+     "title": "\"But by every word of God\"",
+     "note": "Jesus answered Satan with the word of God, and modern versions remove \"but by every word of God\".",
+     "end": 0
+    },
+    {
+     "id": 42011002,
+     "title": "The Lord's Prayer in Luke",
+     "note": "Modern versions remove \"Our\", \"which art in heaven\" and \"Thy will be done, as in heaven, so in earth\".",
+     "end": 0
+    },
+    {
+     "id": 40020016,
+     "title": "\"Many be called, but few chosen\"",
+     "note": "Removed here in modern versions.",
+     "end": 0
+    },
+    {
+     "id": 40025013,
+     "title": "\"Wherein the Son of man cometh\"",
+     "note": "Modern versions drop the Son of man's coming from the end of the verse.",
+     "end": 0
+    }
+   ]
+  },
+  {
+   "key": "passages",
+   "title": "Passages put in brackets",
+   "subtitle": "Whole passages marked as doubtful",
+   "intro": "Modern versions print these passages but put them in brackets or add a note saying the earliest manuscripts do not have them, which tells readers they are not really Scripture.",
+   "verses": [
+    {
+     "id": 41016009,
+     "title": "The end of Mark (16:9 to 20)",
+     "note": "The resurrection appearances and the great commission in Mark. Found in the great majority of Greek manuscripts and quoted by Irenaeus around AD 180. Vaticanus leaves a blank space where these verses belong, as if the copyist knew they existed.",
+     "end": 41016020
+    },
+    {
+     "id": 43007053,
+     "title": "The woman taken in adultery (John 7:53 to 8:11)",
+     "note": "Jerome kept it in the Latin Vulgate and wrote that it was found in many Greek and Latin manuscripts. Augustine wrote that some removed it because they feared it would be misused.",
+     "end": 43008011
+    }
+   ]
+  }
+ ]
+}

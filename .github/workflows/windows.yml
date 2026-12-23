@@ -110,25 +110,6 @@ jobs:
           Start-Sleep 3
           if (Test-Path "$folder\KJV Bible.exe") { throw 'Uninstalling left the app behind.' }
 
-      # TEMPORARY: upgrading from the first desktop version
-      - name: Upgrade from the old version
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release download latest -p kjv-bible-windows.msi -D old
-          Start-Process msiexec -ArgumentList '/i','old\kjv-bible-windows.msi','/qn','/norestart' -Wait
-          $old = Get-ChildItem "$env:LOCALAPPDATA","$env:ProgramFiles" -Recurse -Filter 'KJV Bible.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
-          "Old app: $($old.FullName)"
-          $p = Start-Process $old.FullName -PassThru; Start-Sleep 40; Stop-Process -Name 'KJV Bible' -Force -ErrorAction SilentlyContinue; Start-Sleep 2
-          Get-ChildItem "$env:APPDATA\KJV Bible" -Recurse -File | Format-Table Length, FullName
-          Start-Process dist/kjv-bible-windows-setup.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/LOG=setup.log' -Wait
-          "Old app still there: $(Test-Path $old.FullName)"
-          Get-ChildItem HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall, HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall | Get-ItemProperty | Where-Object DisplayName -like 'KJV*' | Format-Table DisplayName, DisplayVersion, PSChildName
-          $app = Start-Process "$env:LOCALAPPDATA\Programs\KJV Bible\KJV Bible.exe" -PassThru; Start-Sleep 12; "New app open: $(-not $app.HasExited)"
-          Get-ChildItem "$env:APPDATA\KJV Bible" -Recurse -File | Format-Table Length, FullName
-          Get-Content "$env:LOCALAPPDATA\KJV Bible\log.txt","$env:APPDATA\KJV Bible\settings.json" -ErrorAction SilentlyContinue
-          Stop-Process $app -ErrorAction SilentlyContinue
-
       # For trying a branch out. Artifact storage is small on a private repository, so it is kept briefly and may be refused.
       - uses: actions/upload-artifact@v4
         if: github.event_name != 'workflow_run'

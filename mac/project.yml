@@ -1,0 +1,59 @@
+# XcodeGen turns this into KJVBible.xcodeproj: `brew install xcodegen && xcodegen` in this folder.
+name: KJVBible
+options:
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+packages:
+  KJVCore:
+    path: KJVCore
+  LiteRTLM:
+    url: https://github.com/google-ai-edge/LiteRT-LM.git
+    exactVersion: 0.21.0
+targets:
+  KJVBible:
+    type: application
+    platform: macOS
+    sources:
+      - App
+    dependencies:
+      - package: KJVCore
+      - package: LiteRTLM
+    info:
+      path: build/Info.plist
+      properties:
+        CFBundleDisplayName: KJV Bible
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.reference
+        LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        NSHumanReadableCopyright: The King James Version is in the public domain.
+        CFBundleURLTypes:
+          - CFBundleURLName: app.kjvbible.mac
+            CFBundleURLSchemes: [kjvbible]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.kjvbible.mac
+        PRODUCT_NAME: KJV Bible
+        PRODUCT_MODULE_NAME: KJVBible
+        MARKETING_VERSION: 1.0.1
+        CURRENT_PROJECT_VERSION: 1
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        SWIFT_VERSION: "5.0"
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_STYLE: Manual
+        ENABLE_HARDENED_RUNTIME: NO
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+    postCompileScripts:
+      - name: Copy the Bible and the fonts
+        # The Bible ships unpacked, so the app opens it in place without a copy of its own.
+        script: |
+          out="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH"
+          mkdir -p "$out"
+          cp "$SRCROOT"/../app/src/main/res/font/*.ttf "$out/"
+          gunzip -c < "$SRCROOT/../app/src/main/assets/bible.dat" > "$out/bible.db"
+        inputFiles:
+          - $(SRCROOT)/../app/src/main/assets/bible.dat
+        outputFiles:
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/bible.db

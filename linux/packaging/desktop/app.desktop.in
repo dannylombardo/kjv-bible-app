@@ -1,0 +1,29 @@
+[Desktop Entry]
+Type=Application
+Name=KJV Bible
+GenericName=Bible
+Comment=Read and study the King James Bible
+Exec=kjv-bible %U
+Icon=@APP_ID@
+Terminal=false
+Categories=GTK;GNOME;Education;Literature;
+Keywords=bible;kjv;king james;scripture;verse;concordance;strongs;hebrew;greek;
+MimeType=x-scheme-handler/kjv;
+StartupNotify=true
+DBusActivatable=true
+SingleMainWindow=false
+X-GNOME-UsesNotifications=true
+X-Purism-FormFactor=Workstation;Mobile;
+Actions=today;search;ask;
+
+[Desktop Action today]
+Name=Verse of the Day
+Exec=kjv-bible --daily
+
+[Desktop Action search]
+Name=Search the Bible
+Exec=kjv-bible --search
+
+[Desktop Action ask]
+Name=Ask a Question
+Exec=kjv-bible --ask
