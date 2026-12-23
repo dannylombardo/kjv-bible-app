@@ -6,12 +6,7 @@ The same app as the Android version, for computers: the reader (verse or paragra
 
 Sign in to GitHub first (the repo is private), then download from the `latest` release:
 
-**Windows**
-- Installer: https://github.com/dannylombardo/kjv-bible-app/releases/latest/download/kjv-bible-windows-setup.exe
-- Or the MSI: https://github.com/dannylombardo/kjv-bible-app/releases/latest/download/kjv-bible-windows.msi
-- Or no install: https://github.com/dannylombardo/kjv-bible-app/releases/latest/download/kjv-bible-windows-portable.zip (unzip, then run `KJV Bible.exe`)
-
-The installer isn't code-signed, so Windows SmartScreen may say it "protected your PC": click **More info**, then **Run anyway**. New versions install over the old one.
+**Windows** has its own app, in [`windows/`](../windows/README.md).
 
 **Linux (64-bit)**
 - Debian, Ubuntu, Mint, Pop!_OS: https://github.com/dannylombardo/kjv-bible-app/releases/latest/download/kjv-bible-linux-amd64.deb, then `sudo apt install ./kjv-bible-linux-amd64.deb`. It appears in the app menu under Education.
