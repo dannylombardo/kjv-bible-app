@@ -1,0 +1,132 @@
+name: Mac build
+
+# Builds the Mac app from mac/, opens every screen and takes its picture. On main it runs after each Android
+# build, then adds kjv-bible-mac.dmg to the rolling `latest` release, next to the APK (the Android workflow
+# recreates that release, so this must run after it).
+# Mac runners use up a private repository's free Actions minutes ten times as fast as Linux ones, so on other
+# branches this runs only when mac/ changes.
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['mac/**', '!mac/**.md', '.github/workflows/mac.yml']
+  workflow_run:
+    workflows: ['Android build']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mac-${{ github.event_name == 'workflow_run' && 'main' || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Everything but the screens runs on Linux too, where minutes are cheap.
+  test:
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'pull_request')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+      - name: Tests
+        working-directory: mac/KJVCore
+        run: |
+          sudo apt-get install -y -qq libsqlite3-dev > /dev/null
+          gunzip -c < ../../app/src/main/assets/bible.dat > /tmp/bible.db
+          KJV_DB=/tmp/bible.db swift test
+
+  build:
+    needs: test
+    runs-on: macos-latest
+    timeout-minutes: 40
+    env:
+      # LiteRT-LM keeps prebuilt files for other systems in Git LFS; the app doesn't need them.
+      GIT_LFS_SKIP_SMUDGE: 1
+      VERSION: 1.0.${{ github.run_number }}
+    defaults:
+      run:
+        working-directory: mac
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Generate the Xcode project
+        run: |
+          xcodebuild -version
+          brew install --quiet xcodegen
+          xcodegen generate --quiet
+
+      - name: Build
+        run: |
+          xcodebuild -project KJVBible.xcodeproj -scheme KJVBible -configuration Release \
+            -destination 'generic/platform=macOS' -derivedDataPath build/xcode \
+            MARKETING_VERSION=$VERSION CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            build > build/build.log 2>&1 || { grep -E 'error:|Undefined|ld:' build/build.log | sort -u | head -80; tail -15 build/build.log; exit 1; }
+          grep -E 'mac/App/.*warning:' build/build.log | sort -u | head -30 || true
+          mkdir -p build/out
+          mv "build/xcode/Build/Products/Release/KJV Bible.app" build/out/
+          codesign --verify --deep --strict "build/out/KJV Bible.app"
+          lipo -archs "build/out/KJV Bible.app/Contents/MacOS/KJV Bible"
+          du -sh "build/out/KJV Bible.app"
+
+      - name: Open every screen
+        env:
+          # Put [ask] in a commit message to also download the assistant's model and ask it a question.
+          KJV_MODEL: ${{ contains(github.event.head_commit.message, '[ask]') && '1' || '' }}
+        run: |
+          mkdir -p build/shots build/home
+          [ -n "$KJV_MODEL" ] || unset KJV_MODEL
+          KJV_TOUR="$PWD/build/shots" KJV_HOME="$PWD/build/home" "build/out/KJV Bible.app/Contents/MacOS/KJV Bible" > build/tour.log 2>&1 &
+          app=$!
+          ( sleep 900; kill $app 2> /dev/null ) &
+          wait $app && ok=1 || ok=0
+          grep -vE '^TOUR [0-9]' build/tour.log | tail -40
+          if [ $ok = 0 ]; then
+            sleep 5
+            for f in ~/Library/Logs/DiagnosticReports/KJV*; do [ -e "$f" ] && head -c 6000 "$f"; done
+            exit 1
+          fi
+
+      - name: Small copies of the pictures in the log
+        if: always()
+        run: |
+          for f in build/shots/*.png; do
+            [ -e "$f" ] || continue
+            sips -s format jpeg -s formatOptions 60 -Z 1300 "$f" --out "${f%.png}.jpg" > /dev/null
+            echo "SHOT $(basename "$f" .png) $(base64 -i "${f%.png}.jpg" | tr -d '\n')"
+          done
+
+      - name: Disk image
+        run: |
+          tools/make-dmg.sh "build/out/KJV Bible.app" build/kjv-bible-mac.dmg
+          ls -la build/kjv-bible-mac.dmg
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kjv-bible-mac
+          path: mac/build/kjv-bible-mac.dmg
+          compression-level: 0
+          retention-days: 14
+
+      # https://github.com/<repo>/releases/latest/download/kjv-bible-mac.dmg always serves the newest build.
+      - name: Add to latest release
+        if: github.event_name == 'workflow_run' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          for i in $(seq 1 30); do gh release view latest > /dev/null 2>&1 && break; sleep 20; done
+          gh release upload latest build/kjv-bible-mac.dmg --clobber
+          body="$(gh release view latest --json body --jq .body)"
+          if ! grep -q "kjv-bible-mac" <<< "$body"; then
+            gh release edit latest --notes "$body
+
+          **Mac:** kjv-bible-mac.dmg (macOS 14 or later). The first time, macOS asks you to allow it; see mac/README.md."
+          fi
