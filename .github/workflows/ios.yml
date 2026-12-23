@@ -61,11 +61,12 @@ jobs:
           xcodegen generate --quiet
 
       - name: Build for the simulator
+        id: simulator
         run: |
           mkdir -p build
           xcodebuild -project KjvBible.xcodeproj -scheme KjvBible -configuration Debug \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build/xcode \
-            -clonedSourcePackagesDirPath build/packages ARCHS=arm64 CODE_SIGNING_ALLOWED=NO \
+            -clonedSourcePackagesDirPath build/packages ARCHS=arm64 CODE_SIGN_IDENTITY=- \
             MARKETING_VERSION=$VERSION CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             build > build/simulator.log 2>&1 || { grep -E 'error:|^e: |Undefined|ld:|referenced from|"_' build/simulator.log | sort -u | head -60; tail -40 build/simulator.log; exit 1; }
 
@@ -87,6 +88,7 @@ jobs:
 
       # Unsigned: Sideloadly, AltStore or Xcode signs it with your own Apple ID when it is installed.
       - name: Build for iPhone and iPad
+        if: always() && steps.simulator.outcome == 'success'
         run: |
           xcodebuild -project KjvBible.xcodeproj -scheme KjvBible -configuration Release \
             -destination 'generic/platform=iOS' -derivedDataPath build/xcode \

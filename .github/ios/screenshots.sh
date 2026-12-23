@@ -5,6 +5,7 @@
 set -u
 app="$1"; out="$2"; id=app.kjvbible
 mkdir -p "$out"
+out="$(cd "$out" && pwd)" # simctl refuses to launch the app when a log path is relative
 phone=$(xcrun simctl list devices available -j | python3 -c '
 import json, sys
 all = [d for runtime in json.load(sys.stdin)["devices"].values() for d in runtime]
@@ -26,6 +27,13 @@ shot() {
 }
 # The first launch unpacks the Bible database.
 shot first home 25
+if [ $failed = 1 ]; then
+  # No point in trying the other screens; say what the system thought of the app instead.
+  xcrun simctl spawn "$phone" log show --last 2m --style compact \
+    --predicate 'eventMessage CONTAINS[c] "kjvbible" AND messageType IN {"error","fault"}' | tail -40 | cut -c1-600
+  find ~/Library/Logs/DiagnosticReports -name 'KJV*' -mmin -5 -exec head -c 9000 {} \;
+  exit 1
+fi
 shot home home
 shot reader read/43/3
 shot interlinear words/43/1/1
