@@ -62,7 +62,7 @@ jobs:
 
       - name: Build for the simulator
         run: |
-          set -o pipefail
+          mkdir -p build
           xcodebuild -project KjvBible.xcodeproj -scheme KjvBible -configuration Debug \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build/xcode \
             -clonedSourcePackagesDirPath build/packages ARCHS=arm64 CODE_SIGNING_ALLOWED=NO \

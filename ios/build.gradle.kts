@@ -97,6 +97,25 @@ kotlin {
             isStatic = false
             binaryOption("bundleId", "app.kjvbible.shared")
         }
+
+        // MapLibre carries its own SQLite, without full-text search, and the linker would keep whichever copy it
+        // meets first. Force-loading androidx's copy, which has everything MapLibre calls, makes it the only one.
+        val klibs = target.compilations.getByName("main").compileDependencyFiles
+        val extractSqlite = tasks.register<Sync>("extractSqlite${target.name.replaceFirstChar { it.uppercase() }}") {
+            from({
+                klibs.filter { "androidXBundledSqlite" in it.name }.also { check(!it.isEmpty) { "No bundled SQLite" } }
+                    .map { zipTree(it) }
+            }) {
+                include("**/libandroidXBundledSqlite.a")
+                eachFile { path = name }
+                includeEmptyDirs = false
+            }
+            into(layout.buildDirectory.dir("sqlite/${target.name}"))
+        }
+        target.binaries.configureEach {
+            linkerOpts("-force_load", layout.buildDirectory.file("sqlite/${target.name}/libandroidXBundledSqlite.a").get().asFile.path)
+            linkTaskProvider.configure { dependsOn(extractSqlite) }
+        }
     }
     compilerOptions {
         optIn.addAll(
