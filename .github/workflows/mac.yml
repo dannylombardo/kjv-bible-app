@@ -108,12 +108,16 @@ jobs:
           tools/make-dmg.sh "build/out/KJV Bible.app" build/kjv-bible-mac.dmg
           ls -la build/kjv-bible-mac.dmg
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: kjv-bible-mac
-          path: mac/build/kjv-bible-mac.dmg
-          compression-level: 0
-          retention-days: 14
+      # A build to try before a branch is merged. Release files don't count toward the Actions storage limit.
+      - name: Preview release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view mac-preview > /dev/null 2>&1 || gh release create mac-preview --prerelease --target "$GITHUB_SHA" \
+            --title "Mac preview" --notes "A test build of the Mac app from a branch. The first time you open it, macOS asks you to allow it; see mac/README.md."
+          gh release upload mac-preview build/kjv-bible-mac.dmg --clobber
 
       # https://github.com/<repo>/releases/latest/download/kjv-bible-mac.dmg always serves the newest build.
       - name: Add to latest release
@@ -124,6 +128,7 @@ jobs:
         run: |
           for i in $(seq 1 30); do gh release view latest > /dev/null 2>&1 && break; sleep 20; done
           gh release upload latest build/kjv-bible-mac.dmg --clobber
+          gh release delete mac-preview --yes --cleanup-tag || true
           body="$(gh release view latest --json body --jq .body)"
           if ! grep -q "kjv-bible-mac" <<< "$body"; then
             gh release edit latest --notes "$body

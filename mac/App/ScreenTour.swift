@@ -47,6 +47,7 @@ enum ScreenTour {
         app.save(note)
         w.go(.read(43003000))
         await shot("02-reader")
+        expect(main.frame.width < 1350, "The window keeps its size")
         w.selection = [43003016]
         w.strong = "G0025"
         w.stepVerse(1)
@@ -126,10 +127,11 @@ enum ScreenTour {
         exit(0)
     }
 
+    private static func expect(_ ok: Bool, _ what: String) { if !ok { fail(what) } }
+
     /// The parts pictures can't show.
     private static func checks(_ w: WindowModel) {
         let app = w.app
-        func expect(_ ok: Bool, _ what: String) { if !ok { fail(what) } }
         w.searchText = "1 cor 13:4"
         w.submitSearch()
         expect(w.route == .read(46013004) && w.selection == [46013004], "A typed reference opens its verse")

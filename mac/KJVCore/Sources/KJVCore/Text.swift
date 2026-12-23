@@ -102,11 +102,18 @@ public func wordRanges(in text: String, matching words: Set<String>) -> [NSRange
         .map(\.range)
 }
 
-/// Ranges of words of `text` that begin with a search term.
+/// Ranges of `text` that a search matched: phrases in quotes, and words that begin with the other terms.
 public func searchRanges(in text: String, query: String) -> [NSRange] {
-    let terms = Pattern("[\\p{L}\\p{N}']{2,}").matches(query).map { Pattern.escape($0.groups[0]) }
+    let straight = query.replacingOccurrences(of: "“", with: "\"").replacingOccurrences(of: "”", with: "\"")
+    let word = Pattern("[\\p{L}\\p{N}']+")
+    let terms: [String] = Pattern("\"([^\"]+)\"|([^\\s\"]+)").matches(straight).compactMap { m in
+        let phrase = word.matches(m.groups[1]).map { Pattern.escape($0.groups[0]) }
+        if !phrase.isEmpty { return phrase.joined(separator: "[^\\p{L}\\p{N}]+") + "\\b" }
+        let w = word.matches(m.groups[2]).map { $0.groups[0] }.joined()
+        return w.count < 2 ? nil : Pattern.escape(w) + "[\\p{L}']*"
+    }
     guard !terms.isEmpty else { return [] }
-    return Pattern("\\b(" + terms.joined(separator: "|") + ")[\\p{L}']*", ignoreCase: true).matches(text).map(\.range)
+    return Pattern("\\b(" + terms.joined(separator: "|") + ")", ignoreCase: true).matches(text).map(\.range)
 }
 
 /// "3:1–4, 7" style labels for chosen verses of one chapter.

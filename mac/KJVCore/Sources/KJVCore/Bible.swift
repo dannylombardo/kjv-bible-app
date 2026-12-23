@@ -56,7 +56,8 @@ public final class Bible: @unchecked Sendable {
     }
 
     private static func place(_ r: Row) -> Place {
-        Place(id: r.int(0), name: r.text(1), lat: r.double(2), lon: r.double(3), region: r.text(4), about: r.text(5))
+        // Names are stored as "Great_Sea".
+        Place(id: r.int(0), name: r.text(1).replacingOccurrences(of: "_", with: " "), lat: r.double(2), lon: r.double(3), region: r.text(4), about: r.text(5))
     }
     private static func verse(_ r: Row) -> Verse { Verse(id: r.int(0), text: r.text(1)) }
     private static func lexEntry(_ r: Row) -> LexEntry {

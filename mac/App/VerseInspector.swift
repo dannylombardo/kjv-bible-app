@@ -40,6 +40,7 @@ struct VerseInspector: View {
             } else {
                 ContentUnavailableView("No Verse Selected", systemImage: "hand.point.up.left",
                                        description: Text("Click a verse, or any word in it, to study it here."))
+                    .frame(maxHeight: .infinity)
             }
         }
     }
@@ -111,7 +112,7 @@ private struct StudyPane: View {
         if !refs.isEmpty {
             Block("See Also") {
                 ForEach(refs) { CrossRefRow(ref: $0, lines: 2) }
-                Button("All Cross References") { window.tab = .references }.buttonStyle(.link)
+                Button("All Cross References") { window.tab = .references }.buttonStyle(.reference)
             }
         }
         Button { window.go(.ask(verse: verse)) } label: { Label("Ask About This Verse", systemImage: "sparkles") }
@@ -176,7 +177,7 @@ private struct OriginalPane: View {
             }
         }
         .environment(\.layoutDirection, hebrew ? .rightToLeft : .leftToRight)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: hebrew ? .trailing : .leading)
         if let strong = window.strong, let word = words.first(where: { Bible.baseStrong($0.strong) == Bible.baseStrong(strong) }) {
             Divider()
             WordDetail(word: word)

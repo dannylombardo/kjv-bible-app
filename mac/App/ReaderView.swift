@@ -284,7 +284,7 @@ struct StylePopover: View {
                 Toggle("Strong's numbers", isOn: $app.style.strongs)
                 Toggle("Verse numbers", isOn: $app.style.verseNumbers)
             }
-            SettingsLink { Text("More Reading Settings…") }.buttonStyle(.link)
+            SettingsLink { Text("More Reading Settings…") }.buttonStyle(.reference)
         }
         .padding(16)
         .frame(width: 300)

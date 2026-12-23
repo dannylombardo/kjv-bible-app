@@ -46,7 +46,6 @@ struct VerseList: View {
             .draggable(app.bible.quotation([verseOf(hit.id) == 0 ? hit.id + 1 : hit.id]))
         }
         .listStyle(.inset)
-        .alternatingRowBackgrounds()
         .contextMenu(forSelectionType: Int.self) { ids in
             let ids = ids.sorted()
             if let first = ids.first {
@@ -91,16 +90,32 @@ struct HighlightMenu: View {
     }
 }
 
-/// A list beside the thing chosen in it.
+/// A list beside the thing chosen in it, with a border you can drag.
 struct ListAndDetail<Side: View, Detail: View>: View {
     var width: CGFloat = 270
+    @State private var dragged: CGFloat?
+    @State private var before: CGFloat?
     @ViewBuilder let side: Side
     @ViewBuilder let detail: Detail
 
     var body: some View {
-        HSplitView {
-            side.frame(minWidth: 210, idealWidth: width, maxWidth: 420, maxHeight: .infinity)
-            detail.frame(minWidth: 340, maxWidth: .infinity, maxHeight: .infinity).layoutPriority(1)
+        HStack(spacing: 0) {
+            side.frame(width: dragged ?? width).frame(maxHeight: .infinity)
+            Divider()
+                .ignoresSafeArea()
+                .overlay {
+                    Color.clear.frame(width: 9).contentShape(.rect)
+                        .onHover { $0 ? NSCursor.resizeLeftRight.push() : NSCursor.pop() }
+                        .gesture(DragGesture(coordinateSpace: .global)
+                            .onChanged { d in
+                                let from = before ?? dragged ?? width
+                                before = from
+                                dragged = min(max(200, from + d.translation.width), 440)
+                            }
+                            .onEnded { _ in before = nil })
+                }
+                .zIndex(1)
+            detail.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 }
@@ -157,6 +172,20 @@ func linkified(_ text: String, _ bible: Bible, markdown: Bool = false) -> Attrib
         out[from..<to].link = Route.url("read", span.id)
     }
     return out
+}
+
+/// A reference you can click, in the accent color.
+struct ReferenceStyle: ButtonStyle {
+    @State private var over = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.foregroundStyle(.tint).underline(over).opacity(configuration.isPressed ? 0.6 : 1)
+            .contentShape(.rect).onHover { over = $0 }
+    }
+}
+
+extension ButtonStyle where Self == ReferenceStyle {
+    static var reference: ReferenceStyle { ReferenceStyle() }
 }
 
 /// Buttons that wrap onto as many lines as they need.

@@ -133,47 +133,8 @@ struct PlansView: View {
     @State private var making = false
 
     var body: some View {
-        ListAndDetail(width: 250) {
-            List(selection: Binding(get: { plan }, set: { window.show(.plans($0)) })) {
-                if !app.plans.isEmpty {
-                    Section("My Plans") {
-                        ForEach(app.plans) { p in
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(p.name)
-                                ProgressView(value: p.progress)
-                                Text(p.status()).font(.caption).foregroundStyle(p.behind() > 0 && !p.finished ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
-                            }
-                            .padding(.vertical, 3)
-                            .tag(p.id)
-                        }
-                    }
-                }
-            }
-        } detail: {
-            if let p = app.plan(plan) {
-                PlanDetail(plan: p).id(p.id)
-            } else {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 14) {
-                        Text("Start a Reading Plan").font(.title.weight(.semibold))
-                        ForEach(PlanTemplate.allCases) { t in
-                            HStack {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(t.title).font(.headline)
-                                    Text(t.about).foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                Button("Start") { window.show(.plans(app.startPlan(t).id)) }
-                            }
-                            Divider()
-                        }
-                        Button("Make Your Own…") { making = true }
-                    }
-                    .padding(26)
-                    .frame(maxWidth: 640)
-                    .frame(maxWidth: .infinity)
-                }
-            }
+        Group {
+            if app.plans.isEmpty { choices } else { split }
         }
         .toolbar {
             ToolbarItem {
@@ -185,6 +146,53 @@ struct PlansView: View {
             }
         }
         .sheet(isPresented: $making) { PlanMaker { window.show(.plans($0)) } }
+    }
+
+    private var split: some View {
+        ListAndDetail(width: 250) {
+            List(selection: Binding(get: { plan }, set: { window.show(.plans($0)) })) {
+                Section("My Plans") {
+                    ForEach(app.plans) { p in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(p.name)
+                            ProgressView(value: p.progress)
+                            Text(p.status()).font(.caption).foregroundStyle(p.behind() > 0 && !p.finished ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+                        }
+                        .padding(.vertical, 3)
+                        .tag(p.id)
+                    }
+                }
+            }
+        } detail: {
+            if let p = app.plan(plan) {
+                PlanDetail(plan: p).id(p.id)
+            } else {
+                choices
+            }
+        }
+    }
+
+    private var choices: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("Start a Reading Plan").font(.title.weight(.semibold))
+                ForEach(PlanTemplate.allCases) { t in
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(t.title).font(.headline)
+                            Text(t.about).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Button("Start") { window.show(.plans(app.startPlan(t).id)) }
+                    }
+                    Divider()
+                }
+                Button("Make Your Own…") { making = true }
+            }
+            .padding(26)
+            .frame(maxWidth: 640)
+            .frame(maxWidth: .infinity)
+        }
     }
 }
 

@@ -121,7 +121,7 @@ private struct ItemTable: View {
             }
             .width(min: 90, ideal: 130)
             TableColumn("Passage", value: \.verse) { t in
-                if t.verse > 0 { Button(app.bible.label(t.verse)) { window.read(t.verse) }.buttonStyle(.link) }
+                if t.verse > 0 { Button(app.bible.label(t.verse)) { window.read(t.verse) }.buttonStyle(.reference) }
             }
             .width(min: 100, ideal: 150)
         }

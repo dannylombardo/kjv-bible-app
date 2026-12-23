@@ -47,6 +47,8 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(bible.search("\"").count, 0)
         XCTAssertGreaterThan(bible.search("god's").count, 0)
         XCTAssertEqual(searchRanges(in: "Grace be gracious", query: "grac").count, 2)
+        // A phrase is one match, and its words don't count elsewhere.
+        XCTAssertEqual(searchRanges(in: "The glory of the Son of man", query: "\"son of man\" glor").map(\.length), [5, 10])
     }
 
     func testMarkup() {

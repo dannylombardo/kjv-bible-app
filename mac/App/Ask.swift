@@ -255,7 +255,7 @@ struct AskView: View {
             }
             Text("Answers are written on this Mac from KJV verses the app looks up. The assistant can make mistakes, so check it against the Bible.").foregroundStyle(.secondary)
             ForEach(verse == nil ? Self.examples : ["What does this verse mean?", "What is the setting of this verse?", "How do modern versions change this verse?"], id: \.self) { q in
-                Button(q) { app.assistant.ask(q, about: verse) }.buttonStyle(.link)
+                Button(q) { app.assistant.ask(q, about: verse) }.buttonStyle(.reference)
             }
         }
     }

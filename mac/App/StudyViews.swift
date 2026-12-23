@@ -208,15 +208,18 @@ struct DictionaryView: View {
         ListAndDetail {
             VStack(spacing: 0) {
                 FilterField(prompt: "Word, or words in a definition", text: $filter)
-                List(found, selection: Binding(get: { word }, set: { if let w = $0 { window.show(.dictionary(w)) } })) { h in
-                    VStack(alignment: .leading) {
-                        Text(h.word.capitalizedFirst)
-                        Text(h.snippet).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                ScrollViewReader { proxy in
+                    List(found, selection: Binding(get: { word }, set: { if let w = $0 { window.show(.dictionary(w)) } })) { h in
+                        VStack(alignment: .leading) {
+                            Text(h.word.capitalizedFirst)
+                            Text(h.snippet).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                        }
                     }
+                    .onChange(of: found) { if let word { proxy.scrollTo(word, anchor: .center) } }
                 }
             }
             .task(id: filter) {
-                let q = filter.trimmed.isEmpty ? String((word ?? "a").prefix(2)) : filter
+                let q = filter.trimmed.isEmpty ? String((word ?? "a").prefix(3)) : filter
                 // Let typing settle: searching definitions takes a moment.
                 try? await Task.sleep(for: .milliseconds(filter.isEmpty ? 0 : 150))
                 if Task.isCancelled { return }
@@ -319,7 +322,7 @@ struct CompareView: View {
     private func row(_ line: Line) -> some View {
         HStack(alignment: .top, spacing: 20) {
             Button("\(line.verse.verse)") { window.read(line.id) }
-                .buttonStyle(.link).monospacedDigit().frame(width: 28, alignment: .trailing)
+                .buttonStyle(.reference).monospacedDigit().frame(width: 28, alignment: .trailing)
             Text(kjv(line)).frame(maxWidth: .infinity, alignment: .leading)
             ForEach(Array(line.others.enumerated()), id: \.offset) { _, alt in other(alt) }
         }
@@ -374,8 +377,9 @@ struct DefenseView: View {
                 }
                 Section("Every Change, by Word") {
                     let counts = app.bible.changeCounts(1)
-                    ForEach(Defense.changeWords, id: \.key) { w in
-                        Text(w.label).badge(counts[w.key] ?? 0).tag("changes:" + w.key)
+                    // Two of these words are also names of topics above, and a list's rows need ids of their own.
+                    ForEach(Defense.changeWords.map { (id: "changes:" + $0.key, key: $0.key, label: $0.label) }, id: \.id) { w in
+                        Text(w.label).badge(counts[w.key] ?? 0).tag(w.id)
                     }
                 }
             }
@@ -502,7 +506,7 @@ private struct SideBySide: View {
         let first = ids.compactMap { alts.first?[$0] }
         let dropped = keys ?? Set(first.flatMap(\.dropped))
         VStack(alignment: .leading, spacing: 8) {
-            Button(app.bible.label(from: id, to: end)) { window.read(id) }.buttonStyle(.link).font(.headline)
+            Button(app.bible.label(from: id, to: end)) { window.read(id) }.buttonStyle(.reference).font(.headline)
             HStack(alignment: .top, spacing: 12) {
                 card("KJV", Text(marked(kjv, dropped.isEmpty ? [] : differences(in: kjv, from: first.map(\.text).joined(separator: " "), onlyKeys: dropped)) {
                     $0.swiftUI.backgroundColor = Color.green.opacity(0.3)

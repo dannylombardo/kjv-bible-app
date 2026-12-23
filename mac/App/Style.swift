@@ -220,7 +220,8 @@ func emphasized(_ text: String, _ ranges: [NSRange]) -> AttributedString {
 /// Lexicon text with its bold and italic.
 func styled(_ html: String) -> AttributedString {
     parseSimpleHTML(html).reduce(into: AttributedString()) { out, run in
-        var piece = AttributedString(run.text)
+        // The lexicons indent their numbered senses with underscores.
+        var piece = AttributedString(run.text.replacingOccurrences(of: "__", with: "\u{2003}"))
         if run.bold { piece.inlinePresentationIntent = .stronglyEmphasized }
         if run.italic { piece.inlinePresentationIntent = .emphasized }
         out += piece

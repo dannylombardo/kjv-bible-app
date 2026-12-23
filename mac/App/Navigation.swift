@@ -219,7 +219,7 @@ final class WindowModel {
             strong = nil
             scrollRequest += 1
         }
-        if case .search(let q) = to { searchText = q }
+        if case .search(let q) = to { searchText = q } else { searchText = "" }
     }
 
     /// Opens a section where it was left.
@@ -230,7 +230,7 @@ final class WindowModel {
         case .today: go(.today)
         case .bible: go(.read(selection.first ?? verseID(chapter.book, chapter.chapter, 0)))
         case .ask: go(.ask(verse: nil))
-        case .search: go(.search(searchText))
+        case .search: go(.search(""))
         case .concordance: go(.concordance(nil))
         case .strongs: go(.strongs(strong))
         case .dictionary: go(.dictionary(nil))

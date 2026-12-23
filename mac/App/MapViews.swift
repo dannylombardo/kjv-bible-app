@@ -16,6 +16,7 @@ struct MapCanvas: NSViewRepresentable {
     var route: NSColor?
     @Binding var selection: Int?
     var satellite = false
+    var tint = NSColor.controlAccentColor
 
     final class Mark: MKPointAnnotation {
         let pin: Pin
@@ -36,10 +37,15 @@ struct MapCanvas: NSViewRepresentable {
         init(_ map: MapCanvas) { self.map = map }
 
         func mapView(_ view: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
+            if annotation is MKClusterAnnotation {
+                let v = MKMarkerAnnotationView(annotation: annotation, reuseIdentifier: "group")
+                v.markerTintColor = map.route ?? map.tint
+                return v
+            }
             guard let mark = annotation as? Mark else { return nil }
             let v = view.dequeueReusableAnnotationView(withIdentifier: "pin") as? MKMarkerAnnotationView ?? MKMarkerAnnotationView(annotation: mark, reuseIdentifier: "pin")
             v.annotation = mark
-            v.markerTintColor = map.route ?? .controlAccentColor
+            v.markerTintColor = map.route ?? map.tint
             v.glyphText = mark.pin.number.map(String.init)
             v.glyphImage = mark.pin.number == nil ? NSImage(systemSymbolName: "mappin", accessibilityDescription: nil) : nil
             v.clusteringIdentifier = map.route == nil && pins.count > 60 ? "places" : nil
@@ -122,6 +128,11 @@ struct MapCanvas: NSViewRepresentable {
         }
     }
 
+    // A map has no size of its own; it takes the space it is given.
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: MKMapView, context: Context) -> CGSize? {
+        proposal.replacingUnspecifiedDimensions(by: CGSize(width: 400, height: 400))
+    }
+
     private static func fit(_ view: MKMapView, _ pins: [Pin]) {
         let rect = pins.reduce(MKMapRect.null) {
             $0.union(MKMapRect(origin: MKMapPoint(CLLocationCoordinate2D(latitude: $1.lat, longitude: $1.lon)), size: MKMapSize(width: 1, height: 1)))
@@ -164,7 +175,7 @@ struct AtlasView: View {
                     HStack {
                         Text("In \(app.bible.label(passage))").lineLimit(1)
                         Spacer()
-                        Button("Show All") { window.show(.atlas(passage: nil, place: place)) }.buttonStyle(.link)
+                        Button("Show All") { window.show(.atlas(passage: nil, place: place)) }.buttonStyle(.reference)
                     }
                     .padding(.horizontal, 12).padding(.bottom, 8)
                 }
@@ -180,7 +191,7 @@ struct AtlasView: View {
                 }
             }
         } detail: {
-            MapCanvas(pins: places.map { Pin(id: $0.id, title: $0.name, lat: $0.lat, lon: $0.lon) }, selection: selection, satellite: satellite)
+            MapCanvas(pins: places.map { Pin(id: $0.id, title: $0.name, lat: $0.lat, lon: $0.lon) }, selection: selection, satellite: satellite, tint: app.style.accentColor)
         }
         .toolbar { SatelliteToggle(on: $satellite) }
     }
@@ -323,7 +334,7 @@ struct JourneyInspector: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(s.name).fontWeight(.medium)
                                 if !s.note.isEmpty { Text(s.note).font(.callout) }
-                                if s.verse > 0 { Button(app.bible.label(s.verse)) { window.read(s.verse) }.buttonStyle(.link).font(.callout) }
+                                if s.verse > 0 { Button(app.bible.label(s.verse)) { window.read(s.verse) }.buttonStyle(.reference).font(.callout) }
                             }
                         }
                         .padding(.vertical, 4)

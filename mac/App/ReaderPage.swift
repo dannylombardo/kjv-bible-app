@@ -95,7 +95,12 @@ struct ChapterText {
                         s[.baselineOffset] = style.fontSize * 0.34
                         out.append(NSAttributedString(string: "\u{200A}" + t.strongs.map(strongLabel).joined(separator: " "), attributes: s))
                     }
-                    if n < tokens.count - 1 { out.append(NSAttributedString(string: " ", attributes: attributes)) }
+                    if n < tokens.count - 1 {
+                        // Slanted letters lean into the space after them.
+                        var space = attributes
+                        if t.italic && style.italics { space[.kern] = style.letterSpacing + style.fontSize * 0.07 }
+                        out.append(NSAttributedString(string: " ", attributes: space))
+                    }
                 }
             } else {
                 out.append(NSAttributedString(string: verse.text, attributes: attributes))
@@ -187,6 +192,8 @@ private final class PageLayoutManager: NSLayoutManager {
 
 /// The page itself.
 final class ReaderPage: NSTextView {
+    /// Room at the ends of lines for the round corners of highlights.
+    private static let edge: CGFloat = 6
     private let manager: PageLayoutManager
     private(set) var chapter: ChapterText?
     var columnWidth: CGFloat = 680 { didSet { if columnWidth != oldValue { center(frame.width) } } }
@@ -207,7 +214,7 @@ final class ReaderPage: NSTextView {
         storage.addLayoutManager(manager)
         let container = NSTextContainer(size: NSSize(width: 0, height: CGFloat.greatestFiniteMagnitude))
         container.widthTracksTextView = true
-        container.lineFragmentPadding = 0
+        container.lineFragmentPadding = Self.edge
         manager.addTextContainer(container)
         let page = ReaderPage(container, manager, storage)
         let scroll = NSScrollView()
@@ -284,7 +291,7 @@ final class ReaderPage: NSTextView {
         // The first verse starts at the same height whether or not the space is reserved.
         let glyph = manager.glyphIndexForCharacter(at: first.location)
         let line = manager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
-        let box = NSRect(x: 0, y: line.minY, width: ceil(cap.size().width) + 12, height: line.height * 1.6)
+        let box = NSRect(x: 0, y: line.minY, width: ceil(cap.size().width) + 10, height: line.height * 1.6)
         if box != capBox || container.exclusionPaths.isEmpty {
             capBox = box
             container.exclusionPaths = [NSBezierPath(rect: box)]
@@ -305,15 +312,18 @@ final class ReaderPage: NSTextView {
             baseline = next.minY + manager.location(forGlyphAt: NSMaxRange(line)).y
         }
         let origin = textContainerOrigin
-        cap.draw(at: NSPoint(x: origin.x, y: origin.y + baseline - font.ascender))
+        cap.draw(at: NSPoint(x: origin.x + Self.edge, y: origin.y + baseline - font.ascender))
     }
 
     // MARK: Scrolling
 
+    /// The top of the page, below the toolbar that the page slides under.
+    private var top: CGFloat { -(enclosingScrollView?.contentInsets.top ?? 0) }
+
     func scroll(toVerse id: Int?, animated: Bool) {
         guard let scroll = enclosingScrollView, let container = textContainer else { return }
         manager.ensureLayout(for: container)
-        var y: CGFloat = 0
+        var y = top
         if let id, let range = chapter?.ranges[id] {
             let glyphs = manager.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
             let box = manager.boundingRect(forGlyphRange: glyphs, in: container).offsetBy(dx: 0, dy: textContainerOrigin.y)
@@ -322,7 +332,7 @@ final class ReaderPage: NSTextView {
             if animated && box.minY > visible.minY + 20 && box.maxY < visible.maxY - 20 { return }
             y = box.minY - visible.height * 0.28
         }
-        y = min(max(0, y), max(0, frame.height - scroll.contentView.bounds.height))
+        y = min(max(top, y), max(top, frame.height - scroll.contentView.bounds.height))
         if animated {
             NSAnimationContext.runAnimationGroup { context in
                 context.duration = 0.3
@@ -399,7 +409,7 @@ final class ReaderPage: NSTextView {
 
     private func nudge(_ dy: CGFloat) {
         guard let clip = enclosingScrollView?.contentView else { return }
-        let y = min(max(0, clip.bounds.minY + dy), max(0, frame.height - clip.bounds.height))
+        let y = min(max(top, clip.bounds.minY + dy), max(top, frame.height - clip.bounds.height))
         clip.scroll(to: NSPoint(x: 0, y: y))
         enclosingScrollView?.reflectScrolledClipView(clip)
     }
