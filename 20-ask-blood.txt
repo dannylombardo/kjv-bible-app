@@ -1,0 +1,8 @@
+Why do modern versions take the blood out of Colossians 1:14?
+Reading 8 verses… the first words can take up to a minute
+Ask about a verse, word or place
+Ask
+Offline study assistant · Standard
+--------- beginning of main
+12-23 02:52:03.827  9713  9735 I KjvAi   : loaded qwen3-1.7b on CPU(threadCount=null, numOfThreads=null) in 81944 ms
+12-23 02:52:05.814  9713  9735 I KjvAi   : prompt 2298 chars on CPU

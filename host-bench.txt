@@ -1,0 +1,49 @@
+CPU(s):                                  2
+Model name:                              AMD EPYC 7763 64-Core Processor
+Flags:                                   fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx mmxext fxsr_opt pdpe1gb rdtscp lm constant_tsc rep_good nopl tsc_reliable nonstop_tsc cpuid extd_apicid aperfmperf tsc_known_freq pni pclmulqdq sss
+Traceback (most recent call last):
+  File "/home/runner/.local/bin/litert-lm", line 5, in <module>
+    from litert_lm_cli.main import main
+  File "/home/runner/.local/lib/python3.14/site-packages/litert_lm_cli/main.py", line 26, in <module>
+    from litert_lm_cli.commands import benchmark as _benchmark_module
+  File "/home/runner/.local/lib/python3.14/site-packages/litert_lm_cli/commands/benchmark.py", line 22, in <module>
+    from litert_lm_cli import cli_helpers
+  File "/home/runner/.local/lib/python3.14/site-packages/litert_lm_cli/cli_helpers.py", line 21, in <module>
+    from litert_lm_cli import huggingface_download
+  File "/home/runner/.local/lib/python3.14/site-packages/litert_lm_cli/huggingface_download.py", line 28, in <module>
+    from litert_lm_cli import model
+  File "/home/runner/.local/lib/python3.14/site-packages/litert_lm_cli/model.py", line 33, in <module>
+    from litert_lm_builder import litertlm_peek
+  File "/home/runner/.local/lib/python3.14/site-packages/litert_lm_builder/__init__.py", line 20, in <module>
+    from . import litertlm_builder
+  File "/home/runner/.local/lib/python3.14/site-packages/litert_lm_builder/litertlm_builder.py", line 67, in <module>
+    from litert_lm_builder import litertlm_peek
+  File "/home/runner/.local/lib/python3.14/site-packages/litert_lm_builder/litertlm_peek.py", line 24, in <module>
+    from litert_lm_builder.runtime.proto import any2any_metadata_pb2
+  File "/home/runner/.local/lib/python3.14/site-packages/litert_lm_builder/runtime/proto/any2any_metadata_pb2.py", line 9, in <module>
+    from google.protobuf import runtime_version as _runtime_version
+ImportError: cannot import name 'runtime_version' from 'google.protobuf' (/usr/lib/python3/dist-packages/google/protobuf/__init__.py)
+    from litert_lm_cli.main import main
+  File "/home/runner/.local/lib/python3.14/site-packages/litert_lm_cli/main.py", line 26, in <module>
+    from litert_lm_cli.commands import benchmark as _benchmark_module
+  File "/home/runner/.local/lib/python3.14/site-packages/litert_lm_cli/commands/benchmark.py", line 22, in <module>
+    from litert_lm_cli import cli_helpers
+  File "/home/runner/.local/lib/python3.14/site-packages/litert_lm_cli/cli_helpers.py", line 21, in <module>
+    from litert_lm_cli import huggingface_download
+  File "/home/runner/.local/lib/python3.14/site-packages/litert_lm_cli/huggingface_download.py", line 28, in <module>
+    from litert_lm_cli import model
+  File "/home/runner/.local/lib/python3.14/site-packages/litert_lm_cli/model.py", line 33, in <module>
+    from litert_lm_builder import litertlm_peek
+  File "/home/runner/.local/lib/python3.14/site-packages/litert_lm_builder/__init__.py", line 20, in <module>
+    from . import litertlm_builder
+  File "/home/runner/.local/lib/python3.14/site-packages/litert_lm_builder/litertlm_builder.py", line 67, in <module>
+    from litert_lm_builder import litertlm_peek
+  File "/home/runner/.local/lib/python3.14/site-packages/litert_lm_builder/litertlm_peek.py", line 24, in <module>
+    from litert_lm_builder.runtime.proto import any2any_metadata_pb2
+  File "/home/runner/.local/lib/python3.14/site-packages/litert_lm_builder/runtime/proto/any2any_metadata_pb2.py", line 9, in <module>
+    from google.protobuf import runtime_version as _runtime_version
+ImportError: cannot import name 'runtime_version' from 'google.protobuf' (/usr/lib/python3/dist-packages/google/protobuf/__init__.py)
+
+real	0m0.318s
+user	0m0.375s
+sys	0m0.054s
