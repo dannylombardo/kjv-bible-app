@@ -2,7 +2,7 @@ name: iOS build
 
 # Builds the iPhone and iPad app from ios/ (which shares the Android app's code), runs its tests and opens it
 # on a simulator. On main it runs after each Android build, then adds kjv-bible.ipa to the rolling `latest`
-# release, next to the APK (the Android workflow recreates that release, so this must run after it).
+# release, next to the APK, unless the one there was made from the same sources.
 # macOS runners use up a private repository's free Actions minutes ten times as fast as Linux ones, so on
 # other branches this runs only when started by hand or when ios/ changes in a pull request.
 on:
@@ -22,11 +22,33 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
-    # Pull requests also set off the Android build; only its runs on main count here.
+  # On main, builds only when something the app is made from changed since the file on the release was built.
+  changes:
     if: >-
       github.event_name != 'workflow_run' ||
       (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'pull_request')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      build: ${{ steps.check.outputs.build }}
+      label: ${{ steps.check.outputs.label }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          result="$(.github/release/needs-build.sh kjv-bible.ipa \
+            ios app/src/main/java app/src/main/res/font app/src/main/assets/bible.dat \
+            desktop/src/main/kotlin/app/kjvbible/ui .github/ios .github/workflows/ios.yml)"
+          echo "$result" | tee -a "$GITHUB_OUTPUT"
+
+  build:
+    needs: changes
+    if: needs.changes.outputs.build == 'true'
     runs-on: macos-latest
     timeout-minutes: 60
     env:
@@ -110,7 +132,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           for i in $(seq 1 30); do gh release view latest > /dev/null 2>&1 && break; sleep 20; done
-          gh release upload latest build/kjv-bible.ipa --clobber
+          gh release upload latest "build/kjv-bible.ipa#${{ needs.changes.outputs.label }}" --clobber
           body="$(gh release view latest --json body --jq .body)"
           if ! grep -q "iPhone and iPad" <<< "$body"; then
             gh release edit latest --notes "$body

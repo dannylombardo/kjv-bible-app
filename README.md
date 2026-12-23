@@ -9,7 +9,7 @@ An offline King James Bible with the Hebrew and Greek underneath it, an interact
 2. Open the file. If Android asks, allow your browser to "install unknown apps".
 3. Newer releases install over the old one and keep your bookmarks and highlights.
 
-Every push to `main` runs the launch test, builds the APK and replaces the `latest` release, so that link always gets the newest build (see `.github/workflows/build.yml`). `.github/workflows/screenshots.yml` also runs each build on an emulator and saves light/dark screenshots and any crash log to the `screenshots` branch.
+Every push to `main` runs the launch test, builds the APK and updates the `latest` release, so that link always gets the newest build (see `.github/workflows/build.yml`). `.github/workflows/screenshots.yml` also runs each build on an emulator and saves light/dark screenshots and any crash log to the `screenshots` branch.
 
 ## Install on iPhone or iPad
 

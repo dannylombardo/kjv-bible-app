@@ -52,17 +52,10 @@ jobs:
           path: app/build/outputs/apk/release/*.apk
           retention-days: 3
 
-      # Each main build replaces the "latest" release, so this link always serves the newest APK:
+      # Each main build updates the "latest" release, so this link always serves the newest APK:
       # https://github.com/dannylombardo/kjv-bible-app/releases/latest/download/kjv-bible.apk
       - name: Publish APK to latest release
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          cp app/build/outputs/apk/release/app-release.apk kjv-bible.apk
-          gh release delete latest --yes --cleanup-tag || true
-          gh release create latest kjv-bible.apk \
-            --title "KJV Bible (latest build)" \
-            --notes "Build ${{ github.run_number }} from ${GITHUB_SHA::7}. On your phone, tap kjv-bible.apk below to download it, then open it to install or update." \
-            --target "$GITHUB_SHA" \
-            --latest
+        run: .github/release/publish-apk.sh app/build/outputs/apk/release/app-release.apk ${{ github.run_number }}
