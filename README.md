@@ -11,6 +11,8 @@ An offline King James Bible with the Hebrew and Greek underneath it, an interact
 
 Every push to `main` runs the launch test, builds the APK and replaces the `latest` release, so that link always gets the newest build (see `.github/workflows/build.yml`). `.github/workflows/screenshots.yml` also runs each build on an emulator and saves light/dark screenshots and any crash log to the `screenshots` branch.
 
+The same app for [Windows and Linux](desktop/README.md) and for [iPhone and iPad](ios/README.md) is built from this code.
+
 ## Features
 
 - **Reader**: swipe between chapters, verse-by-verse or paragraph layout, drop caps, tap verses to highlight (6 colors), bookmark, copy or share.
