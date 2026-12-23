@@ -62,11 +62,6 @@ jobs:
           7z a -tzip -mx=7 dist/kjv-bible-windows-portable.zip "./dist/KJV Bible" | Out-Null
           Get-ChildItem dist -File | Format-Table Name, Length
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: kjv-bible-windows-app
-          path: dist/kjv-bible-windows*
-
       # Installs it the way a person would, then opens every page and takes pictures.
       - name: Install and self test
         run: |
@@ -89,12 +84,6 @@ jobs:
             throw "The self test ended with code $($app.ExitCode)."
           }
 
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: windows-pictures
-          path: ${{ runner.temp }}/pictures
-
       # The pictures as text, for reviewing the UI from the log.
       - name: Pictures
         if: always() && github.event_name != 'workflow_run'
@@ -104,23 +93,25 @@ jobs:
             for ($i = 0; $i -lt $text.Length; $i += 8000) { "SHOT $($_.BaseName) $($text.Substring($i, [Math]::Min(8000, $text.Length - $i)))" }
           }
 
-  release:
-    needs: build
-    if: github.event_name == 'workflow_run' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/download-artifact@v4
+      # For trying a branch out. Artifact storage is small on a private repository, so it is kept briefly and may be refused.
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'workflow_run'
+        continue-on-error: true
         with:
-          name: kjv-bible-windows-app
-          path: dist
+          name: kjv-bible-windows
+          path: dist/kjv-bible-windows-setup.exe
+          retention-days: 3
+          compression-level: 0
 
       - name: Add to latest release
+        if: github.event_name == 'workflow_run' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           for i in $(seq 1 30); do gh release view latest > /dev/null 2>&1 && break; sleep 20; done
-          gh release upload latest dist/* --clobber
+          gh release upload latest dist/kjv-bible-windows-setup.exe dist/kjv-bible-windows-portable.zip --clobber
           body="$(gh release view latest --json body --jq .body)"
           if ! grep -q "kjv-bible-windows-setup.exe" <<< "$body"; then
             gh release edit latest --notes "$body
