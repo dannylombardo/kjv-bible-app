@@ -159,7 +159,7 @@ class AskPage(Adw.Bin):
             if e.get("text"):
                 waiting.set_visible(False)
                 text["now"] = e["text"]
-                plain = re.sub(r"\*\*|^#+\s*", "", e["text"], flags=re.M)
+                plain = re.sub(r"\*\*?(?=\S)|(?<=\S)\*\*?|^#+\s*", "", e["text"], flags=re.M)
                 answer.set_child(linked(self.win, plain, "verse-text"))
                 self._follow()
             if "error" in e:

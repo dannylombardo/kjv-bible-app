@@ -22,6 +22,7 @@ concurrency:
 
 env:
   VERSION: 2.0.${{ github.run_number }}
+  GTK_A11Y: none  # no accessibility bus on the build machine
 
 jobs:
   deb:
@@ -75,12 +76,16 @@ jobs:
           curl -sSL -o /tmp/model.litertlm "$(PYTHONPATH=/usr/share/kjv-bible /usr/bin/python3 -c 'from kjv_bible.assistant import MODELS; print(MODELS[0].url)')"
           PYTHONPATH=/usr/share/kjv-bible:/usr/lib/kjv-bible /usr/bin/python3 linux/tools/ask.py /tmp/model.litertlm "What does charity mean in 1 Corinthians 13?"
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: kjv-bible-linux-deb
-          path: linux/dist/*.deb
-          compression-level: 0
-          retention-days: 14
+      # Straight onto the release: build artifacts count toward the account's storage quota, release files don't.
+      # https://github.com/<repo>/releases/latest/download/<file name> always serves the newest build.
+      - name: Add to latest release
+        if: github.event_name == 'workflow_run' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          for i in $(seq 1 30); do gh release view latest > /dev/null 2>&1 && break; sleep 20; done
+          gh release upload latest linux/dist/* --clobber
 
   flatpak:
     if: >-
@@ -124,31 +129,27 @@ jobs:
         if: always() && github.event_name == 'push'
         run: linux/tools/print-shots.sh shots
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: kjv-bible-linux-flatpak
-          path: linux/dist/*.flatpak
-          compression-level: 0
-          retention-days: 14
-
-  # https://github.com/<repo>/releases/latest/download/<file name> always serves the newest build.
-  release:
-    needs: [deb, flatpak]
-    if: github.event_name == 'workflow_run' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          path: dist
-          pattern: kjv-bible-linux-*
-          merge-multiple: true
+      # Straight onto the release: build artifacts count toward the account's storage quota, release files don't.
+      # https://github.com/<repo>/releases/latest/download/<file name> always serves the newest build.
       - name: Add to latest release
+        if: github.event_name == 'workflow_run' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           for i in $(seq 1 30); do gh release view latest > /dev/null 2>&1 && break; sleep 20; done
-          gh release upload latest dist/* --clobber
+          gh release upload latest linux/dist/* --clobber
+
+  release:
+    needs: [deb, flatpak]
+    if: github.event_name == 'workflow_run' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Describe the files in the release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
           body="$(gh release view latest --json body --jq .body)"
           if ! grep -q "kjv-bible-linux" <<< "$body"; then
             gh release edit latest --notes "$body

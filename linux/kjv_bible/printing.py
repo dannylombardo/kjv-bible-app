@@ -2,7 +2,7 @@
 
 from gi.repository import Gtk, Pango, PangoCairo
 
-from .bible import vid
+from .bible import heading_words, vid
 from .ui import esc
 
 
@@ -13,9 +13,17 @@ def print_chapter(win, book, chapter):
     parts = []
     for v in bible.chapter(book, chapter):
         words = [f"<i>{esc(t.word)}</i>" if t.italic and s.get_boolean("italics") else esc(t.word) for t in marks.get(v.id, [])] or [esc(v.text)]
+        n = heading_words(v)
+        if n:  # a psalm's title goes above its first verse
+            parts.append(f"<i>{' '.join(map(esc, v.text.split()[:n]))}</i>")
+            words = words[n:]
         parts.append(f'<span size="60%" rise="3000" weight="bold">{v.verse}</span>\u2009{" ".join(words)}')
     state = {}
     op = Gtk.PrintOperation(job_name=title, embed_page_setup=True)
+    page = Gtk.PageSetup()
+    for side in (page.set_top_margin, page.set_bottom_margin, page.set_left_margin, page.set_right_margin):
+        side(20, Gtk.Unit.MM)
+    op.set_default_page_setup(page)
 
     def begin(op, ctx):
         layout = ctx.create_pango_layout()
