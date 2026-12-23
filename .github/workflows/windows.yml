@@ -51,6 +51,9 @@ jobs:
       - name: Build
         run: dotnet publish windows/KjvBible -c Release -o dist/app -p:DebugType=none
 
+      - name: What was built
+        run: Get-ChildItem dist/app -Recurse -File | Where-Object { $_.Length -gt 3MB -or $_.Extension -in '.pri', '.xbf' } | Format-Table Length, FullName -AutoSize
+
       - name: Open every page and take pictures
         run: |
           $exe = "dist\app\KJV Bible.exe"

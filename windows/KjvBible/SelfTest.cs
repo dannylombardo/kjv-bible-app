@@ -22,6 +22,7 @@ internal static class SelfTest
     {
         if (Environment.GetEnvironmentVariable("KJV_SELFTEST") is not { Length: > 0 } folder || Environment.GetEnvironmentVariable("KJV_DATA") == null) return;
         _folder = Directory.CreateDirectory(folder).FullName;
+        Resources();
         Ui.Run(async () =>
         {
             try
@@ -57,6 +58,26 @@ internal static class SelfTest
             await Task.Delay(900);
         }
         await Picture(picture);
+    }
+
+    /// <summary>A style that is missing or broken shows up here by name, not as a crash on some page.</summary>
+    private static void Resources()
+    {
+        string[] keys = ["BodyTextBlockStyle", "TextFillColorSecondaryBrush", "AccentButtonStyle", "Body", "Strong", "Title", "Subtitle", "Secondary", "Caption", "Accent",
+            "Critical", "Section", "Original", "Card", "AccentCard", "ChangedCard", "Badge", "CriticalBadge", "Pane", "Divider", "Popup", "AccentIcon",
+            "CardButton", "QuietButton", "Link", "Row", "TextOnAccentFillColorPrimaryBrush", "SystemAccentColorLight2"];
+        foreach (var key in keys)
+        {
+            try
+            {
+                _ = Application.Current.Resources[key];
+            }
+            catch (Exception e)
+            {
+                Check($"Resource {key}: {e.Message}", false);
+            }
+        }
+        Say($"     {Application.Current.Resources.MergedDictionaries.Count} dictionaries, {string.Join(", ", Application.Current.Resources.MergedDictionaries.Select(d => $"{d.Source} {d.Count}"))}");
     }
 
     private static async Task Pages()
