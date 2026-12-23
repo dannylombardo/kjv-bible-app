@@ -80,11 +80,14 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: bash .github/screenshots/run.sh
 
+      # The screenshots branch below is the real output; a full artifact quota must not fail the run.
       - uses: actions/upload-artifact@v4
         if: always()
+        continue-on-error: true
         with:
           name: screenshots
           path: shots/
+          retention-days: 3
 
       - name: Publish to screenshots branch
         if: always()
