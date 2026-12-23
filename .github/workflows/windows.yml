@@ -51,24 +51,10 @@ jobs:
       - name: Build
         run: dotnet publish windows/KjvBible -c Release -o dist/app -p:DebugType=none
 
-      - name: Installer and portable zip
+      - name: Open every page and take pictures
         run: |
-          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
-          $version = ([xml](Get-Content windows/KjvBible/KjvBible.csproj)).Project.PropertyGroup.Version | Where-Object { $_ }
-          & $iscc /Qp "/DSource=$PWD\dist\app" "/DVersion=$version" "/O$PWD\dist" windows\installer\kjv-bible.iss
-          if ($LASTEXITCODE) { exit 1 }
-          Move-Item dist/app "dist/KJV Bible"
-          7z a -tzip -mx=7 dist/kjv-bible-windows-portable.zip "./dist/KJV Bible" | Out-Null
-          Get-ChildItem dist -File | Format-Table Name, Length
-
-      # Installs it the way a person would, then opens every page and takes pictures.
-      - name: Install and self test
-        run: |
-          Start-Process dist/kjv-bible-windows-setup.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait
-          $exe = "$env:LOCALAPPDATA\Programs\KJV Bible\KJV Bible.exe"
-          if (-not (Test-Path $exe)) { throw 'The installer did not install the app.' }
-          try { Set-DisplayResolution -Width 1600 -Height 1000 -Force } catch { "Screen size unchanged: $_" }
+          $exe = "dist\app\KJV Bible.exe"
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force | Out-Null } catch { "Screen size unchanged: $_" }
           $env:KJV_SELFTEST = "$env:RUNNER_TEMP\pictures"
           $env:KJV_DATA = "$env:RUNNER_TEMP\data"
           New-Item -ItemType Directory -Force $env:KJV_DATA, $env:KJV_SELFTEST | Out-Null
@@ -92,6 +78,34 @@ jobs:
             $text = [Convert]::ToBase64String([IO.File]::ReadAllBytes($_))
             for ($i = 0; $i -lt $text.Length; $i += 8000) { "SHOT $($_.BaseName) $($text.Substring($i, [Math]::Min(8000, $text.Length - $i)))" }
           }
+
+      - name: Installer and portable zip
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          $version = ([xml](Get-Content windows/KjvBible/KjvBible.csproj)).Project.PropertyGroup.Version | Where-Object { $_ }
+          & $iscc /Qp "/DSource=$PWD\dist\app" "/DVersion=$version" "/O$PWD\dist" windows\installer\kjv-bible.iss
+          if ($LASTEXITCODE) { exit 1 }
+          Move-Item dist/app "dist/KJV Bible"
+          7z a -tzip -mx=7 dist/kjv-bible-windows-portable.zip "./dist/KJV Bible" | Out-Null
+          Get-ChildItem dist -File | Format-Table Name, Length
+
+      - name: Install it, open it, uninstall it
+        run: |
+          Start-Process dist/kjv-bible-windows-setup.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait
+          $folder = "$env:LOCALAPPDATA\Programs\KJV Bible"
+          $app = Start-Process "$folder\KJV Bible.exe" -ArgumentList '"kjvbible:John 3:16"' -PassThru
+          Start-Sleep 12
+          $app.Refresh()
+          if ($app.HasExited -or -not $app.MainWindowHandle) { Get-Content "$env:LOCALAPPDATA\KJV Bible\log.txt" -ErrorAction SilentlyContinue; throw 'The installed app did not open.' }
+          if (-not (Test-Path "$([Environment]::GetFolderPath('Programs'))\KJV Bible.lnk")) { throw 'There is no Start menu shortcut.' }
+          if (-not (Test-Path HKCU:\Software\Classes\kjvbible)) { throw 'kjvbible: links are not registered.' }
+          $app.CloseMainWindow() | Out-Null
+          if (-not $app.WaitForExit(10000)) { throw 'The app did not close.' }
+          Get-Content "$env:LOCALAPPDATA\KJV Bible\log.txt" -ErrorAction SilentlyContinue
+          Start-Process "$folder\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES' -Wait
+          Start-Sleep 3
+          if (Test-Path "$folder\KJV Bible.exe") { throw 'Uninstalling left the app behind.' }
 
       # For trying a branch out. Artifact storage is small on a private repository, so it is kept briefly and may be refused.
       - uses: actions/upload-artifact@v4

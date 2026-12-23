@@ -116,6 +116,7 @@ public sealed partial class MainWindow : Window
         Item("Notes", Glyph.Note, typeof(NotesRoute));
         Item("Reading plans", Glyph.Calendar, typeof(PlansRoute));
         _nav.Content = _host;
+        _nav.Loaded += (_, _) => SelectCurrent(); // it refuses a selection before it is on screen
         _nav.ItemInvoked += (_, e) =>
         {
             if (e.IsSettingsInvoked) Go(new SettingsRoute());
@@ -180,9 +181,11 @@ public sealed partial class MainWindow : Window
         }
         page.Show(route);
         _titleBar.IsBackButtonEnabled = _back.Count > 0;
-        _nav.SelectedItem = route is SettingsRoute ? _nav.SettingsItem
-            : _nav.MenuItems.OfType<NavigationViewItem>().FirstOrDefault(i => (Type)i.Tag == route.GetType());
+        if (_nav.IsLoaded) SelectCurrent();
     }
+
+    private void SelectCurrent() => _nav.SelectedItem = _current is SettingsRoute ? _nav.SettingsItem
+        : _nav.MenuItems.OfType<NavigationViewItem>().FirstOrDefault(i => (Type)i.Tag == _current?.GetType());
 
     public T? Page<T>() where T : AppPage => _pages.Values.OfType<T>().FirstOrDefault();
 

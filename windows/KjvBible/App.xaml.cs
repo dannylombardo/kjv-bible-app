@@ -17,12 +17,19 @@ public partial class App : Application
     /// <summary>Routes opened from the taskbar, a kjvbible: link or a second launch go to the open window.</summary>
     internal static DispatcherQueue? Queue { get; private set; }
 
+    private bool _started;
+
     public App()
     {
 #if !CHECK_ONLY
         InitializeComponent();
 #endif
-        UnhandledException += (_, e) => AppFolders.Log("Unhandled", e.Exception);
+        UnhandledException += (_, e) =>
+        {
+            AppFolders.Log("Unhandled", e.Exception);
+            // Once the window is up, one page's mistake should not cost the user the rest of the app.
+            e.Handled = _started;
+        };
         TaskScheduler.UnobservedTaskException += (_, e) => AppFolders.Log("Task", e.Exception);
     }
 
@@ -37,6 +44,7 @@ public partial class App : Application
         Window = new MainWindow();
         Window.Activate();
         Window.Open(Environment.GetCommandLineArgs().Skip(1).ToArray());
+        _started = true;
         SelfTest.RunIfAsked();
     }
 
