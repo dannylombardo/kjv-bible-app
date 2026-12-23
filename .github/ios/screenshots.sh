@@ -46,9 +46,30 @@ shot plans plans
 shot ask "ask?verse=0&q=&auto=0"
 shot map "map?book=40&chapter=2&verse=1&place=0" 15
 shot journeys "journeys?id=0" 15
+shot hebrew words/1/1/1
+shot concordance "concordance?word=charity"
+shot strongs strongs/G0026
+shot xrefs xrefs/43003016
+shot lexicon "lexicon?q="
+shot fonts fonts
+shot defense defense
+shot changes "changes?v=1&word="
+shot note "note?id=0&verse=43003016&end=0"
+shot kings "timeline?item=0&tab=2"
 xcrun simctl ui "$phone" appearance dark
 shot home-dark home
 shot reader-dark read/19/23
+# An iPad, held upright.
+pad=$(xcrun simctl list devices available -j | python3 -c '
+import json, sys
+print([d["udid"] for r in json.load(sys.stdin)["devices"].values() for d in r if d["name"].startswith("iPad")][-1])')
+xcrun simctl shutdown "$phone"
+phone="$pad"
+xcrun simctl boot "$phone" && xcrun simctl bootstatus "$phone" -b > /dev/null
+xcrun simctl install "$phone" "$app"
+shot ipad-home home 25
+shot ipad-reader read/43/3
+shot ipad-timeline "timeline?item=0&tab=0"
 # Crash reports the system wrote, if any.
 find ~/Library/Logs/DiagnosticReports -name 'KJV*' -newer "$out/first.log" -exec head -c 6000 {} \; 2> /dev/null
 exit $failed
