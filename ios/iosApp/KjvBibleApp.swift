@@ -1,4 +1,7 @@
-import KjvShared
+// Only the names used here: the shared code also exports its own App, Context and so on, which would clash.
+import class KjvShared.MainViewControllerKt
+import class KjvShared.ModelDownloads
+import class KjvShared.StudyModel
 import SwiftUI
 import UIKit
 

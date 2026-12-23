@@ -6,16 +6,8 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.IosPaths
 import android.database.Cursor
-import androidx.sqlite.SQLITE_DATA_FLOAT
-import androidx.sqlite.SQLITE_DATA_INTEGER
-import androidx.sqlite.SQLITE_DATA_NULL
-import androidx.sqlite.SQLiteConnection
-import androidx.sqlite.SQLiteStatement
-import androidx.sqlite.driver.bundled.BundledSQLiteDriver
-import androidx.sqlite.driver.bundled.SQLITE_OPEN_CREATE
-import androidx.sqlite.driver.bundled.SQLITE_OPEN_FULLMUTEX
-import androidx.sqlite.driver.bundled.SQLITE_OPEN_READONLY
-import androidx.sqlite.driver.bundled.SQLITE_OPEN_READWRITE
+import app.kjvbible.ios.SqliteConnection
+import app.kjvbible.ios.SqliteStatement
 import java.io.File
 import platform.Foundation.NSRecursiveLock
 
@@ -54,8 +46,8 @@ private class RowsCursor(private val rows: List<Array<Any?>>) : Cursor {
     override fun close() {}
 }
 
-/** Android's SQLiteDatabase calls on the SQLite that androidx ships (with full-text search built in). */
-class SQLiteDatabase private constructor(private val conn: SQLiteConnection) {
+/** Android's SQLiteDatabase calls on the SQLite built into iOS. */
+class SQLiteDatabase private constructor(private val conn: SqliteConnection) {
     /** Held for every statement, and from beginTransaction to endTransaction (Android transactions are per thread). */
     private val lock = NSRecursiveLock()
     private var committed = false
@@ -64,7 +56,7 @@ class SQLiteDatabase private constructor(private val conn: SQLiteConnection) {
         get() = rawQuery("PRAGMA user_version", null).use { if (it.moveToFirst()) it.getInt(0) else 0 }
         set(v) = execSQL("PRAGMA user_version = $v")
 
-    private fun <T> run(sql: String, args: Array<out Any?>?, block: (SQLiteStatement) -> T): T = lock.withLock {
+    private fun <T> run(sql: String, args: Array<out Any?>?, block: (SqliteStatement) -> T): T = lock.withLock {
         conn.prepare(sql).use { st ->
             args?.forEachIndexed { i, a ->
                 when (a) {
@@ -82,14 +74,7 @@ class SQLiteDatabase private constructor(private val conn: SQLiteConnection) {
     fun rawQuery(sql: String, selectionArgs: Array<String>?): Cursor = run(sql, selectionArgs) { st ->
         val rows = ArrayList<Array<Any?>>()
         while (st.step()) {
-            rows += Array(st.getColumnCount()) { i ->
-                when (st.getColumnType(i)) {
-                    SQLITE_DATA_NULL -> null
-                    SQLITE_DATA_INTEGER -> st.getLong(i)
-                    SQLITE_DATA_FLOAT -> st.getDouble(i)
-                    else -> st.getText(i)
-                }
-            }
+            rows += Array(st.getColumnCount()) { i -> st.value(i) }
         }
         RowsCursor(rows)
     }
@@ -162,14 +147,11 @@ class SQLiteDatabase private constructor(private val conn: SQLiteConnection) {
         const val CONFLICT_IGNORE = 4
         const val CONFLICT_REPLACE = 5
 
-        private val driver = BundledSQLiteDriver()
-
         fun openDatabase(path: String, factory: Any?, flags: Int): SQLiteDatabase {
             val readOnly = flags and OPEN_READONLY != 0
             // The read-only database is the unpacked Bible, which every install can unpack again.
             if (readOnly) IosPaths.skipBackup(File(path))
-            val mode = if (readOnly) SQLITE_OPEN_READONLY else SQLITE_OPEN_READWRITE or SQLITE_OPEN_CREATE
-            return SQLiteDatabase(driver.open(path, mode or SQLITE_OPEN_FULLMUTEX))
+            return SQLiteDatabase(SqliteConnection(path, readOnly))
         }
     }
 }

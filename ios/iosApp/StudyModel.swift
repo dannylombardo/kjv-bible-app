@@ -1,5 +1,6 @@
 import Foundation
-import KjvShared
+// Only this name: the shared code also has its own Engine, Message and so on, which would clash with LiteRT-LM's.
+import protocol KjvShared.StudyModelRuntime
 import LiteRTLM
 
 /// Runs the study assistant's model with LiteRT-LM, the same engine and model files as the Android app.
