@@ -1,0 +1,40 @@
+.TH KJV-BIBLE 1 "" "KJV Bible" "User Commands"
+.SH NAME
+kjv-bible \- read and study the King James Bible
+.SH SYNOPSIS
+.B kjv-bible
+[\fIOPTION\fR...] [\fIPASSAGE\fR | \fIWORDS\fR]
+.SH DESCRIPTION
+Opens the KJV Bible app. Given a passage such as \fBJohn 3:16\fR or \fBps 23\fR it opens there; given other words it searches for them.
+.SH OPTIONS
+.TP
+.BR \-p ", " \-\-print
+Print the passage in the terminal and exit. With no passage, print the verse of the day.
+.TP
+.BR \-s ", " \-\-search
+Search for the words even if they look like a passage.
+.TP
+.B \-\-daily
+Show the verse of the day.
+.TP
+.B \-\-notify
+Send the verse of the day as a desktop notification and exit.
+.TP
+.BR \-a ", " \-\-ask
+Ask the study assistant.
+.TP
+.BR \-v ", " \-\-version
+Show the version.
+.SH EXAMPLES
+.nf
+kjv-bible 1 cor 13
+kjv-bible -p "Psalm 23"
+kjv-bible -p -s faith hope charity
+.fi
+.SH FILES
+.TP
+.I ~/.local/share/kjv-bible/user.db
+Bookmarks, highlights, notes and reading plans.
+.TP
+.I ~/.local/share/kjv-bible/models
+Models downloaded for the study assistant.

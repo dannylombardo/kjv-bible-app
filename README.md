@@ -11,6 +11,10 @@ An offline King James Bible with the Hebrew and Greek underneath it, an interact
 
 Every push to `main` runs the launch test, builds the APK and replaces the `latest` release, so that link always gets the newest build (see `.github/workflows/build.yml`). `.github/workflows/screenshots.yml` also runs each build on an emulator and saves light/dark screenshots and any crash log to the `screenshots` branch.
 
+## Install on Linux
+
+Download [kjv-bible-linux-amd64.deb](https://github.com/dannylombardo/kjv-bible-app/releases/latest/download/kjv-bible-linux-amd64.deb) (Ubuntu 24.04, Debian 13, Mint 22 or newer) or [kjv-bible-linux.flatpak](https://github.com/dannylombardo/kjv-bible-app/releases/latest/download/kjv-bible-linux.flatpak) (any other distribution). It is a separate app made for the Linux desktop; see [linux/README.md](linux/README.md).
+
 ## Features
 
 - **Reader**: swipe between chapters, verse-by-verse or paragraph layout, drop caps, tap verses to highlight (6 colors), bookmark, copy or share.
