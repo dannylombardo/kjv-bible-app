@@ -6,12 +6,7 @@ The same app as the Android version, for computers: the reader (verse or paragra
 
 Sign in to GitHub first (the repo is private), then download from the `latest` release:
 
-**Windows**
-- Installer: https://github.com/dannylombardo/kjv-bible-app/releases/latest/download/kjv-bible-windows-setup.exe
-- Or the MSI: https://github.com/dannylombardo/kjv-bible-app/releases/latest/download/kjv-bible-windows.msi
-- Or no install: https://github.com/dannylombardo/kjv-bible-app/releases/latest/download/kjv-bible-windows-portable.zip (unzip, then run `KJV Bible.exe`)
-
-The installer isn't code-signed, so Windows SmartScreen may say it "protected your PC": click **More info**, then **Run anyway**. New versions install over the old one.
+**Windows** has its own app, in [`windows/`](../windows/README.md).
 
 **Linux** has its own app, in [`linux/`](../linux/README.md).
 
@@ -40,4 +35,4 @@ cd desktop
 ./gradlew packageMsi packageExe   # Windows installers (on Windows)
 ```
 
-`.github/workflows/desktop.yml` builds the Windows files on every push, and on `main` adds them to the `latest` release after the Android build. It also opens the app on several screens and pushes screenshots to the `desktop-screenshots` branch.
+`.github/workflows/desktop.yml` checks that this version still builds and opens, and pushes screenshots to the `desktop-screenshots` branch. It no longer ships installers.
