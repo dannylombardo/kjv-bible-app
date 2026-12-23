@@ -41,11 +41,16 @@ jobs:
       - name: Launch test and release APK
         run: ./gradlew --no-daemon testDebugUnitTest assembleRelease
 
+      # To try a pull request's build. Only a convenience, and kept briefly: stored artifacts count toward the
+      # account's storage quota, and a full quota must not fail the build. (Release files don't count.)
       - name: Upload APK
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: kjv-bible-apk
           path: app/build/outputs/apk/release/*.apk
+          retention-days: 3
 
       # Each main build replaces the "latest" release, so this link always serves the newest APK:
       # https://github.com/dannylombardo/kjv-bible-app/releases/latest/download/kjv-bible.apk

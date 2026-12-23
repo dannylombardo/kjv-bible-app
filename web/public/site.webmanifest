@@ -1,0 +1,9 @@
+{
+  "name": "KJV Bible",
+  "short_name": "KJV Bible",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#FBF5EC",
+  "theme_color": "#FBF5EC",
+  "icons": [{ "src": "./icon.png", "sizes": "any", "type": "image/png" }]
+}
