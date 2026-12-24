@@ -27,6 +27,7 @@ struct ChapterText {
 
         func paragraph(_ align: NSTextAlignment, before: Double = 0, after: Double = 0, tabs: [NSTextTab] = []) -> NSMutableParagraphStyle {
             let p = NSMutableParagraphStyle()
+            p.baseWritingDirection = .leftToRight  // or a line that opens with a Hebrew letter, as in Psalm 119, runs right to left
             p.alignment = align
             p.paragraphSpacingBefore = before
             p.paragraphSpacing = after

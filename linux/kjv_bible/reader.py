@@ -125,6 +125,8 @@ class ChapterView(Gtk.ScrolledWindow):
         for v in verses:
             tokens = markup.get(v.id) or []
             title = heading_words(v)
+            if title:
+                add(it, "\u200e", self.t_title)  # left to right, even when the title opens with a Hebrew letter, as in Psalm 119
             for i, t in enumerate(tokens[:title]):  # a psalm's title stands above its first verse
                 at = it.get_offset()
                 add(it, t.word, self.t_title)
