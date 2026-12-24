@@ -161,6 +161,14 @@ import app.kjvbible.ui.theme.HighlightColors
 import app.kjvbible.ui.theme.highlightColor
 import app.kjvbible.ui.theme.isDark
 import app.kjvbible.ui.theme.readerTextStyle
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.material.icons.rounded.Headphones
+import app.kjvbible.ui.components.AudioBar
+import app.kjvbible.ui.components.ListenButton
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlin.math.abs
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -233,6 +241,20 @@ private fun ReaderContent() {
     var statusBar by remember(LocalWindowInfo.current.containerSize.width) { mutableStateOf(statusBarNow) }
     if (statusBarNow > statusBar) statusBar = statusBarNow
 
+    // The verse being read aloud, as a verse id. When the reading moves on to the next chapter, the page turns with it.
+    val reading by remember(app) {
+        app.narrator.state.map { n -> n?.takeIf { it.verse > 0 }?.let { verseId(it.book, it.chapter, it.verse) } ?: 0 }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(0)
+    var readChapter by remember { mutableStateOf(0) }
+    LaunchedEffect(reading / 1000) {
+        val before = readChapter
+        readChapter = reading / 1000
+        val shown = bible.chapters[pagerState.currentPage]
+        if (reading != 0 && before != 0 && before == verseId(shown.book, shown.chapter, 0) / 1000) {
+            pagerState.animateScrollToPage(bible.chapterIndexOf(bookOf(reading), chapterOf(reading)))
+        }
+    }
+
     val current = bible.chapters[pagerState.currentPage]
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         HorizontalPager(
@@ -252,6 +274,7 @@ private fun ReaderContent() {
                 noted = noted,
                 onOpenNote = { nav.go(Routes.note(it)) },
                 selected = selected,
+                reading = reading,
                 flashVerse = flashTarget?.takeIf { it.first == page }?.second,
                 onFlashDone = { flashTarget = null },
                 onToggle = { id -> selected = if (id in selected) selected - id else selected + id },
@@ -286,6 +309,7 @@ private fun ReaderContent() {
                             )
                         }
                     }
+                    ListenButton(current.book, current.chapter)
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                         AnimatedContent(
                             targetState = current,
@@ -300,6 +324,8 @@ private fun ReaderContent() {
                                 Text(
                                     bible.refLabel(r.book, r.chapter),
                                     style = MaterialTheme.typography.titleMedium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
                                 )
                             }
@@ -324,6 +350,15 @@ private fun ReaderContent() {
                 }
             }
         }
+
+        // The bottom navigation bar slides away while you scroll; the player moves down into its place.
+        val barsShown = chrome.visible && !chrome.hiddenForSelection
+        val playerBottom by animateDpAsState(if (barsShown) 80.dp else 0.dp, tween(260), label = "playerBottom")
+        AudioBar(
+            visible = selected.isEmpty(),
+            onOpenChapter = { b, c -> scope.launch { pagerState.scrollToPage(bible.chapterIndexOf(b, c)) } },
+            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = playerBottom),
+        )
 
         // Selection actions
         AnimatedVisibility(
@@ -379,6 +414,7 @@ private fun ChapterPage(
     noted: Map<Int, Long>,
     onOpenNote: (Long) -> Unit,
     selected: List<Int>,
+    reading: Int,
     flashVerse: Int?,
     onFlashDone: () -> Unit,
     onToggle: (Int) -> Unit,
@@ -405,6 +441,20 @@ private fun ChapterPage(
         }
     }
 
+    val room = with(LocalDensity.current) { (top + 24.dp).roundToPx() }
+    var readingAt by remember { mutableStateOf<Float?>(null) }
+    val readingHere = if (reading / 1000 == verseId(ref.book, ref.chapter, 0) / 1000) verseOf(reading) else 0
+    // Where the reading was a moment ago: a verse, or a height in the paragraphs.
+    var readBefore by remember(ref, settings.layout) { mutableStateOf<Float?>(null) }
+    LaunchedEffect(readingHere, readingAt, settings.layout) {
+        val y = if (settings.layout == VerseLayout.PARAGRAPH) readingAt else readingHere.toFloat()
+        if (readingHere == 0) readBefore = null else if (y != null) {
+            val before = readBefore
+            readBefore = y
+            listState.follow(settings.layout == VerseLayout.PARAGRAPH, y, before, room)
+        }
+    }
+
     val list = verses ?: run {
         Box(Modifier.fillMaxSize())
         return
@@ -425,6 +475,7 @@ private fun ChapterPage(
                         settings = settings,
                         highlight = highlights[v.id]?.let { highlightColor(it, dark) },
                         selected = v.id in selected,
+                        reading = v.verse == readingHere,
                         bookmarked = v.id in bookmarks,
                         noteId = noted[v.id],
                         onOpenNote = onOpenNote,
@@ -438,7 +489,7 @@ private fun ChapterPage(
                 }
             } else {
                 item(key = "paragraph") {
-                    ParagraphChapter(list, markup, style, settings, dark, highlights, bookmarks, noted.keys, selected, onToggle, onStrong)
+                    ParagraphChapter(list, markup, style, settings, dark, highlights, bookmarks, noted.keys, selected, reading, { readingAt = it }, onToggle, onStrong)
                     if (flashVerse != null) LaunchedEffect(Unit) { onFlashDone() }
                 }
             }
@@ -471,6 +522,32 @@ private fun ChapterPage(
             rememberChapterLength(list, markup, settings),
             Modifier.align(Alignment.TopEnd).padding(top = top, bottom = bottom, end = 3.dp).width(4.dp).fillMaxHeight(),
         )
+    }
+}
+
+/**
+ * Scrolls along with the reading. [to] and [from] are verse numbers, or heights in the text when it is set as paragraphs.
+ * If you have scrolled away from the verse being read, the page stays where you put it.
+ */
+private suspend fun LazyListState.follow(paragraphs: Boolean, to: Float, from: Float?, room: Int) {
+    val height = layoutInfo.viewportSize.height
+    if (height == 0 || isScrollInProgress) return
+    fun place(p: Float): Float? {
+        val key: Any = if (paragraphs) "paragraph" else p.toInt()
+        val item = layoutInfo.visibleItemsInfo.firstOrNull { it.key == key } ?: return null
+        return item.offset - layoutInfo.viewportStartOffset + if (paragraphs) p else 0f
+    }
+    if (from != null) {
+        val was = place(from)
+        if (was == null || was > height || (paragraphs && was < -height / 2)) return
+    }
+    val at = place(to)
+    if (at != null && at >= room && at <= height * 0.6f) return
+    val lower = layoutInfo.beforeContentPadding - room
+    when {
+        at != null -> animateScrollBy(at - room)
+        paragraphs -> animateScrollToItem(1, to.toInt() + lower) // The heading is item 0.
+        else -> animateScrollToItem(to.toInt(), lower)
     }
 }
 
@@ -610,6 +687,7 @@ private fun VerseRow(
     settings: ReaderSettings,
     highlight: Color?,
     selected: Boolean,
+    reading: Boolean,
     bookmarked: Boolean,
     noteId: Long?,
     onOpenNote: (Long) -> Unit,
@@ -633,6 +711,7 @@ private fun VerseRow(
     val bg by animateColorAsState(
         when {
             selected -> colors.primary.copy(alpha = 0.12f)
+            reading -> colors.tertiary.copy(alpha = 0.18f)
             highlight != null -> highlight
             else -> Color.Transparent
         },
@@ -724,6 +803,8 @@ private fun ParagraphChapter(
     bookmarks: Set<Int>,
     noted: Set<Int>,
     selected: List<Int>,
+    reading: Int,
+    onReadingAt: (Float?) -> Unit,
     onToggle: (Int) -> Unit,
     onStrong: (String) -> Unit,
 ) {
@@ -741,6 +822,7 @@ private fun ParagraphChapter(
                 SpanStyle(
                     background = when {
                         sel -> colors.primary.copy(alpha = 0.14f)
+                        v.id == reading -> colors.tertiary.copy(alpha = 0.18f)
                         hl != null -> hl
                         else -> Color.Unspecified
                     },
@@ -756,6 +838,11 @@ private fun ParagraphChapter(
         }
     }
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    LaunchedEffect(reading, layout) {
+        val at = ranges.firstOrNull { it.second == reading }?.first?.first
+        val l = layout
+        onReadingAt(if (at != null && l != null && at < l.layoutInput.text.length) l.getLineTop(l.getLineForOffset(at)) else null)
+    }
     val strongMode = settings.showStrongs
     Text(
         text = text,
@@ -839,6 +926,11 @@ private fun SelectionBar(selected: List<Int>, bookmarked: Boolean, onClear: () -
             ) {
                 ActionButton(if (bookmarked) Icons.Rounded.BookmarkRemove else Icons.Outlined.BookmarkAdd, if (bookmarked) "Remove" else "Bookmark") {
                     app.user.toggleBookmarks(sorted); onClear()
+                }
+                ActionButton(Icons.Rounded.Headphones, "Listen") {
+                    val id = sorted.first()
+                    app.narrator.play(bookOf(id), chapterOf(id), verseOf(id))
+                    onClear()
                 }
                 ActionButton(Icons.Outlined.EditNote, "Note") {
                     val existing = app.user.notes.value.firstOrNull { it.verseId == sorted.first() && (sorted.size == 1 || it.verseEnd == sorted.last()) }

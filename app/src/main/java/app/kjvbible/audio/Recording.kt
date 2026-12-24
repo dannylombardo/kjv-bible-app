@@ -21,11 +21,14 @@ private fun two(n: Int) = n.toString().padStart(2, '0')
 object Recording {
     // A GitHub release holds at most 1,000 files and the Bible has 1,189 chapters, so there is one per testament.
     private const val HOME = "https://github.com/dannylombardo/kjv-bible/releases/download"
+
+    /** Tests point this at their own server. */
+    internal var home = HOME
     val testaments = listOf("audio-ot", "audio-nt")
 
-    fun folder(book: Int) = "$HOME/${testaments[if (book < 40) 0 else 1]}"
+    fun folder(book: Int) = "$home/${testaments[if (book < 40) 0 else 1]}"
     fun url(audio: ChapterAudio) = "${folder(audio.book)}/${audio.fileName}"
-    fun indexUrl(testament: String) = "$HOME/$testament/index.json"
+    fun indexUrl(testament: String) = "$home/$testament/index.json"
 
     private val entry = Regex("\"(\\d+)-(\\d+)\":\\{\"bytes\":(\\d+),\"seconds\":([\\d.]+),\"verses\":\\[([\\d.,]*)]\\}")
 
