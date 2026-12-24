@@ -101,7 +101,8 @@ internal static class SelfTest
         var sound = Enumerable.Repeat(frame, 4140).SelectMany(b => b).ToArray();
         File.WriteAllBytes(Path.Combine(folder, "43-003.mp3"), sound);
         var verses = string.Join(',', Enumerable.Range(0, 36).Select(i => i * 8 + 2));
-        File.WriteAllText(Path.Combine(folder, "nt.json"), $$$"""{"chapters":{"43-3":{"bytes":{{{sound.Length}}},"seconds":298,"verses":[{{{verses}}}]}}}""");
+        File.WriteAllText(Path.Combine(folder, "nt.json"),
+            "{\"chapters\":{\"43-3\":{\"bytes\":" + sound.Length + ",\"seconds\":298,\"verses\":[" + verses + "]}}}");
         var other = Directory.CreateDirectory(Path.Combine(AppFolders.Local, "audio", "george")).FullName;
         File.WriteAllText(Path.Combine(other, "nt.json"), """{"chapters":{"43-1":{"bytes":1,"seconds":1,"verses":[0]}}}""");
         Environment.SetEnvironmentVariable("KJV_AUDIO", "http://127.0.0.1:1");
