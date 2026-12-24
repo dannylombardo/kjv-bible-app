@@ -35,6 +35,11 @@ for file in "$@"; do
   gh api -X PATCH "repos/$repo/releases/assets/$id" -f name="$name" -f label="$name (${commit:0:7})" --jq '"Published \(.name), \(.size) bytes"'
 done
 
+# The old Windows app also came as an .msi; the new installer replaces it.
+if [[ " $* " == *kjv-bible-windows-setup.exe* ]]; then
+  for old in $(assets '.[] | select(.name == "kjv-bible-windows.msi") | .id'); do gh api -X DELETE "repos/$repo/releases/assets/$old"; done
+fi
+
 # The notes list whatever is on the release now.
 names=" $(assets '.[].name' | tr '\n' ' ')"
 has() { [[ "$names" == *" $1 "* ]]; }

@@ -11,9 +11,13 @@ $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:LOCALAPPDATA\P
     Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $iscc) { throw 'Inno Setup 6 is missing. Install it with: winget install JRSoftware.InnoSetup' }
 
-dotnet test windows/KjvBible.Tests -c Release; Check 'The tests'
+# An SDK installed for one user isn't always on the PATH.
+$dotnet = @("$env:USERPROFILE\.dotnet\dotnet.exe", 'dotnet') | Where-Object { (Get-Command $_ -ErrorAction SilentlyContinue) -and (& $_ --list-sdks | Select-String '^10\.') } | Select-Object -First 1
+if (-not $dotnet) { throw 'The .NET 10 SDK is missing. Install it with: winget install Microsoft.DotNet.SDK.10' }
+
+& $dotnet test windows/KjvBible.Tests -c Release; Check 'The tests'
 if (Test-Path dist/app) { Remove-Item dist/app -Recurse -Force }
-dotnet publish windows/KjvBible -c Release -o dist/app -p:DebugType=none; Check 'The build'
+& $dotnet publish windows/KjvBible -c Release -o dist/app -p:DebugType=none; Check 'The build'
 
 if (-not $SkipPictures) {
     $shots = "$PWD\dist\windows-shots"

@@ -1,6 +1,6 @@
 name: Windows app
 
-# A spare way to build the Windows app in windows/ (C#, WinUI 3), started by hand: tests, installer, portable zip, and a
+# Builds and publishes the Windows app in windows/ (C#, WinUI 3), started by hand: tests, installer, portable zip, and a
 # self test that opens every page. Normally windows/build.ps1 does this on a Windows computer without GitHub, whose
 # free minutes are kept for the Mac and iPhone apps.
 on:

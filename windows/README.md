@@ -48,8 +48,8 @@ The XAML compiler needs Windows. On other systems, `dotnet build -t:Compile -p:C
 still checks the C#.
 
 `windows/build.ps1` runs the tests, photographs every page and builds the installer and the portable zip on a Windows
-computer; `tools/release/publish.sh` puts them on the `latest` release. `.github/workflows/windows.yml` does the same on
-GitHub when started by hand, and also installs, upgrades and uninstalls the app.
+computer. `.github/workflows/windows.yml`, started by hand, does the same on GitHub, installs, upgrades and uninstalls
+the app, and on `main` adds the files to the `latest` release.
 
 ## Data and licenses
 

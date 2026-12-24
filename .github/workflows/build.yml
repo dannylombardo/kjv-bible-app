@@ -1,6 +1,6 @@
 name: Android build
 
-# A spare way to build the Android app, started by hand. Normally tools/release/build-android.sh tests and builds it
+# Builds and publishes the Android app, started by hand. Normally tools/release/build-android.sh tests and builds it
 # without GitHub, whose free minutes are kept for the Mac and iPhone apps.
 on:
   workflow_dispatch:

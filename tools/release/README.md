@@ -1,6 +1,6 @@
 # Building and publishing
 
-GitHub's free plan includes a small amount of build time a month for a private repository, and Mac machines use it up ten times as fast as Linux ones. So everything that can be built elsewhere is, and GitHub's machines are kept for the apps that need a Mac.
+GitHub's free plan includes a small amount of build time a month for a private repository, and Mac machines use it up ten times as fast as Linux ones. So everything that can be tested elsewhere is, and GitHub's machines are kept for the apps that need a Mac and for publishing.
 
 | App | Test and build | Where |
 | --- | --- | --- |
@@ -10,15 +10,25 @@ GitHub's free plan includes a small amount of build time a month for a private r
 | Mac | `.github/workflows/mac.yml` | GitHub |
 | iPhone and iPad | `.github/workflows/ios.yml` | GitHub. `cd ios && ./gradlew compileKotlinIosArm64` checks the Kotlin code on Linux |
 
-The files land in `dist/`. After a merge, build on an up-to-date `main` and publish:
+The files land in `dist/`. Test pull requests with these; it costs nothing.
+
+## Publishing
+
+The Mac and iPhone workflows publish by themselves when their app changes on `main`. For the others, merge everything that is ready first, then start the workflow of each app that changed, once, on `main`: "Android build", "Linux build" or "Windows app". Each takes a few minutes of the allowance. A Claude cloud session may start workflows but not change the release page, so it can't publish its own files:
+
+    gh api -X POST repos/dannylombardo/kjv-bible-app/actions/workflows/build.yml/dispatches -f ref=main
+
+From a computer with a signed-in GitHub CLI, files built on an up-to-date `main` can be published without using any allowance:
 
     tools/release/publish.sh dist/kjv-bible.apk
 
-It takes any of the files on the release page, refuses work that isn't on `main`, and swaps each file in without breaking its link. A cloud session needs these addresses allowed: `dl.google.com`, `dl.flathub.org` and `download.gnome.org`.
+It takes any of the files on the release page, refuses work that isn't on `main`, and swaps each file in without breaking its link.
+
+A cloud session needs these addresses allowed to build: `dl.google.com`, `dl.flathub.org` and `download.gnome.org`.
 
 ## GitHub builds
 
 - The Mac and iPhone workflows build a pull request once, when it is opened or marked ready for review. Work in a draft; pushes don't start builds. After a fix, start the workflow by hand on the branch.
 - On `main` they run only when the app's own files changed, and publish by themselves.
-- The Android, Linux, Windows and screenshot workflows only run when started by hand, as a spare.
+- The Android, Linux, Windows and screenshot workflows only run when started by hand.
 - The build number is the number of commits on `main`, so it is the same wherever the app is built and always grows.

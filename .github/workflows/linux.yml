@@ -1,6 +1,6 @@
 name: Linux build
 
-# A spare way to build the Linux app, started by hand: a .deb for Ubuntu, Debian and Mint, and a Flatpak for everything
+# Builds and publishes the Linux app, started by hand: a .deb for Ubuntu, Debian and Mint, and a Flatpak for everything
 # else. Normally tools/release/build-linux.sh does this without GitHub, whose free minutes are kept for the Mac and
 # iPhone apps.
 on:
