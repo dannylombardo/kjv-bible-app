@@ -46,6 +46,6 @@ if (Test-Path $folder) { Remove-Item $folder -Recurse -Force }
 Move-Item dist/app $folder
 $zip = "$PWD\dist\kjv-bible-windows-portable.zip"
 if (Test-Path $zip) { Remove-Item $zip }
-Add-Type -AssemblyName System.IO.Compression.FileSystem
-[IO.Compression.ZipFile]::CreateFromDirectory($folder, $zip, 'Optimal', $true)
+# Windows' own tar, because Windows PowerShell writes zip files with backslashes in the paths, which some programs can't unpack.
+& "$env:SystemRoot\System32\tar.exe" -a -c -f $zip -C dist 'KJV Bible'; Check 'The zip'
 Get-FileHash dist\kjv-bible-windows-setup.exe, $zip | Format-Table Hash, @{ n = 'MB'; e = { [math]::Round((Get-Item $_.Path).Length / 1MB, 1) } }, Path -AutoSize
