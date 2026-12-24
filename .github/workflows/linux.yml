@@ -1,159 +1,34 @@
 name: Linux build
 
-# Builds the Linux app from linux/: a .deb for Ubuntu, Debian and Mint, and a Flatpak for everything else.
-# On main it runs after each Android build, then adds both to the rolling `latest` release, next to the APK
-# (the Android workflow creates that release, so this must run after it).
+# Builds and publishes the Linux app, started by hand: a .deb for Ubuntu, Debian and Mint, and a Flatpak for everything
+# else. Normally tools/release/build-linux.sh does this without GitHub, whose free minutes are kept for the Mac and
+# iPhone apps.
 on:
-  push:
-    branches: ['claude/**']
-    paths: ['linux/**', '!linux/**.md', '.github/workflows/linux.yml']
-  workflow_run:
-    workflows: ['Android build']
-    types: [completed]
-    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: linux-${{ github.event_name == 'workflow_run' && 'main' || github.ref }}
+  group: linux-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  VERSION: 2.0.${{ github.run_number }}
-  GTK_A11Y: none  # no accessibility bus on the build machine
-
 jobs:
-  deb:
-    if: >-
-      github.event_name != 'workflow_run' ||
-      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'pull_request')
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
-
-      - name: Tools
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq meson lintian desktop-file-utils appstream libglib2.0-dev-bin gtk-update-icon-cache xvfb dbus-x11 imagemagick > /dev/null
-
-      - name: Build the package
-        run: |
-          linux/packaging/build-deb.sh "$VERSION"
-          meson test -C linux/build/meson --print-errorlogs
-          ls -la linux/dist
-          lintian --fail-on error --suppress-tags embedded-library linux/dist/*.deb
-
-      - name: Install it
-        run: |
-          sudo apt-get install -y -qq ./linux/dist/kjv-bible-linux-amd64.deb > /dev/null
-          kjv-bible --version
-          test "$(kjv-bible -p john 11:35 | tail -1)" = "35  Jesus wept."
-
-      # Runs against the installed files, with the system's own Python.
-      - name: Tests
-        run: |
-          mkdir /tmp/tests && cp -r linux/tests /tmp/tests/tests && cd /tmp/tests
-          PYTHONPATH=/usr/share/kjv-bible xvfb-run -a dbus-run-session -- /usr/bin/python3 -m unittest -v tests.test_data tests.test_app
-
-      - name: Open every screen
-        run: |
-          KJV_APP=/usr/share/kjv-bible xvfb-run -a -s "-screen 0 1240x820x24" dbus-run-session -- /usr/bin/python3 linux/tools/tour.py /tmp/shots
-          mkdir -p shots && cp /tmp/shots/*.png shots/
-
-      - name: Small copies of the pictures in the log
-        if: always() && github.event_name == 'push'
-        run: linux/tools/print-shots.sh shots
-
-      # Put [ask] in a commit message to also download the assistant's model and ask it a question.
-      - name: Ask the assistant
-        if: contains(github.event.head_commit.message, '[ask]')
-        run: |
-          curl -sSL -o /tmp/model.litertlm "$(PYTHONPATH=/usr/share/kjv-bible /usr/bin/python3 -c 'from kjv_bible.assistant import MODELS; print(MODELS[0].url)')"
-          PYTHONPATH=/usr/share/kjv-bible:/usr/lib/kjv-bible /usr/bin/python3 linux/tools/ask.py /tmp/model.litertlm "What does charity mean in 1 Corinthians 13?"
-
-      # Straight onto the release: build artifacts count toward the account's storage quota, release files don't.
-      # https://github.com/<repo>/releases/latest/download/<file name> always serves the newest build.
-      - name: Add to latest release
-        if: github.event_name == 'workflow_run' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          for i in $(seq 1 30); do gh release view latest > /dev/null 2>&1 && break; sleep 20; done
-          gh release upload latest linux/dist/* --clobber
-
-  flatpak:
-    if: >-
-      github.event_name != 'workflow_run' ||
-      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'pull_request')
+  build:
+    strategy:
+      matrix:
+        package: [deb, flatpak]
+      max-parallel: 1  # both edit the same release notes
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
-
-      - name: Tools
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq flatpak flatpak-builder elfutils xvfb dbus-x11 imagemagick > /dev/null
-          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-
-      - name: Build
-        working-directory: linux
-        run: |
-          sed -i "s/version: '2.0.0'/version: '$VERSION'/" meson.build
-          flatpak-builder --user --install --install-deps-from=flathub --disable-rofiles-fuse --repo=build/repo --force-clean \
-            build/flatpak io.github.dannylombardo.KJVBible.json > /tmp/flatpak.log 2>&1 || { tail -60 /tmp/flatpak.log; exit 1; }
-          mkdir -p dist
-          flatpak build-bundle build/repo dist/kjv-bible-linux.flatpak io.github.dannylombardo.KJVBible \
-            --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo
-          ls -la dist
-
-      - name: Open every screen
-        run: |
-          app=io.github.dannylombardo.KJVBible
-          flatpak run --user $app --version
-          test "$(flatpak run --user $app -p john 11:35 | tail -1)" = "35  Jesus wept."
-          flatpak run --user --command=python3 $app -c 'import gi; gi.require_version("Shumate", "1.0")'
-          mkdir -p "$HOME/tour" && cp linux/tools/tour.py "$HOME/tour/"
-          xvfb-run -a -s "-screen 0 1240x820x24" dbus-run-session -- flatpak run --user --filesystem="$HOME/tour" --env=KJV_APP=/app/share/kjv-bible \
-            --env=GSK_RENDERER=cairo --command=python3 $app "$HOME/tour/tour.py" "$HOME/tour/shots" study dark journey timeline
-          mkdir -p shots && for f in "$HOME"/tour/shots/*.png; do cp "$f" "shots/flatpak-$(basename "$f")"; done
-
-      - name: Small copies of the pictures in the log
-        if: always() && github.event_name == 'push'
-        run: linux/tools/print-shots.sh shots
-
-      # Straight onto the release: build artifacts count toward the account's storage quota, release files don't.
-      # https://github.com/<repo>/releases/latest/download/<file name> always serves the newest build.
-      - name: Add to latest release
-        if: github.event_name == 'workflow_run' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+          fetch-depth: 0  # the build number is the number of commits
+      - name: Build and test
+        run: sudo tools/release/build-linux.sh ${{ matrix.package }}
+      - name: Publish
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          for i in $(seq 1 30); do gh release view latest > /dev/null 2>&1 && break; sleep 20; done
-          gh release upload latest linux/dist/* --clobber
-
-  release:
-    needs: [deb, flatpak]
-    if: github.event_name == 'workflow_run' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
-    runs-on: ubuntu-latest
-    steps:
-      - name: Describe the files in the release notes
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          body="$(gh release view latest --json body --jq .body)"
-          if ! grep -q "kjv-bible-linux" <<< "$body"; then
-            gh release edit latest --notes "$body
-
-          **Linux:** kjv-bible-linux-amd64.deb for Ubuntu 24.04, Debian 13, Mint 22 and newer (sudo apt install ./kjv-bible-linux-amd64.deb), or kjv-bible-linux.flatpak for any other distribution (flatpak install kjv-bible-linux.flatpak)."
-          fi
+        run: tools/release/publish.sh dist/kjv-bible-linux*

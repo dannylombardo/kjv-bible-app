@@ -33,7 +33,11 @@ public sealed partial class ChapterView : UserControl
     {
         Orientation = Orientation.Vertical, IndicatorMode = ScrollingIndicatorMode.MouseIndicator, HorizontalAlignment = HorizontalAlignment.Right, SmallChange = 48,
     };
-    private readonly RichTextBlock _text = new() { IsTextSelectionEnabled = true, TextWrapping = TextWrapping.Wrap };
+    private readonly RichTextBlock _text = new()
+    {
+        IsTextSelectionEnabled = true, TextWrapping = TextWrapping.Wrap,
+        TextReadingOrder = TextReadingOrder.UseFlowDirection, // or a verse that opens with a Hebrew letter, as in Psalm 119, runs right to left
+    };
     private readonly StackPanel _header = new() { HorizontalAlignment = HorizontalAlignment.Center, Spacing = 2 };
     private readonly Grid _footer = new() { Margin = new Thickness(0, 36, 0, 0) };
     private readonly StackPanel _column = new();
@@ -135,7 +139,8 @@ public sealed partial class ChapterView : UserControl
     /// <summary>The handle is as much of the bar as the window shows of the chapter.</summary>
     private void UpdateBar()
     {
-        _bar.Maximum = _scroll.ScrollableHeight;
+        // With nothing to scroll the bar would hide its handle, instead of letting it fill the bar.
+        _bar.Maximum = Math.Max(_scroll.ScrollableHeight, 1);
         _bar.ViewportSize = _bar.LargeChange = _scroll.ViewportHeight;
         _bar.Value = _scroll.VerticalOffset;
     }

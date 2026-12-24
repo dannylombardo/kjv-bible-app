@@ -47,8 +47,9 @@ On Windows with the .NET 10 SDK: `dotnet run --project windows/KjvBible`.
 The XAML compiler needs Windows. On other systems, `dotnet build -t:Compile -p:CheckOnly=true` in `windows/KjvBible`
 still checks the C#.
 
-`.github/workflows/windows.yml` builds the installer, installs it, and runs a self test that opens every page. After an
-Android build on `main` it adds the files to the `latest` release.
+`windows/build.ps1` runs the tests, photographs every page and builds the installer and the portable zip on a Windows
+computer. `.github/workflows/windows.yml`, started by hand, does the same on GitHub, installs, upgrades and uninstalls
+the app, and on `main` adds the files to the `latest` release.
 
 ## Data and licenses
 

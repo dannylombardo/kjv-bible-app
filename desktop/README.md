@@ -35,4 +35,4 @@ cd desktop
 ./gradlew packageMsi packageExe   # Windows installers (on Windows)
 ```
 
-`.github/workflows/desktop.yml` checks that this version still builds and opens, and pushes screenshots to the `desktop-screenshots` branch. It no longer ships installers.
+`.github/workflows/desktop.yml`, started by hand, checks that this version still builds and opens, and pushes screenshots to the `desktop-screenshots` branch. It no longer ships installers.

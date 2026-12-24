@@ -1,54 +1,31 @@
 name: iOS build
 
-# Builds the iPhone and iPad app from ios/ (which shares the Android app's code), runs its tests and opens it
-# on a simulator. On main it runs after each Android build, then adds kjv-bible.ipa to the rolling `latest`
-# release, next to the APK, unless the one there was made from the same sources.
-# macOS runners use up a private repository's free Actions minutes ten times as fast as Linux ones, so on
-# other branches this runs only when started by hand or when ios/ changes in a pull request.
+# Builds the iPhone and iPad app from ios/ (which shares the Android app's code). In a pull request it also runs the
+# tests and opens the app on a simulator; on main it only builds kjv-bible.ipa and puts it on the rolling `latest` release.
+# Mac runners use up the free Actions minutes ten times as fast as Linux ones. So a pull request is built once, when it
+# is opened or marked ready for review, not on every push, and never while it is a draft. After a fix, start this by
+# hand on the branch, or turn the pull request into a draft and back. On main it runs when the app's own files change.
+# `cd ios && ./gradlew compileKotlinIosArm64` checks the Kotlin code on Linux, without GitHub.
 on:
   pull_request:
-    paths: ['ios/**', '.github/ios/**', '.github/workflows/ios.yml']
-  workflow_run:
-    workflows: ['Android build']
-    types: [completed]
+    types: [opened, reopened, ready_for_review]
+    paths: ['ios/**', '!ios/**.md', '.github/ios/**', '.github/workflows/ios.yml']
+  push:
     branches: [main]
+    paths: ['ios/**', '!ios/**.md', 'app/src/main/java/**', 'app/src/main/res/font/**', 'app/src/main/assets/bible.dat',
+            'desktop/src/main/kotlin/app/kjvbible/ui/**']
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: ios-${{ github.event_name == 'workflow_run' && 'main' || github.ref }}
+  group: ios-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  # On main, builds only when something the app is made from changed since the file on the release was built.
-  changes:
-    if: >-
-      github.event_name != 'workflow_run' ||
-      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'pull_request')
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      build: ${{ steps.check.outputs.build }}
-      label: ${{ steps.check.outputs.label }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
-      - id: check
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          result="$(.github/release/needs-build.sh kjv-bible.ipa \
-            ios app/src/main/java app/src/main/res/font app/src/main/assets/bible.dat \
-            desktop/src/main/kotlin/app/kjvbible/ui .github/ios .github/workflows/ios.yml)"
-          echo "$result" | tee -a "$GITHUB_OUTPUT"
-
   build:
-    needs: changes
-    if: needs.changes.outputs.build == 'true'
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: macos-latest
     timeout-minutes: 60
     env:
@@ -60,8 +37,6 @@ jobs:
         working-directory: ios
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
 
       - uses: actions/setup-java@v4
         with:
@@ -84,6 +59,7 @@ jobs:
 
       - name: Build for the simulator
         id: simulator
+        if: github.ref != 'refs/heads/main'
         run: |
           mkdir -p build
           xcodebuild -project KjvBible.xcodeproj -scheme KjvBible -configuration Debug \
@@ -93,10 +69,11 @@ jobs:
             build > build/simulator.log 2>&1 || { grep -E 'error:|^e: |Undefined|ld:|referenced from|"_' build/simulator.log | sort -u | head -60; tail -40 build/simulator.log; exit 1; }
 
       - name: Open it on an iPhone simulator
+        if: github.ref != 'refs/heads/main'
         run: ../.github/ios/screenshots.sh "build/xcode/Build/Products/Debug-iphonesimulator/KJV Bible.app" build/shots
 
       - name: Small copies of the screenshots in the log
-        if: always()
+        if: always() && github.ref != 'refs/heads/main'
         run: |
           for f in build/shots/*.png; do
             [ -e "$f" ] || continue
@@ -105,13 +82,14 @@ jobs:
           done
 
       - name: Tests
-        if: success() || failure()
+        if: (success() || failure()) && github.ref != 'refs/heads/main'
         run: ./gradlew iosSimulatorArm64Test
 
       # Unsigned: Sideloadly, AltStore or Xcode signs it with your own Apple ID when it is installed.
       - name: Build for iPhone and iPad
-        if: always() && steps.simulator.outcome == 'success'
+        if: always() && (steps.simulator.outcome == 'success' || github.ref == 'refs/heads/main')
         run: |
+          mkdir -p build
           xcodebuild -project KjvBible.xcodeproj -scheme KjvBible -configuration Release \
             -destination 'generic/platform=iOS' -derivedDataPath build/xcode \
             -clonedSourcePackagesDirPath build/packages CODE_SIGNING_ALLOWED=NO \
@@ -124,18 +102,8 @@ jobs:
           du -sh "build/ipa/Payload/KJV Bible.app"/* "build/ipa/Payload/KJV Bible.app"/Frameworks/* | sort -h | tail -10
           for f in KjvShared CLiteRTLM; do test -f "build/ipa/Payload/KJV Bible.app/Frameworks/$f.framework/$f"; done
 
-      # https://github.com/<repo>/releases/latest/download/kjv-bible.ipa always serves the newest build.
-      - name: Add to latest release
-        if: github.event_name == 'workflow_run' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+      - name: Publish
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          for i in $(seq 1 30); do gh release view latest > /dev/null 2>&1 && break; sleep 20; done
-          gh release upload latest "build/kjv-bible.ipa#${{ needs.changes.outputs.label }}" --clobber
-          body="$(gh release view latest --json body --jq .body)"
-          if ! grep -q "iPhone and iPad" <<< "$body"; then
-            gh release edit latest --notes "$body
-
-          **iPhone and iPad:** kjv-bible.ipa. It has to be signed with your Apple ID to install; see ios/README.md."
-          fi
+        run: ../tools/release/publish.sh build/kjv-bible.ipa

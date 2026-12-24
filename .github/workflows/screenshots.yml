@@ -1,17 +1,8 @@
 name: Screenshots
 
 # Builds the release APK, runs it on an emulator, and saves light and dark screenshots of the
-# main screens (plus any crash log) to the "screenshots" branch.
+# main screens (plus any crash log) to the "screenshots" branch. It takes about 25 minutes, so it is only started by hand.
 on:
-  push:
-    branches: [main]
-    paths:
-      - "app/src/main/**"
-      - ".github/screenshots/**"
-      - ".github/workflows/screenshots.yml"
-      - "app/build.gradle.kts"
-      - "app/proguard-rules.pro"
-      - "build.gradle.kts"
   workflow_dispatch:
 
 permissions:
