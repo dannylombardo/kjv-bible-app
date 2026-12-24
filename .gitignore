@@ -16,3 +16,4 @@ ios/KjvBible.xcodeproj/
 ios/iosApp/Info.plist
 .kotlin/
 /dist/
+.flatpak-builder/

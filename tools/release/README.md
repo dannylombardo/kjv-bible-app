@@ -31,4 +31,6 @@ A cloud session needs these addresses allowed to build: `dl.google.com`, `dl.fla
 - The Mac and iPhone workflows build a pull request once, when it is opened or marked ready for review. Work in a draft; pushes don't start builds. After a fix, start the workflow by hand on the branch.
 - On `main` they run only when the app's own files changed, and publish by themselves.
 - The Android, Linux, Windows and screenshot workflows only run when started by hand.
-- The build number is the number of commits on `main`, so it is the same wherever the app is built and always grows.
+- The Android and Linux build number is the number of commits on `main`, so it is the same wherever the app is built and always grows. Merge pull requests with merge commits: squashing would make the number grow too slowly, or not at all.
+- If a Mac or iPhone build on `main` fails or is cancelled, nothing retries it: start it by hand on `main`.
+- Every publish rewrites the release notes, so don't let two overlap.
