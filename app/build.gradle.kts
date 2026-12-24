@@ -104,6 +104,10 @@ dependencies {
     // On-device LLM runtime for the study assistant (models are downloaded in the app, not bundled).
     implementation("com.google.ai.edge.litertlm:litertlm-android:0.20.1")
 
+    // The audio reader: gapless chapters, and controls on the lock screen.
+    implementation("androidx.media3:media3-exoplayer:1.5.1")
+    implementation("androidx.media3:media3-session:1.5.1")
+
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1")
     testImplementation("androidx.test.ext:junit:1.2.1")
