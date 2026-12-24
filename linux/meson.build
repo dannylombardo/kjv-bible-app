@@ -25,6 +25,11 @@ install_subdir(repo / 'app/src/main/res/font', install_dir: pkgdatadir / 'fonts'
 custom_target('bible.db', output: 'bible.db', capture: true, install: true, install_dir: pkgdatadir,
               command: ['gzip', '-dc', '-S', '.dat', repo / 'app/src/main/assets/bible.dat'])
 
+# The recordings, made by tools/pack_audio.py. They are too big for the repository; without them the app has no voices.
+if get_option('audio') != ''
+  install_subdir(get_option('audio') / 'audio', install_dir: pkgdatadir)
+endif
+
 # The desktop
 install_subdir('data/icons', install_dir: datadir / 'icons', strip_directory: true)
 install_data('data' / app_id + '.gschema.xml', install_dir: datadir / 'glib-2.0/schemas')

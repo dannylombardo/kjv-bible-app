@@ -9,7 +9,6 @@ final class Narrator {
     enum State { case off, loading, playing, paused, failed }
 
     static let speeds = 0.5...2.0
-    private static let offline = "Couldn't download the audio. Check your connection and try again."
 
     private(set) var state = State.off
     /// The chapter being read, or nil when the reader is off.
@@ -43,8 +42,7 @@ final class Narrator {
     init(bible: Bible, defaults: UserDefaults, folder: URL) {
         self.bible = bible
         self.defaults = defaults
-        library = AudioLibrary(folder: folder.appending(path: "Audio", directoryHint: .isDirectory),
-                               home: ProcessInfo.processInfo.environment["KJV_AUDIO"] ?? AudioLibrary.home)
+        library = AudioLibrary(folder: folder)
         voice = defaults.string(forKey: "audioVoice").flatMap(Voice.init) ?? .heart
         let saved = defaults.double(forKey: "audioSpeed")
         speed = saved == 0 ? 1 : Self.tidy(saved)
@@ -68,24 +66,14 @@ final class Narrator {
         let voice = voice
         loading = Task {
             var known = chapters
-            var reached = true
             if known == nil {
-                let found = await library.chapters(voice)
+                known = await Task.detached { [library] in library.chapters(voice) }.value
                 if Task.isCancelled { return }
-                (known, reached) = (found.chapters, found.reached)
-                if reached { chapters = known }
+                chapters = known
             }
-            guard let audio = known?[to] else {
-                return fail(known?.isEmpty != false && !reached ? Self.offline : "\(voice.name) hasn't recorded \(bible.label(to)) yet.")
-            }
-            guard let file = try? await library.fetch(voice, audio) else {
-                if !Task.isCancelled { fail(Self.offline) }
-                return
-            }
-            if Task.isCancelled { return }
-            start(audio, file, at: audio.start(of: from), paused: paused)
-            // The next chapter is fetched while this one plays.
-            if let next = bible.chapter(to, offset: 1), let ahead = known?[next] { _ = try? await library.fetch(voice, ahead) }
+            guard let known, !known.isEmpty else { return fail("This copy of the app came without the recordings.") }
+            guard let audio = known[to] else { return fail("\(voice.name) hasn't recorded \(bible.label(to)) yet.") }
+            start(audio, library.file(voice, audio), at: audio.start(of: from), paused: paused)
         }
     }
 

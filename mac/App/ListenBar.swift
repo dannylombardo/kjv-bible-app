@@ -50,7 +50,7 @@ struct ListenBar: View {
         let n = app.narrator
         return switch n.state {
         case .failed: n.problem
-        case .loading: "Getting the audio…"
+        case .loading: "Opening the recording…"
         default: "Verse \(n.verse) · \(clock(n.time)) of \(clock(n.length))"
         }
     }

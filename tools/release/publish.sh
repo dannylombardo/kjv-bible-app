@@ -10,6 +10,7 @@ known=" kjv-bible.apk kjv-bible.ipa kjv-bible-mac.dmg kjv-bible-windows-setup.ex
 [ $# -gt 0 ] || { echo "Usage: publish.sh <file>..." >&2; exit 1; }
 for file in "$@"; do
   [ -s "$file" ] || { echo "No such file: $file" >&2; exit 1; }
+  [ "$(wc -c < "$file")" -lt 2147483648 ] || { echo "GitHub only takes files under 2 GiB: $file" >&2; exit 1; }
   [[ "$known" == *" $(basename "$file") "* ]] || { echo "Not a file the release page serves: $file" >&2; exit 1; }
 done
 

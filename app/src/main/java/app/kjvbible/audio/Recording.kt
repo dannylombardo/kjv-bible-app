@@ -1,9 +1,11 @@
 package app.kjvbible.audio
 
-/** One recorded chapter: its file size, how long it plays, and the second each verse starts. */
-data class ChapterAudio(val book: Int, val chapter: Int, val bytes: Long, val seconds: Double, val verses: List<Double>) {
+import java.io.File
+
+/** One recorded chapter: how long it plays, and the second each verse starts. */
+data class ChapterAudio(val book: Int, val chapter: Int, val seconds: Double, val verses: List<Double>) {
     val key get() = book * 1000 + chapter
-    val fileName get() = "${two(book)}-${chapter.toString().padStart(3, '0')}.mp3"
+    val fileName get() = "${two(book)}-${chapter.toString().padStart(3, '0')}.$AUDIO_TYPE"
 
     /** The verse being read at [at]; the chapter's announcement counts as verse 1. */
     fun verseAt(at: Double): Int {
@@ -15,7 +17,7 @@ data class ChapterAudio(val book: Int, val chapter: Int, val bytes: Long, val se
     fun startOf(verse: Int): Double = if (verse <= 1) 0.0 else verses.getOrElse(verse - 1) { 0.0 }
 }
 
-/** The readers. Each has a whole recording of its own, so only the one that is chosen gets downloaded. */
+/** The readers. The app comes with a whole recording by each. */
 enum class Voice(val key: String, val title: String, val about: String) {
     HEART("heart", "Heart", "Woman, American"),
     MICHAEL("michael", "Michael", "Man, American"),
@@ -28,25 +30,20 @@ enum class Voice(val key: String, val title: String, val about: String) {
 
 private fun two(n: Int) = n.toString().padStart(2, '0')
 
-/** Where the recording is published, and how its list of chapters is read. Made by tools/record_audio.py. */
+/** Where the recordings are in the app, and how their lists of chapters are read. Made by tools/pack_audio.py. */
 object Recording {
-    // A GitHub release holds at most 1,000 files and the Bible has 1,189 chapters, so there is one per voice and testament.
-    private const val HOME = "https://github.com/dannylombardo/kjv-bible/releases/download"
+    /** Tests put their own recordings here, in place of the app's assets. */
+    internal var folder: File? = null
 
-    /** Tests point this at their own server. */
-    internal var home = HOME
-    val testaments = listOf("ot", "nt")
+    fun path(voice: Voice, audio: ChapterAudio) = "audio/${voice.key}/${audio.fileName}"
+    fun indexPath(voice: Voice) = "audio/${voice.key}/index.json"
 
-    private fun folder(voice: Voice, testament: String) = "$home/audio-${voice.key}-$testament"
-    fun url(voice: Voice, audio: ChapterAudio) = "${folder(voice, testaments[if (audio.book < 40) 0 else 1])}/${audio.fileName}"
-    fun indexUrl(voice: Voice, testament: String) = "${folder(voice, testament)}/index.json"
-
-    private val entry = Regex("\"(\\d+)-(\\d+)\":\\{\"bytes\":(\\d+),\"seconds\":([\\d.]+),\"verses\":\\[([\\d.,]*)]\\}")
+    private val entry = Regex("\"(\\d+)-(\\d+)\":\\{\"seconds\":([\\d.]+),\"verses\":\\[([\\d.,]*)]\\}")
 
     fun parse(json: String): List<ChapterAudio> = entry.findAll(json).map { m ->
-        val (book, chapter, bytes, seconds, verses) = m.destructured
+        val (book, chapter, seconds, verses) = m.destructured
         ChapterAudio(
-            book.toInt(), chapter.toInt(), bytes.toLong(), seconds.toDouble(),
+            book.toInt(), chapter.toInt(), seconds.toDouble(),
             verses.split(',').filter { it.isNotEmpty() }.map { it.toDouble() },
         )
     }.toList()

@@ -1,8 +1,8 @@
 package app.kjvbible.audio
 
 import android.content.Context
-import java.io.File
-import java.io.IOException
+
+internal const val AUDIO_TYPE = "webm"
 
 /** No sound here: this build only checks that the shared code compiles. The native desktop apps have their own player. */
 class AudioEngine(@Suppress("UNUSED_PARAMETER") context: Context) {
@@ -21,5 +21,3 @@ class AudioEngine(@Suppress("UNUSED_PARAMETER") context: Context) {
     fun setSpeed(value: Float) {}
     fun stop() {}
 }
-
-internal fun download(url: String, to: File): Boolean = throw IOException("No audio in this build: $url, ${to.name}")

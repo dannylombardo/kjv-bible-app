@@ -179,73 +179,35 @@ public sealed class GroundingTests(BibleFixture fixture)
     public void PlaceNamesReadNaturally(string raw, string name) => Assert.Equal(name, BibleStore.PlaceName(raw));
 }
 
-/// <summary>Chapters of the audio Bible, from a small web server.</summary>
-public sealed class AudioTests : IDisposable
+/// <summary>The recordings that come with the app.</summary>
+public sealed class AudioTests
 {
-    private readonly System.Net.HttpListener _server = new();
-    private readonly string _home;
-    private readonly string _folder = Directory.CreateTempSubdirectory("kjv-audio").FullName;
-    private readonly List<string> _asked = [];
-    private readonly Dictionary<string, byte[]> _files = new()
-    {
-        ["/audio-heart-nt/index.json"] = """{"voice":"af_heart","chapters":{"43-3":{"bytes":5,"seconds":12.5,"verses":[1.5,4,9.25]},"43-4":{"bytes":9,"seconds":3,"verses":[1]}}}"""u8.ToArray(),
-        ["/audio-heart-nt/43-003.mp3"] = [1, 2, 3, 4, 5],
-        ["/audio-heart-nt/43-004.mp3"] = [1, 2],
-    };
-
-    public AudioTests()
-    {
-        var free = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
-        free.Start();
-        _home = $"http://127.0.0.1:{((System.Net.IPEndPoint)free.LocalEndpoint).Port}";
-        free.Stop();
-        _server.Prefixes.Add(_home + "/");
-        _server.Start();
-        _ = Task.Run(async () =>
-        {
-            while (_server.IsListening)
-            {
-                var c = await _server.GetContextAsync();
-                var path = c.Request.Url!.AbsolutePath;
-                lock (_asked) _asked.Add(path);
-                if (_files.TryGetValue(path, out var body)) await c.Response.OutputStream.WriteAsync(body);
-                else c.Response.StatusCode = 404;
-                c.Response.Close();
-            }
-        });
-    }
-
-    public void Dispose()
-    {
-        _server.Close();
-        Directory.Delete(_folder, recursive: true);
-    }
-
     [Fact]
-    public async Task DownloadsOnceAndPlaysOffline()
+    public void ReadsTheListOfAVoice()
     {
-        var heart = Voice.Get("heart");
-        var library = new AudioLibrary(_folder, _home);
-        var (chapters, reached) = await library.Chapters(heart);
-        Assert.True(reached);
-        var john = chapters[new ChapterRef(43, 3)];
-        Assert.Equal(5, new FileInfo(await library.Fetch(heart, john)).Length);
-        await library.Fetch(heart, john);
-        Assert.Single(_asked, "/audio-heart-nt/43-003.mp3");
-        await Assert.ThrowsAsync<IOException>(() => library.Fetch(heart, chapters[new ChapterRef(43, 4)]));
-
-        var offline = new AudioLibrary(_folder, "http://127.0.0.1:1");
-        (chapters, reached) = await offline.Chapters(heart);
-        Assert.False(reached);
-        Assert.Equal(5, new FileInfo(await offline.Fetch(heart, chapters[new ChapterRef(43, 3)])).Length);
-        (chapters, reached) = await offline.Chapters(Voice.Get("george"));
-        Assert.Empty(chapters);
+        var folder = Directory.CreateTempSubdirectory("kjv-audio").FullName;
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(folder, "heart"));
+            File.WriteAllText(Path.Combine(folder, "heart", "index.json"), """{"chapters":{"43-3":{"seconds":12.5,"verses":[1.5,4,9.25]},"43-4":{"seconds":3,"verses":[1]}}}""");
+            var library = new AudioLibrary(folder);
+            var chapters = library.Chapters(Voice.Get("heart"));
+            Assert.Equal(2, chapters.Count);
+            var john = chapters[new ChapterRef(43, 3)];
+            Assert.Equal((12.5, 9.25), (john.Seconds, john.StartOf(3)));
+            Assert.Equal(Path.Combine(folder, "heart", "43-003.webm"), library.File(Voice.Get("heart"), john));
+            Assert.Empty(library.Chapters(Voice.Get("george")));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     }
 
     [Fact]
     public void KnowsTheVerse()
     {
-        var c = new ChapterAudio(new ChapterRef(43, 3), 5, 12.5, [1.5, 4, 9.25]);
+        var c = new ChapterAudio(new ChapterRef(43, 3), 12.5, [1.5, 4, 9.25]);
         Assert.Equal([1, 1, 2, 3], new[] { 0, 3.9, 4, 12 }.Select(c.VerseAt));
         Assert.Equal([0, 4, 9.25], new[] { 1, 2, 3 }.Select(c.StartOf));
     }

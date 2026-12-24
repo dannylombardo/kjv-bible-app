@@ -1,19 +1,14 @@
-"""The audio Bible: fetches recorded chapters and plays them, verse by verse.
+"""The audio Bible: plays recorded chapters, verse by verse.
 
-Every voice has a recording of its own (made by tools/record_audio.py). A chapter is downloaded the first time it is
-played and kept, so it plays offline afterwards; the next chapter is fetched while one is playing.
+The recordings come with the app: one folder per voice, made by tools/pack_audio.py.
 """
 
 from __future__ import annotations
 
 import json
 import logging
-import threading
-import urllib.error
-import urllib.request
 from bisect import bisect_right
 from dataclasses import dataclass
-from pathlib import Path
 
 import gi
 
@@ -28,23 +23,20 @@ from . import paths
 
 log = logging.getLogger(__name__)
 
-HOME = "https://github.com/dannylombardo/kjv-bible/releases/download"
 VOICES = {"heart": ("Heart", "Woman, American"), "michael": ("Michael", "Man, American"), "george": ("George", "Man, British")}
 SLOWEST, FASTEST = 0.5, 2.0
-OFFLINE = "Couldn’t download the audio. Check your connection and try again."
 
 
 @dataclass
 class Chapter:
     book: int
     chapter: int
-    bytes: int
     seconds: float
     verses: list[float]  # the second each verse starts
 
     @property
     def file_name(self):
-        return f"{self.book:02}-{self.chapter:03}.mp3"
+        return f"{self.book:02}-{self.chapter:03}.webm"
 
     def verse_at(self, at):
         """The verse being read; the chapter's announcement counts as verse 1."""
@@ -54,21 +46,18 @@ class Chapter:
         return self.verses[verse - 1] if 1 < verse <= len(self.verses) else 0.0
 
 
-def download(url, to: Path) -> bool:
-    """Saves a file. False if there is no such file; raises OSError if it can't be reached."""
-    part = to.with_name(f"{to.name}.{threading.get_ident()}.part")
+def folder(voice):
+    return paths.DATA / "audio" / voice
+
+
+def recorded(voice):
+    """The voice's chapters by (book, chapter), or none when the app was packaged without them."""
     try:
-        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "KJV-Bible-Linux"}), timeout=30) as res, part.open("wb") as f:
-            while block := res.read(1 << 16):
-                f.write(block)
-        part.replace(to)
-        return True
-    except urllib.error.HTTPError as e:
-        if e.code == 404:
-            return False
-        raise
-    finally:
-        part.unlink(missing_ok=True)
+        index = json.loads((folder(voice) / "index.json").read_text())["chapters"]
+    except OSError:
+        return {}
+    keys = ((tuple(map(int, key.split("-"))), c) for key, c in index.items())
+    return {key: Chapter(*key, c["seconds"], c["verses"]) for key, c in keys}
 
 
 class Narrator(GObject.Object):
@@ -79,13 +68,11 @@ class Narrator(GObject.Object):
     def __init__(self, bible, settings):
         super().__init__()
         self.bible, self.settings = bible, settings
-        self.phase = "off"  # off, loading, playing, paused or failed
+        self.phase = "off"  # off, playing, paused or failed
         self.where = None  # (book, chapter)
         self.verse, self.at, self.length, self.problem = 0, 0.0, 0.0, ""
-        self._chapters, self._current, self._next = None, None, None
-        self._ask = 0  # answers to an earlier question are dropped
+        self._chapters, self._current = None, None
         self._player, self._tick, self._start_at, self._paused_start = None, 0, None, False
-        self._lock = threading.Lock()
 
     @property
     def voice(self):
@@ -109,39 +96,19 @@ class Narrator(GObject.Object):
             self._run(Gst.State.PLAYING)
             return
         self._halt()
-        self.where, self.phase, self.verse, self.at, self.length, self.problem = (book, chapter), "loading", 0, 0.0, 0.0, ""
-        self.emit("changed")
+        self.where, self.verse, self.at = (book, chapter), 0, 0.0
         if Gst is None:
-            self._fail("Install gir1.2-gstreamer-1.0 and gstreamer1.0-plugins-good, then restart the app.")
+            self._fail("Install gir1.2-gstreamer-1.0, gstreamer1.0-plugins-base and gstreamer1.0-plugins-good, then restart the app.")
             return
-        self._ask += 1
-        ask, voice, known = self._ask, self.voice, self._chapters
-
-        def work():
-            chapters, reached = known, True
-            if chapters is None:
-                chapters, reached = self._index(voice)
-            found, problem = chapters.get((book, chapter)), ""
-            if found:
-                try:
-                    self._fetch(voice, found)
-                except OSError:
-                    problem = OFFLINE
-            elif not chapters and not reached:
-                problem = OFFLINE
-            else:
-                problem = f"{VOICES[voice][0]} hasn’t recorded {self.bible.label(book * 1000000 + chapter * 1000)} yet."
-            GLib.idle_add(done, chapters if reached else None, found, problem)
-
-        def done(chapters, found, problem):
-            if ask == self._ask:
-                self._chapters = chapters
-                if problem:
-                    self._fail(problem)
-                else:
-                    self._start(found, found.start_of(verse), paused)
-
-        threading.Thread(target=work, daemon=True).start()
+        if self._chapters is None:
+            self._chapters = recorded(self.voice)
+        found = self._chapters.get((book, chapter))
+        if found:
+            self._start(found, found.start_of(verse), paused)
+        elif self._chapters:
+            self._fail(f"{VOICES[self.voice][0]} hasn’t recorded {self.bible.label(book * 1000000 + chapter * 1000)} yet.")
+        else:
+            self._fail("This copy of the app came without the recordings.")
 
     def toggle(self):
         if self.phase == "playing":
@@ -150,8 +117,6 @@ class Narrator(GObject.Object):
             self._run(Gst.State.PLAYING)
         elif self.phase == "failed":
             self.play(*self.where)
-        elif self.phase == "loading":
-            self.stop()
 
     def stop(self):
         self._halt()
@@ -209,41 +174,6 @@ class Narrator(GObject.Object):
         else:
             self.emit("changed")
 
-    # ------------------------------------------------------------------ Files
-
-    def _folder(self, voice):
-        d = paths.USER_DATA / "audio" / voice
-        d.mkdir(parents=True, exist_ok=True)
-        return d
-
-    def _index(self, voice):
-        """The recorded chapters, from the web or else the last copy, and whether the web answered."""
-        chapters, reached = {}, False
-        for part in ("ot", "nt"):
-            f = self._folder(voice) / f"{part}.json"
-            try:
-                download(f"{HOME}/audio-{voice}-{part}/index.json", f)
-                reached = True
-            except OSError as e:
-                log.info("No list of recordings: %s", e)
-            try:
-                for key, c in json.loads(f.read_text())["chapters"].items():
-                    b, n = map(int, key.split("-"))
-                    chapters[b, n] = Chapter(b, n, c["bytes"], c["seconds"], c["verses"])
-            except (OSError, ValueError, KeyError):
-                pass
-        return chapters, reached
-
-    def _fetch(self, voice, c):
-        """One download at a time: a chapter being fetched ahead may be asked for before it has arrived."""
-        with self._lock:
-            f = self._folder(voice) / c.file_name
-            if not f.exists() or f.stat().st_size != c.bytes:  # a chapter recorded again has a different size
-                download(f"{HOME}/audio-{voice}-{'ot' if c.book < 40 else 'nt'}/{c.file_name}", f)
-                if not f.exists() or f.stat().st_size != c.bytes:
-                    f.unlink(missing_ok=True)
-                    raise OSError(f"{c.file_name} arrived incomplete")
-
     # ------------------------------------------------------------------ Sound
 
     def _make_player(self):
@@ -266,7 +196,7 @@ class Narrator(GObject.Object):
             self._fail("Install gstreamer1.0-plugins-good, then restart the app.")
             return
         self._player.set_state(Gst.State.NULL)
-        self._player.set_property("uri", (self._folder(self.voice) / c.file_name).as_uri())
+        self._player.set_property("uri", (folder(self.voice) / c.file_name).as_uri())
         self._current, self._start_at, self._paused_start = c, at, paused
         self.where, self.phase, self.problem = (c.book, c.chapter), "paused" if paused else "playing", ""
         self.verse, self.at, self.length = c.verse_at(at), at, c.seconds
@@ -274,18 +204,6 @@ class Narrator(GObject.Object):
         if not self._tick:
             self._tick = GLib.timeout_add(200, self._follow)
         self.emit("changed")
-        ref = self.bible.step(c.book, c.chapter, 1)
-        ahead = ref and self._chapters and self._chapters.get(tuple(ref))
-        if ahead:
-            voice = self.voice
-
-            def work():
-                try:
-                    self._fetch(voice, ahead)
-                except OSError:
-                    pass  # it is tried again when its turn comes
-
-            threading.Thread(target=work, daemon=True).start()
 
     def _run(self, state):
         self.phase = "playing" if state == Gst.State.PLAYING else "paused"
@@ -334,7 +252,6 @@ class Narrator(GObject.Object):
         self.emit("changed")
 
     def _halt(self):
-        self._ask += 1
         if self._tick:
             GLib.source_remove(self._tick)
             self._tick = 0

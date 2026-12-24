@@ -24,6 +24,7 @@ internal static class SelfTest
         if (Environment.GetEnvironmentVariable("KJV_SELFTEST") is not { Length: > 0 } folder || Environment.GetEnvironmentVariable("KJV_DATA") == null) return;
         _folder = Directory.CreateDirectory(folder).FullName;
         Resources();
+        SilentRecording(); // before anything asks for the narrator, which looks for its recordings once
         Ui.Run(async () =>
         {
             try
@@ -93,19 +94,17 @@ internal static class SelfTest
         Say($"     {Application.Current.Resources.MergedDictionaries.Count} dictionaries, {string.Join(", ", Application.Current.Resources.MergedDictionaries.Select(d => $"{d.Source} {d.Count}"))}");
     }
 
-    /// <summary>John 3 with a verse every 8 seconds, where a downloaded chapter would be.</summary>
+    /// <summary>A silent John 3 with a verse every 8 seconds, in place of the app's own recordings.</summary>
     private static void SilentRecording()
     {
-        var folder = Directory.CreateDirectory(Path.Combine(AppFolders.Local, "audio", "heart")).FullName;
-        byte[] frame = [255, 227, 24, 196, .. new byte[68]]; // 72 milliseconds of silence at 8 kbit/s
-        var sound = Enumerable.Repeat(frame, 4140).SelectMany(b => b).ToArray();
-        File.WriteAllBytes(Path.Combine(folder, "43-003.mp3"), sound);
+        var root = Path.Combine(AppFolders.Local, "silence");
+        var folder = Directory.CreateDirectory(Path.Combine(root, "heart")).FullName;
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "Assets", "silence.webm"), Path.Combine(folder, "43-003.webm"), overwrite: true);
         var verses = string.Join(',', Enumerable.Range(0, 36).Select(i => i * 8 + 2));
-        File.WriteAllText(Path.Combine(folder, "nt.json"),
-            "{\"chapters\":{\"43-3\":{\"bytes\":" + sound.Length + ",\"seconds\":298,\"verses\":[" + verses + "]}}}");
-        var other = Directory.CreateDirectory(Path.Combine(AppFolders.Local, "audio", "george")).FullName;
-        File.WriteAllText(Path.Combine(other, "nt.json"), """{"chapters":{"43-1":{"bytes":1,"seconds":1,"verses":[0]}}}""");
-        Environment.SetEnvironmentVariable("KJV_AUDIO", "http://127.0.0.1:1");
+        File.WriteAllText(Path.Combine(folder, "index.json"), "{\"chapters\":{\"43-3\":{\"seconds\":298,\"verses\":[" + verses + "]}}}");
+        var other = Directory.CreateDirectory(Path.Combine(root, "george")).FullName;
+        File.WriteAllText(Path.Combine(other, "index.json"), """{"chapters":{"43-1":{"seconds":1,"verses":[0]}}}""");
+        Environment.SetEnvironmentVariable("KJV_AUDIO", root);
     }
 
     private static async Task Pages()
@@ -139,7 +138,6 @@ internal static class SelfTest
             return Task.CompletedTask;
         }, 2000);
         Check("The word card opens", window.Page<ReadPage>()!.Active.Page.WordCardOpen);
-        SilentRecording();
         await Open("listen", new ReadRoute(43003000), () =>
         {
             App.Narrator.SetSpeed(1.5);

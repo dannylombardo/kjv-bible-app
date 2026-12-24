@@ -13,7 +13,7 @@ With an NVIDIA graphics card, add --gpu --jobs 4 (about 4.3 GB of its memory) an
     pip install "onnxruntime-gpu[cuda,cudnn]"
 
 The model (350 MB) is downloaded on the first run. Finished chapters are kept, so a stopped run carries on where it
-was. tools/publish_audio.py puts them where the apps download them.
+was. tools/pack_audio.py makes them small enough to go inside the apps.
 """
 
 import argparse

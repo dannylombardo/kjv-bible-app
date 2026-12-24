@@ -15,9 +15,8 @@ public enum Reading { Off, Loading, Playing, Paused, Failed }
 public sealed class Narrator
 {
     public const double Slowest = 0.5, Fastest = 2;
-    private const string Offline = "Couldn't download the audio. Check your connection and try again.";
 
-    private readonly AudioLibrary _library = new(Path.Combine(AppFolders.Local, "audio"), Environment.GetEnvironmentVariable("KJV_AUDIO") ?? AudioLibrary.Home);
+    private readonly AudioLibrary _library = new(Environment.GetEnvironmentVariable("KJV_AUDIO") ?? Path.Combine(AppContext.BaseDirectory, "audio"));
     private readonly DispatcherQueue _queue = DispatcherQueue.GetForCurrentThread();
     private readonly DispatcherQueueTimer _timer;
     private MediaPlayer? _player;
@@ -71,32 +70,21 @@ public sealed class Narrator
 
     private async Task Begin(ChapterRef chapter, int verse, bool paused, int ask)
     {
-        var (chapters, reached, voice) = (_chapters, true, Voice);
-        if (chapters == null) (chapters, reached) = await Task.Run(() => _library.Chapters(voice));
+        var voice = Voice;
+        var chapters = _chapters ?? await Task.Run(() => _library.Chapters(voice));
         if (ask != _ask) return;
-        if (reached) _chapters = chapters;
+        _chapters = chapters;
         if (!chapters.TryGetValue(chapter, out var audio))
         {
-            Fail(chapters.Count == 0 && !reached ? Offline : $"{voice.Name} hasn't recorded {App.Bible.Label(chapter)} yet.");
+            Fail(chapters.Count == 0 ? "This copy of the app came without the recordings." : $"{voice.Name} hasn't recorded {App.Bible.Label(chapter)} yet.");
             return;
         }
-        string file;
-        try
-        {
-            file = await Task.Run(() => _library.Fetch(voice, audio));
-        }
-        catch (Exception e) when (e is HttpRequestException or IOException or OperationCanceledException)
-        {
-            if (ask == _ask) Fail(Offline);
-            return;
-        }
-        if (ask != _ask) return;
 
         _current = audio;
         var at = audio.StartOf(verse);
         _startAt = at;
         (State, Verse, At, Length) = (paused ? Reading.Paused : Reading.Playing, audio.VerseAt(at), at, audio.Seconds);
-        var item = new MediaPlaybackItem(MediaSource.CreateFromUri(new Uri(file)));
+        var item = new MediaPlaybackItem(MediaSource.CreateFromUri(new Uri(_library.File(voice, audio))));
         var shown = item.GetDisplayProperties();
         shown.Type = Windows.Media.MediaPlaybackType.Music;
         shown.MusicProperties.Title = App.Bible.Label(chapter);
@@ -105,16 +93,6 @@ public sealed class Narrator
         Player().Source = item;
         _timer.Start();
         Changed?.Invoke();
-
-        // The next chapter is fetched while this one plays.
-        if (Next(1) is { } next && chapters.TryGetValue(next, out var ahead))
-        {
-            try
-            {
-                await Task.Run(() => _library.Fetch(voice, ahead));
-            }
-            catch (Exception e) when (e is HttpRequestException or IOException or OperationCanceledException) { } // tried again when its turn comes
-        }
     }
 
     public void Toggle()

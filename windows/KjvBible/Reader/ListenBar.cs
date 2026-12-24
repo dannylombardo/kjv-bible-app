@@ -66,7 +66,7 @@ public sealed partial class ListenBar : UserControl
         _detail.Text = n.State switch
         {
             Reading.Failed => n.Problem,
-            Reading.Loading => "Getting the audio…",
+            Reading.Loading => "Opening the recording…",
             _ => $"Verse {n.Verse} · {Clock(n.At)} of {Clock(n.Length)}",
         };
         _detail.MaxLines = n.State == Reading.Failed ? 2 : 1;

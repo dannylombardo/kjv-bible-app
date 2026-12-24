@@ -51,6 +51,15 @@ jobs:
           path: ~/.konan
           key: konan-${{ runner.os }}-${{ hashFiles('ios/build.gradle.kts') }}
 
+      # Before anything slow, so a build that would have no voices stops here. Only main's builds are published.
+      - name: Recordings
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ../tools/release/get-audio.sh apple "$RUNNER_TEMP/voices"
+          echo "KJV_AUDIO=$RUNNER_TEMP/voices" >> "$GITHUB_ENV"
+
       - name: Generate the Xcode project
         run: |
           xcodebuild -version
@@ -92,7 +101,7 @@ jobs:
           mkdir -p build
           xcodebuild -project KjvBible.xcodeproj -scheme KjvBible -configuration Release \
             -destination 'generic/platform=iOS' -derivedDataPath build/xcode \
-            -clonedSourcePackagesDirPath build/packages CODE_SIGNING_ALLOWED=NO \
+            -clonedSourcePackagesDirPath build/packages CODE_SIGNING_ALLOWED=NO KJV_AUDIO="${KJV_AUDIO:-}" \
             MARKETING_VERSION=$VERSION CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             build > build/device.log 2>&1 || { grep -E 'error:|^e: |Undefined|ld:|referenced from|"_' build/device.log | sort -u | head -60; tail -40 build/device.log; exit 1; }
           mkdir -p build/ipa/Payload

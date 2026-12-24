@@ -131,17 +131,16 @@ enum ScreenTour {
 
     private static func expect(_ ok: Bool, _ what: String) { if !ok { fail(what) } }
 
-    /// Reads a silent John 3 with a verse every 8 seconds, put where a downloaded chapter would be.
+    /// Reads a silent John 3 with a verse every 8 seconds, in place of the app's own recordings.
     private static func listening(_ w: WindowModel, shot: () async -> Void) async {
-        let folder = w.app.folder.appending(path: "Audio/heart", directoryHint: .isDirectory)
-        let frame = Data([255, 227, 24, 196]) + Data(count: 68)  // 72 milliseconds of silence at 8 kbit/s
-        var sound = Data()
-        for _ in 0..<4140 { sound.append(frame) }
+        let folder = w.app.folder.appending(path: "audio/heart", directoryHint: .isDirectory)
         let verses = (0..<36).map { String($0 * 8 + 2) }.joined(separator: ",")
-        let list = #"{"chapters":{"43-3":{"bytes":\#(sound.count),"seconds":298,"verses":[\#(verses)]}}}"#
+        let list = #"{"chapters":{"43-3":{"seconds":298,"verses":[\#(verses)]}}}"#
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try? sound.write(to: folder.appending(path: "43-003.mp3"))
-        try? Data(list.utf8).write(to: folder.appending(path: "nt.json"))
+        if let silence = Bundle.main.url(forResource: "silence", withExtension: "caf") {
+            try? FileManager.default.copyItem(at: silence, to: folder.appending(path: "43-003.caf"))
+        }
+        try? Data(list.utf8).write(to: folder.appending(path: "index.json"))
         let n = w.app.narrator
         w.go(.read(43003000))
         n.setSpeed(1.5)

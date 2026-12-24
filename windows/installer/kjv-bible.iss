@@ -35,10 +35,13 @@ Name: desktopicon; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
 [InstallDelete]
 ; Files of an earlier version that this one no longer has.
 Type: filesandordirs; Name: "{app}\Assets"
+Type: filesandordirs; Name: "{app}\audio"
 Type: filesandordirs; Name: "{app}\runtimes"
 
 [Files]
-Source: "{#Source}\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
+Source: "{#Source}\*"; DestDir: "{app}"; Excludes: "\audio"; Flags: recursesubdirs ignoreversion
+; The recordings are compressed already.
+Source: "{#Source}\audio\*"; DestDir: "{app}\audio"; Flags: recursesubdirs ignoreversion nocompression skipifsourcedoesntexist
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; AppUserModelID: "dannylombardo.KJVBible"

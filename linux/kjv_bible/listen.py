@@ -85,10 +85,10 @@ class ListenBar(Gtk.Revealer):
             return
         self.title.set_text(self.win.bible.label(vid(*n.where, 0)))
         ready = n.length > 0
-        self.detail.set_text({"failed": n.problem, "loading": "Getting the audio…"}.get(n.phase, f"Verse {n.verse} · {clock(n.at)} of {clock(n.length)}"))
+        self.detail.set_text(n.problem if n.phase == "failed" else f"Verse {n.verse} · {clock(n.at)} of {clock(n.length)}")
         self.detail.set_tooltip_text(n.problem or None)
         icon, tip = {"playing": ("media-playback-pause-symbolic", "Pause"), "paused": ("media-playback-start-symbolic", "Play"),
-                     "loading": ("media-playback-stop-symbolic", "Cancel"), "failed": ("view-refresh-symbolic", "Try again")}[n.phase]
+                     "failed": ("view-refresh-symbolic", "Try again")}[n.phase]
         if self.main.get_icon_name() != icon:
             self.main.set_icon_name(icon)
             self.main.set_tooltip_text(tip)
