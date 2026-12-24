@@ -2,8 +2,6 @@ name: AI bench
 # Times the study assistant's model on a plain x86 runner (no emulator), to tell a slow emulator from a broken model.
 on:
   workflow_dispatch:
-  push:
-    paths: [".github/workflows/ai-bench.yml"]
 jobs:
   bench:
     runs-on: ubuntu-latest

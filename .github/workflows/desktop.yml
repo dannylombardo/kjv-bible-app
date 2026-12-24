@@ -1,11 +1,8 @@
 name: Desktop build
 
 # Checks that desktop/ (which shares the Android app's code, and lends some of its own to ios/) still builds and
-# opens. It ships nothing: Windows, Linux and Mac have their own apps and workflows (windows.yml, linux.yml, mac.yml).
+# opens. It ships nothing: Windows, Linux and Mac have their own apps and workflows (windows.yml, linux.yml, mac.yml), so this is only started by hand.
 on:
-  push:
-    branches: ['claude/**']
-    paths: ['desktop/**', 'app/src/main/**', '.github/workflows/desktop.yml']
   workflow_dispatch:
 
 permissions:
