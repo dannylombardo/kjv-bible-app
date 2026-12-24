@@ -24,6 +24,7 @@ internal static class SelfTest
         if (Environment.GetEnvironmentVariable("KJV_SELFTEST") is not { Length: > 0 } folder || Environment.GetEnvironmentVariable("KJV_DATA") == null) return;
         _folder = Directory.CreateDirectory(folder).FullName;
         Resources();
+        SilentRecording(); // before anything asks for the narrator, which looks for its recordings once
         Ui.Run(async () =>
         {
             try
@@ -137,7 +138,6 @@ internal static class SelfTest
             return Task.CompletedTask;
         }, 2000);
         Check("The word card opens", window.Page<ReadPage>()!.Active.Page.WordCardOpen);
-        SilentRecording();
         await Open("listen", new ReadRoute(43003000), () =>
         {
             App.Narrator.SetSpeed(1.5);
