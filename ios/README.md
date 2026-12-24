@@ -46,4 +46,4 @@ open KjvBible.xcodeproj
 
 `./gradlew compileKotlinIosArm64` checks that the Kotlin code compiles, on Linux too. `./gradlew iosSimulatorArm64Test` runs the tests (Mac only).
 
-`.github/workflows/ios.yml` builds the app, tests it and opens it on a simulator, and on `main` adds `kjv-bible.ipa` to the `latest` release after the Android build.
+`.github/workflows/ios.yml` builds the app, tests it and opens it on a simulator when a pull request that changes `ios/` is opened or marked ready for review, or when started by hand. On `main` it adds `kjv-bible.ipa` to the `latest` release when the app's files change.

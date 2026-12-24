@@ -53,7 +53,7 @@ flatpak-builder --user --install --install-deps-from=flathub --force-clean build
 | `tools/build_basemap.py`, `extract_defense.py` | Make `data/basemap.db` (from Natural Earth) and `data/defense.json` (from the phone app's text) |
 | `tools/tour.py` | Opens every screen and saves a picture of it |
 
-`.github/workflows/linux.yml` builds, installs, tests and photographs both packages. On `main` it adds them to the `latest` release.
+`tools/release/build-linux.sh` builds, installs, tests and photographs both packages, and `.github/workflows/linux.yml`, started by hand on `main`, puts them on the `latest` release.
 
 ## Sources
 
