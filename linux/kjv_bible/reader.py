@@ -25,7 +25,8 @@ class ChapterView(Gtk.ScrolledWindow):
     }
 
     def __init__(self, win, book, chapter):
-        super().__init__(hscrollbar_policy=Gtk.PolicyType.NEVER, css_classes=["reader"], vexpand=True, hexpand=True)
+        # The scroll bar never hides: its length tells how long the chapter is.
+        super().__init__(hscrollbar_policy=Gtk.PolicyType.NEVER, vscrollbar_policy=Gtk.PolicyType.ALWAYS, overlay_scrolling=False, css_classes=["reader"], vexpand=True, hexpand=True)
         self.win, self.bible, self.settings, self.theme = win, win.bible, win.settings, win.theme
         self.book, self.chapter = book, chapter
         self.selected: list[int] = []
@@ -50,7 +51,8 @@ class ChapterView(Gtk.ScrolledWindow):
         self.render()
 
     def do_size_allocate(self, width, height, baseline):
-        margin = max(22, (width - self.settings.get_int("page-width")) // 2)
+        width_left = width - self.get_vscrollbar().measure(Gtk.Orientation.HORIZONTAL, -1)[1]
+        margin = max(22, (width_left - self.settings.get_int("page-width")) // 2)
         if margin != self.text.get_left_margin():
             self.text.set_left_margin(margin)
             self.text.set_right_margin(margin)

@@ -27,6 +27,9 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import app.kjvbible.ui.AppRoot
 import app.kjvbible.ui.theme.KjvTheme
 import app.kjvbible.ui.theme.isDark
@@ -47,10 +50,17 @@ class MainActivity : ComponentActivity() {
                 onDispose { }
             }
             KjvTheme(settings) {
-                AppRoot(app, intent?.getStringExtra("route"))
+                AppRoot(app, intent?.getStringExtra("route"), onFullScreen = ::hideStatusBar)
                 CrashReport(app)
             }
         }
+    }
+
+    /** Swiping down from the top edge still shows the time for a moment. */
+    private fun hideStatusBar(hide: Boolean) {
+        val bars = WindowCompat.getInsetsController(window, window.decorView)
+        bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        if (hide) bars.hide(WindowInsetsCompat.Type.statusBars()) else bars.show(WindowInsetsCompat.Type.statusBars())
     }
 }
 

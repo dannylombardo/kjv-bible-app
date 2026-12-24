@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -104,6 +105,8 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
@@ -117,6 +120,7 @@ import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -139,6 +143,8 @@ import app.kjvbible.ui.LocalChrome
 import app.kjvbible.ui.LocalNavigator
 import app.kjvbible.ui.Routes
 import app.kjvbible.ui.components.BibleReady
+import app.kjvbible.ui.components.ChapterLength
+import app.kjvbible.ui.components.ChapterScrollbar
 import app.kjvbible.ui.components.FontPicker
 import app.kjvbible.ui.components.LabeledSlider
 import app.kjvbible.ui.components.PalettePicker
@@ -211,14 +217,21 @@ private fun ReaderContent() {
             chrome.hiddenForSelection = false
         }
     }
-    val scrollConnection = remember {
+    val threshold = with(LocalDensity.current) { 12.dp.toPx() }
+    // Only your own scrolling comes through here, not the app moving the page itself.
+    val scrollConnection = remember(threshold) {
         object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (available.y < -12f) chrome.visible = false else if (available.y > 12f) chrome.visible = true
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                // Pulling down at the top of a chapter counts too, or the bars could not be brought back there.
+                chrome.scrolled(consumed.y + available.y.coerceAtLeast(0f), threshold)
                 return Offset.Zero
             }
         }
     }
+    // The room above the text stays as it is while the status bar is hidden, so the page doesn't jump.
+    val statusBarNow = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    var statusBar by remember(LocalWindowInfo.current.containerSize.width) { mutableStateOf(statusBarNow) }
+    if (statusBarNow > statusBar) statusBar = statusBarNow
 
     val current = bible.chapters[pagerState.currentPage]
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -231,6 +244,7 @@ private fun ReaderContent() {
             val ref = bible.chapters[page]
             ChapterPage(
                 ref = ref,
+                top = statusBar + 72.dp,
                 settings = settings,
                 dark = dark,
                 highlights = highlights,
@@ -357,6 +371,7 @@ private fun ReaderContent() {
 @Composable
 private fun ChapterPage(
     ref: ChapterRef,
+    top: Dp,
     settings: ReaderSettings,
     dark: Boolean,
     highlights: Map<Int, Int>,
@@ -381,7 +396,6 @@ private fun ChapterPage(
     val markup by produceState<Map<Int, List<Token>>>(emptyMap(), ref) { value = bible.markup(ref.book, ref.chapter) }
     val listState = rememberLazyListState()
     val style = readerTextStyle(settings)
-    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 72.dp
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 110.dp
 
     LaunchedEffect(verses, flashVerse) {
@@ -395,60 +409,87 @@ private fun ChapterPage(
         Box(Modifier.fillMaxSize())
         return
     }
-    LazyColumn(
-        state = listState,
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = settings.margin.dp, end = settings.margin.dp, top = top, bottom = bottom),
-    ) {
-        item(key = "header") { ChapterHeader(ref) }
-        if (settings.layout == VerseLayout.VERSE_PER_LINE) {
-            itemsIndexed(list, key = { _, v -> v.verse }) { _, v ->
-                VerseRow(
-                    verse = v,
-                    tokens = markup[v.verse],
-                    style = style,
-                    settings = settings,
-                    highlight = highlights[v.id]?.let { highlightColor(it, dark) },
-                    selected = v.id in selected,
-                    bookmarked = v.id in bookmarks,
-                    noteId = noted[v.id],
-                    onOpenNote = onOpenNote,
-                    hasPlace = v.verse in placeVerses,
-                    flash = flashVerse == v.verse,
-                    onFlashDone = onFlashDone,
-                    onClick = { onToggle(v.id) },
-                    onStrong = onStrong,
-                    onOpenMap = { onOpenMap(v.verse) },
-                )
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = settings.margin.dp, end = settings.margin.dp, top = top, bottom = bottom),
+        ) {
+            item(key = "header") { ChapterHeader(ref) }
+            if (settings.layout == VerseLayout.VERSE_PER_LINE) {
+                itemsIndexed(list, key = { _, v -> v.verse }) { _, v ->
+                    VerseRow(
+                        verse = v,
+                        tokens = markup[v.verse],
+                        style = style,
+                        settings = settings,
+                        highlight = highlights[v.id]?.let { highlightColor(it, dark) },
+                        selected = v.id in selected,
+                        bookmarked = v.id in bookmarks,
+                        noteId = noted[v.id],
+                        onOpenNote = onOpenNote,
+                        hasPlace = v.verse in placeVerses,
+                        flash = flashVerse == v.verse,
+                        onFlashDone = onFlashDone,
+                        onClick = { onToggle(v.id) },
+                        onStrong = onStrong,
+                        onOpenMap = { onOpenMap(v.verse) },
+                    )
+                }
+            } else {
+                item(key = "paragraph") {
+                    ParagraphChapter(list, markup, style, settings, dark, highlights, bookmarks, noted.keys, selected, onToggle, onStrong)
+                    if (flashVerse != null) LaunchedEffect(Unit) { onFlashDone() }
+                }
             }
-        } else {
-            item(key = "paragraph") {
-                ParagraphChapter(list, markup, style, settings, dark, highlights, bookmarks, noted.keys, selected, onToggle, onStrong)
-                if (flashVerse != null) LaunchedEffect(Unit) { onFlashDone() }
+            item(key = "footer") {
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 32.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    if (hasPrev) {
+                        OutlinedButton(onClick = onPrev) {
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, null, Modifier.size(18.dp))
+                            Spacer(Modifier.size(8.dp))
+                            Text("Previous")
+                        }
+                    } else {
+                        Spacer(Modifier)
+                    }
+                    if (hasNext) {
+                        FilledTonalButton(onClick = onNext) {
+                            Text("Next chapter")
+                            Spacer(Modifier.size(8.dp))
+                            Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, Modifier.size(18.dp))
+                        }
+                    }
+                }
             }
         }
-        item(key = "footer") {
-            Row(
-                Modifier.fillMaxWidth().padding(top = 32.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                if (hasPrev) {
-                    OutlinedButton(onClick = onPrev) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, null, Modifier.size(18.dp))
-                        Spacer(Modifier.size(8.dp))
-                        Text("Previous")
-                    }
-                } else {
-                    Spacer(Modifier)
-                }
-                if (hasNext) {
-                    FilledTonalButton(onClick = onNext) {
-                        Text("Next chapter")
-                        Spacer(Modifier.size(8.dp))
-                        Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, Modifier.size(18.dp))
-                    }
-                }
-            }
+        ChapterScrollbar(
+            listState,
+            rememberChapterLength(list, markup, settings),
+            Modifier.align(Alignment.TopEnd).padding(top = top, bottom = bottom, end = 3.dp).width(4.dp).fillMaxHeight(),
+        )
+    }
+}
+
+/** The rows of [ChapterPage]'s list, for its scroll bar: heading, verses (or one block of paragraphs), and the buttons below. */
+@Composable
+private fun rememberChapterLength(verses: List<Verse>, markup: Map<Int, List<Token>>, settings: ReaderSettings): ChapterLength {
+    val density = LocalDensity.current
+    val width = LocalWindowInfo.current.containerSize.width
+    return remember(verses, markup, settings, density, width) {
+        val byVerse = settings.layout == VerseLayout.VERSE_PER_LINE
+        val letters = verses.map { it.text.length + 1 }
+        with(density) {
+            ChapterLength(
+                letters = listOf(0) + (if (byVerse) letters else listOf(letters.sum())) + 0,
+                lineHeight = (settings.fontSize * settings.lineHeight).sp.toPx(),
+                rowPadding = if (byVerse) (settings.verseSpacing + 4).dp.toPx() else 0f,
+                otherHeight = 100.dp.toPx(),
+                lettersPerLine = ((width - 2 * settings.margin.dp.toPx()) / (settings.fontSize * 0.48f).sp.toPx()).coerceAtLeast(1f),
+            )
         }
     }
 }

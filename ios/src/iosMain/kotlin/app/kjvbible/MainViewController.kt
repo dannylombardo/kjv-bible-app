@@ -33,8 +33,11 @@ import platform.UIKit.UIViewController
 
 private val app by lazy { BibleApp().apply { onCreate() } }
 
-/** The whole app, hosted by iosApp/KjvBibleApp.swift. KJV_ROUTE opens a screen directly (used for screenshots). */
-fun mainViewController(): UIViewController = ComposeUIViewController {
+/**
+ * The whole app, hosted by iosApp/KjvBibleApp.swift, which hides the status bar when [onFullScreen] says so.
+ * KJV_ROUTE opens a screen directly (used for screenshots).
+ */
+fun mainViewController(onFullScreen: (Boolean) -> Unit): UIViewController = ComposeUIViewController {
     val settings by app.reader.collectAsStateWithLifecycle()
     // The status bar, keyboard and share sheet follow the theme chosen in the app, not only the phone's.
     LaunchedEffect(settings.themeMode) {
@@ -46,7 +49,7 @@ fun mainViewController(): UIViewController = ComposeUIViewController {
     }
     CompositionLocalProvider(LocalContext provides app) {
         KjvTheme(settings) {
-            AppRoot(app, remember { NSProcessInfo.processInfo.environment["KJV_ROUTE"] as? String })
+            AppRoot(app, remember { NSProcessInfo.processInfo.environment["KJV_ROUTE"] as? String }, onFullScreen)
             CrashReport(app)
         }
     }
