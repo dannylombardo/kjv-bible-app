@@ -1,16 +1,9 @@
 name: Windows app
 
-# Builds the Windows app in windows/ (C#, WinUI 3): tests, installer, portable zip, and a self test that opens every page.
-# On main it runs after each Android build, then adds the installer to the rolling `latest` release
-# (the Android workflow creates that release, so this must run after it).
+# A spare way to build the Windows app in windows/ (C#, WinUI 3), started by hand: tests, installer, portable zip, and a
+# self test that opens every page. Normally windows/build.ps1 does this on a Windows computer without GitHub, whose
+# free minutes are kept for the Mac and iPhone apps.
 on:
-  push:
-    branches: ['claude/**']
-    paths: ['windows/**', '.github/workflows/windows.yml']
-  workflow_run:
-    workflows: ['Android build']
-    types: [completed]
-    branches: [main]
   workflow_dispatch:
     inputs:
       model:
@@ -22,12 +15,11 @@ permissions:
   contents: write
 
 concurrency:
-  group: windows-${{ github.event_name == 'workflow_run' && 'main' || github.ref }}
+  group: windows-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: windows-latest
     timeout-minutes: 45
     defaults:
@@ -38,8 +30,6 @@ jobs:
       DOTNET_NOLOGO: 1
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -61,7 +51,7 @@ jobs:
           $env:KJV_SELFTEST = "$env:RUNNER_TEMP\pictures"
           $env:KJV_DATA = "$env:RUNNER_TEMP\data"
           New-Item -ItemType Directory -Force $env:KJV_DATA, $env:KJV_SELFTEST | Out-Null
-          if ('${{ inputs.model || contains(github.event.head_commit.message, '[model]') }}' -eq 'true') { $env:KJV_SELFTEST_MODEL = '1' }
+          if ('${{ inputs.model }}' -eq 'true') { $env:KJV_SELFTEST_MODEL = '1' }
           $app = Start-Process $exe -PassThru
           $done = $app.WaitForExit(1500000)
           if (-not $done) { $app.Kill() }
@@ -75,7 +65,7 @@ jobs:
 
       # The pictures as text, for reviewing the UI from the log.
       - name: Pictures
-        if: always() && github.event_name != 'workflow_run'
+        if: always()
         run: |
           Get-ChildItem "$env:RUNNER_TEMP\pictures\*.jpg" | ForEach-Object {
             $text = [Convert]::ToBase64String([IO.File]::ReadAllBytes($_))
@@ -112,7 +102,6 @@ jobs:
 
       # For trying a branch out. Artifact storage is small on a private repository, so it is kept briefly and may be refused.
       - uses: actions/upload-artifact@v4
-        if: github.event_name != 'workflow_run'
         continue-on-error: true
         with:
           name: kjv-bible-windows
@@ -120,18 +109,9 @@ jobs:
           retention-days: 3
           compression-level: 0
 
-      - name: Add to latest release
-        if: github.event_name == 'workflow_run' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+      - name: Publish
+        if: github.ref == 'refs/heads/main'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          for i in $(seq 1 30); do gh release view latest > /dev/null 2>&1 && break; sleep 20; done
-          gh release upload latest dist/kjv-bible-windows-setup.exe dist/kjv-bible-windows-portable.zip --clobber
-          body="$(gh release view latest --json body --jq .body)"
-          if ! grep -q "kjv-bible-windows-setup.exe" <<< "$body"; then
-            gh release edit latest --notes "$body
-
-          **Windows 10 and 11:** kjv-bible-windows-setup.exe (installer), or kjv-bible-windows-portable.zip (unzip it and run KJV Bible.exe)."
-          fi
+        run: tools/release/publish.sh dist/kjv-bible-windows-setup.exe dist/kjv-bible-windows-portable.zip

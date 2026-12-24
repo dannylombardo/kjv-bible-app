@@ -1,9 +1,6 @@
 name: Website
 
 on:
-  push:
-    branches: [main]
-    paths: ["web/**", "app/src/main/assets/bible.dat", ".github/workflows/web.yml"]
   pull_request:
     paths: ["web/**", "app/src/main/assets/bible.dat", ".github/workflows/web.yml"]
   workflow_dispatch:
