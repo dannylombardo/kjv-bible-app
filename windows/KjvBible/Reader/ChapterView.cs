@@ -139,9 +139,13 @@ public sealed partial class ChapterView : UserControl
     /// <summary>The handle is as much of the bar as the window shows of the chapter.</summary>
     private void UpdateBar()
     {
+        if (_bar.ViewportSize != _scroll.ViewportHeight)
+        {
+            _bar.ViewportSize = _bar.LargeChange = _scroll.ViewportHeight;
+            _bar.Maximum = 0; // the bar sizes its handle again only when its range changes
+        }
         // With nothing to scroll the bar would hide its handle, instead of letting it fill the bar.
         _bar.Maximum = Math.Max(_scroll.ScrollableHeight, 1);
-        _bar.ViewportSize = _bar.LargeChange = _scroll.ViewportHeight;
         _bar.Value = _scroll.VerticalOffset;
     }
 

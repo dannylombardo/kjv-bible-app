@@ -31,7 +31,8 @@ public sealed partial class ReadPage : AppPage
         _tabs.SelectionChanged += (_, _) => { if (_tabs.SelectedItem != null) Remember(); };
     }
 
-    public ReaderView Active => (ReaderView)((TabViewItem)_tabs.SelectedItem).Content;
+    // Until the tab strip is on screen, it knows the selected tab only by its number.
+    public ReaderView Active => (ReaderView)((TabViewItem)(_tabs.SelectedItem ?? _tabs.TabItems[Math.Max(_tabs.SelectedIndex, 0)])).Content;
     public int CurrentVerse => Active.Position;
 
     public override void Show(Route route)
@@ -44,7 +45,7 @@ public sealed partial class ReadPage : AppPage
             var active = Math.Clamp(App.Settings.ActiveTab, 0, Math.Max(0, saved.Count - 1));
             foreach (var v in saved) Add(v, select: false);
             if (saved.Count == 0) Add(App.Settings.LastVerse, select: true);
-            else _tabs.SelectedIndex = active;
+            else _tabs.SelectedItem = _tabs.TabItems[active];
         }
         if (verse == 0) return;
         if (newTab) Add(verse, select: true);
