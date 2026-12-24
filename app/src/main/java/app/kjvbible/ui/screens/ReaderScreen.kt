@@ -96,6 +96,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -822,7 +823,6 @@ private fun ParagraphChapter(
                 SpanStyle(
                     background = when {
                         sel -> colors.primary.copy(alpha = 0.14f)
-                        v.id == reading -> colors.tertiary.copy(alpha = 0.18f)
                         hl != null -> hl
                         else -> Color.Unspecified
                     },
@@ -853,6 +853,11 @@ private fun ParagraphChapter(
         onTextLayout = { layout = it },
         modifier = Modifier
             .fillMaxWidth()
+            .drawBehind {
+                val l = layout ?: return@drawBehind
+                val r = ranges.firstOrNull { it.second == reading }?.first ?: return@drawBehind
+                if (r.last < l.layoutInput.text.length) drawPath(l.getPathForRange(r.first, r.last + 1), colors.tertiary.copy(alpha = 0.18f))
+            }
             .pointerInput(verses, strongMode) {
                 fun verseAt(pos: Offset): Pair<Int?, String?> {
                     val l = layout ?: return null to null

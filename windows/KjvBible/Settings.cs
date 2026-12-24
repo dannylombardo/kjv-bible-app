@@ -34,6 +34,8 @@ public sealed class Settings
     public List<int> Tabs { get; set; } = [];
     public int ActiveTab { get; set; }
     public List<int> Recent { get; set; } = [];
+    public string AudioVoice { get; set; } = "heart";
+    public double AudioSpeed { get; set; } = 1;
     public int CompareVersion { get; set; } = 1;
     public string? Model { get; set; }
     public int[]? WindowBounds { get; set; }

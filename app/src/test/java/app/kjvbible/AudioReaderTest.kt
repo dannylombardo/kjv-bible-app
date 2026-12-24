@@ -7,6 +7,9 @@ import android.graphics.Canvas
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -15,6 +18,7 @@ import app.kjvbible.audio.Narration
 import app.kjvbible.audio.NarrationService
 import app.kjvbible.audio.Narrator
 import app.kjvbible.audio.Recording
+import app.kjvbible.audio.Voice
 import app.kjvbible.data.VerseLayout
 import java.io.File
 import java.net.ServerSocket
@@ -55,6 +59,10 @@ class AudioReaderTest {
         "\"43-$c\":{\"bytes\":${sound(n).size},\"seconds\":${n * 8 + 4.5},\"verses\":[${(0 until n).joinToString(",") { "${it * 8 + 3}.5" }}]}"
     }
 
+    // The same chapter from another voice, which reads the first verse later.
+    private val george = "{\"voice\":\"test\",\"chapters\":{\"43-3\":{\"bytes\":${sound(36).size + sound(1).size},\"seconds\":300.0," +
+        "\"verses\":[${(0 until 36).joinToString(",") { "${it * 8 + 5}.5" }}]}}}"
+
     @Before
     fun serve() {
         // Robolectric can't run the background service; the player itself works without it.
@@ -69,9 +77,11 @@ class AudioReaderTest {
                     val path = it.getInputStream().bufferedReader().readLine()?.split(" ")?.get(1) ?: return@use
                     synchronized(requests) { requests += path }
                     val body = when (path) {
-                        "/audio-nt/index.json" -> index.toByteArray()
-                        "/audio-nt/43-003.mp3" -> sound(36)
-                        "/audio-nt/43-004.mp3" -> sound(54)
+                        "/audio-george-nt/index.json" -> george.toByteArray()
+                        "/audio-george-nt/43-003.mp3" -> sound(36) + sound(1)
+                        "/audio-heart-nt/index.json" -> index.toByteArray()
+                        "/audio-heart-nt/43-003.mp3" -> sound(36)
+                        "/audio-heart-nt/43-004.mp3" -> sound(54)
                         else -> null
                     }
                     val head = if (body == null) "404 Not Found" else "200 OK"
@@ -131,7 +141,7 @@ class AudioReaderTest {
         onNarrator { it.step(1) }
         assertEquals(17, state()?.verse)
         // The next chapter is fetched ahead of time; the one after it isn't recorded.
-        rule.waitUntil(20_000) { synchronized(requests) { "/audio-nt/43-004.mp3" in requests } }
+        rule.waitUntil(20_000) { synchronized(requests) { "/audio-heart-nt/43-004.mp3" in requests } }
         onNarrator { it.skip(1) }
         rule.waitUntil(20_000) { state()?.let { it.chapter == 4 && it.length > 0 } == true }
         rule.waitUntil(20_000) { rule.onAllNodesWithText("John 4").fetchSemanticsNodes().size >= 2 }
@@ -148,6 +158,32 @@ class AudioReaderTest {
         rule.waitUntil(20_000) { state()?.verse == 30 }
         rule.mainClock.advanceTimeBy(1_500)
         shot("audio-paragraphs")
+        rule.onNodeWithText("He must increase", substring = true).performTouchInput { longClick(center) }
+        rule.mainClock.advanceTimeBy(1_500)
+        shot("audio-paragraphs-selected")
+    }
+
+    @Test
+    fun changesTheVoiceAndTheSpeed() {
+        open(3)
+        onNarrator { it.play(43, 3, 16) }
+        rule.waitUntil(20_000) { state()?.let { it.verse == 16 && it.playing } == true }
+        rule.onNodeWithContentDescription("Voice and speed: Heart, 1×").performClick()
+        rule.waitUntil(10_000) { rule.onAllNodesWithText("Man, British").fetchSemanticsNodes().isNotEmpty() }
+        repeat(2) { rule.onNodeWithContentDescription("Slower").performClick() }
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Heart 0.8×").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("George").performClick()
+        // It carries on from the same verse, in the other recording.
+        rule.waitUntil(20_000) { state()?.let { it.length == 300.0 && it.verse == 16 && it.at >= 125.5 } == true }
+        rule.mainClock.advanceTimeBy(1_500)
+        shot("audio-voices")
+        onNarrator {
+            assertEquals(0.8f, it.speed.value)
+            it.setSpeed(0.1f)
+            assertEquals(Narrator.SLOWEST, it.speed.value)
+        }
+        // The choice is remembered.
+        assertEquals(Voice.GEORGE, Narrator(ApplicationProvider.getApplicationContext()) { _, _ -> "" }.voice.value)
     }
 
     @Test
@@ -155,7 +191,7 @@ class AudioReaderTest {
         open(9)
         rule.onNodeWithContentDescription("Listen to this chapter").performClick()
         rule.waitUntil(20_000) { state()?.phase == Narration.Phase.FAILED }
-        assertEquals("John 9 hasn't been recorded yet.", state()?.problem)
+        assertEquals("Heart hasn't recorded John 9 yet.", state()?.problem)
         shot("audio-missing")
     }
 }

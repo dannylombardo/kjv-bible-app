@@ -8,6 +8,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Pango
 
 from . import ui
 from .bible import book_of, chapter_of, heading_words, short_strong, verse_of, vid, year_label
+from .listen import ListenBar
 from .study import StudyPane, VerseActions
 from .themes import HIGHLIGHTS
 
@@ -30,6 +31,7 @@ class ChapterView(Gtk.ScrolledWindow):
         self.win, self.bible, self.settings, self.theme = win, win.bible, win.settings, win.theme
         self.book, self.chapter = book, chapter
         self.selected: list[int] = []
+        self.reading = 0  # the verse being read aloud
         self.clicked_word = None  # (verse, Token)
         self._starts, self._words, self._press = [], [], None
         self.text = Gtk.TextView(editable=False, cursor_visible=False, wrap_mode=Gtk.WrapMode.WORD_CHAR, top_margin=28, bottom_margin=90)
@@ -98,6 +100,7 @@ class ChapterView(Gtk.ScrolledWindow):
         paragraphs = s.get_boolean("paragraphs")
         prop = "background_rgba" if paragraphs else "paragraph_background_rgba"
         self.t_marks = [self._tag(**{prop: t.highlight(i)}) for i in range(len(HIGHLIGHTS))]
+        self.t_reading = self._tag(**{prop: t.tint(0.11)})
         self.t_selected = self._tag(**{prop: t.tint(0.20)})
 
     def render(self, keep=False):
@@ -217,15 +220,36 @@ class ChapterView(Gtk.ScrolledWindow):
         """Highlights and the selection, without rebuilding the text."""
         b = self.buffer
         lo, hi = b.get_bounds()
-        for tag in (*self.t_marks, self.t_selected):
+        for tag in (*self.t_marks, self.t_reading, self.t_selected):
             b.remove_tag(tag, lo, hi)
         for _, v in self._starts:
             color = self.win.user.highlights.get(v)
             if color is not None and v not in self.selected:
                 b.apply_tag(self.t_marks[color % len(self.t_marks)], *self._bounds(v))
+        if self.reading and (r := self._bounds(self.reading)):
+            b.apply_tag(self.t_reading, *r)
         for v in self.selected:
             if r := self._bounds(v):
                 b.apply_tag(self.t_selected, *r)
+
+    def read_along(self, v):
+        """Marks the verse being read aloud and keeps it in sight, unless the reader has scrolled away from it."""
+        if v == self.reading:
+            return
+        before, self.reading = self.reading, v
+        self.paint()
+        if v and (not before or self._in_sight(before)) and not self._in_sight(v, whole=True):
+            self.scroll_to(v)
+
+    def _in_sight(self, v, whole=False):
+        r = self._bounds(v)
+        if not r:
+            return False
+        page = self.text.get_visible_rect()
+        top, last = self.text.get_iter_location(r[0]), self.text.get_iter_location(r[1])
+        if whole:
+            return top.y >= page.y and last.y + last.height <= page.y + page.height
+        return top.y < page.y + page.height and last.y + last.height > page.y
 
     # ------------------------------------------------------------------ Position
 
@@ -369,6 +393,7 @@ class ChapterView(Gtk.ScrolledWindow):
         copy.append("_Copy", "reader.copy")
         copy.append("_Bookmark", "reader.bookmark")
         copy.append("Write a _Note", "reader.note")
+        copy.append("_Listen From Here", "reader.listen")
         menu.append_section(None, copy)
         more = Gio.Menu()
         more.append("Compare _Versions", "reader.compare")
@@ -413,6 +438,8 @@ class ReaderPage(Adw.Bin):
         self.tools = ui.Tools(bar, self.pane_toggle, self.style_button)
         self.search = ui.button(icon="system-search-symbolic", tooltip="Search the Bible (Ctrl+F)", action_name="win.search")
         bar.pack_end(self.search)
+        self.listen_button = ui.button(icon="audio-headphones-symbolic", tooltip="Listen (Ctrl+Shift+L)", on_click=self.listen)
+        bar.pack_start(self.listen_button)
 
         self.tabs = Adw.TabView()
         self.tabs.connect("notify::selected-page", lambda *_: self._tab_changed())
@@ -426,6 +453,9 @@ class ReaderPage(Adw.Bin):
                                      halign=Gtk.Align.CENTER, valign=Gtk.Align.END, margin_bottom=18, can_target=True)
         overlay = Gtk.Overlay(child=self.tabs)
         overlay.add_overlay(self.revealer)
+        self.listen_bar = ListenBar(win, self.show_reading)
+        self._read = None  # the chapter that was being read a moment ago
+        win.narrator.connect("changed", lambda *_: self._narrated())
 
         self.pane = StudyPane(win, self)
         self.split = Adw.OverlaySplitView(sidebar_position=Gtk.PackType.END, sidebar=self.pane, content=overlay,
@@ -434,6 +464,7 @@ class ReaderPage(Adw.Bin):
         self.split.bind_property("show-sidebar", self.pane_toggle, "active", GObject.BindingFlags.BIDIRECTIONAL | GObject.BindingFlags.SYNC_CREATE)
         self.split.connect("notify::show-sidebar", lambda *_: self._selection_changed())
         view = ui.page(bar, self.split, tabbar)
+        view.add_bottom_bar(self.listen_bar)
         view.add_bottom_bar(self.tools.row)
         self.set_child(view)
 
@@ -517,6 +548,7 @@ class ReaderPage(Adw.Bin):
         self.prev.set_sensitive(self.bible.step(view.book, view.chapter, -1) is not None)
         self.next.set_sensitive(self.bible.step(view.book, view.chapter, 1) is not None)
         self._selection_changed()
+        self._narrated()
         self.save_tabs()
 
     # ------------------------------------------------------------------ Moving around
@@ -532,7 +564,7 @@ class ReaderPage(Adw.Bin):
         view = self.view
         if (view.book, view.chapter) != (book, chapter):
             view.book, view.chapter = book, chapter
-            view.selected, view.clicked_word = [], None
+            view.selected, view.clicked_word, view.reading = [], None, 0
             view.render()
             view.get_vadjustment().set_value(0)
             self.tabs.get_selected_page().set_title(self.bible.label(vid(book, chapter, 0)))
@@ -547,6 +579,39 @@ class ReaderPage(Adw.Bin):
         ref = self.bible.step(view.book, view.chapter, by)
         if ref:
             self.win.go("reader", vid(ref[0], ref[1], 0))
+
+    # ------------------------------------------------------------------ Listening
+
+    def listen(self):
+        """Reads the open chapter aloud, or pauses it. A selected verse is where it starts."""
+        n, view = self.win.narrator, self.view
+        if n.is_at(view.book, view.chapter):
+            n.toggle()
+        else:
+            n.play(view.book, view.chapter, verse_of(view.selected[0]) if view.selected else 0)
+
+    def show_reading(self):
+        n = self.win.narrator
+        if n.where:
+            self.win.go("reader", vid(*n.where, 0))
+            if n.verse:
+                self.view.scroll_to(vid(*n.where, n.verse))
+
+    def _narrated(self):
+        n, view = self.win.narrator, self.view
+        if not view:
+            return
+        before, self._read = self._read, n.where
+        if before and n.where and n.where != before and (view.book, view.chapter) == before:
+            self.show_chapter(*n.where)  # the page turns with the reading
+        here = n.is_at(view.book, view.chapter)
+        playing = here and n.phase == "playing"
+        icon = "media-playback-pause-symbolic" if playing else "audio-headphones-symbolic"
+        if self.listen_button.get_icon_name() != icon:
+            self.listen_button.set_icon_name(icon)
+            self.listen_button.set_tooltip_text("Pause the reading (Ctrl+Shift+L)" if playing else "Listen (Ctrl+Shift+L)")
+        for v in self.views():
+            v.read_along(vid(v.book, v.chapter, n.verse) if n.is_at(v.book, v.chapter) and n.verse else 0)
 
     def current(self) -> int:
         """Where the reader is, for the history."""
@@ -591,6 +656,7 @@ class ReaderPage(Adw.Bin):
             "note": lambda: w.write_note(self.selected_verses()),
             "compare": lambda: w.go("compare", self.selected_verses()[0]),
             "map": lambda: w.go("atlas", ("verse", self.selected_verses()[0])),
+            "listen": lambda: w.narrator.play(self.view.book, self.view.chapter, verse_of(self.selected_verses()[0])),
             "ask": lambda: w.go("ask", self.selected_verses()[0]),
         }.items():
             a = Gio.SimpleAction.new(name, None)

@@ -1,5 +1,6 @@
 using KjvBible.Core;
 using KjvBible.Platform;
+using KjvBible.Reader;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.Windows.AppLifecycle;
@@ -12,6 +13,9 @@ public partial class App : Application
     public static UserStore User { get; private set; } = null!;
     public static Settings Settings { get; private set; } = null!;
     public static Grounder Grounder { get; private set; } = null!;
+    private static Narrator? _narrator;
+    /// <summary>The audio Bible, made when it is first needed.</summary>
+    public static Narrator Narrator => _narrator ??= new Narrator();
     public static MainWindow Window { get; private set; } = null!;
 
     /// <summary>Routes opened from the taskbar, a kjvbible: link or a second launch go to the open window.</summary>

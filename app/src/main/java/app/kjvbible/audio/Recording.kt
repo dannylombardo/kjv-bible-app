@@ -15,20 +15,31 @@ data class ChapterAudio(val book: Int, val chapter: Int, val bytes: Long, val se
     fun startOf(verse: Int): Double = if (verse <= 1) 0.0 else verses.getOrElse(verse - 1) { 0.0 }
 }
 
+/** The readers. Each has a whole recording of its own, so only the one that is chosen gets downloaded. */
+enum class Voice(val key: String, val title: String, val about: String) {
+    HEART("heart", "Heart", "Woman, American"),
+    MICHAEL("michael", "Michael", "Man, American"),
+    GEORGE("george", "George", "Man, British");
+
+    companion object {
+        fun of(key: String?) = entries.firstOrNull { it.key == key } ?: HEART
+    }
+}
+
 private fun two(n: Int) = n.toString().padStart(2, '0')
 
 /** Where the recording is published, and how its list of chapters is read. Made by tools/record_audio.py. */
 object Recording {
-    // A GitHub release holds at most 1,000 files and the Bible has 1,189 chapters, so there is one per testament.
+    // A GitHub release holds at most 1,000 files and the Bible has 1,189 chapters, so there is one per voice and testament.
     private const val HOME = "https://github.com/dannylombardo/kjv-bible/releases/download"
 
     /** Tests point this at their own server. */
     internal var home = HOME
-    val testaments = listOf("audio-ot", "audio-nt")
+    val testaments = listOf("ot", "nt")
 
-    fun folder(book: Int) = "$home/${testaments[if (book < 40) 0 else 1]}"
-    fun url(audio: ChapterAudio) = "${folder(audio.book)}/${audio.fileName}"
-    fun indexUrl(testament: String) = "$home/$testament/index.json"
+    private fun folder(voice: Voice, testament: String) = "$home/audio-${voice.key}-$testament"
+    fun url(voice: Voice, audio: ChapterAudio) = "${folder(voice, testaments[if (audio.book < 40) 0 else 1])}/${audio.fileName}"
+    fun indexUrl(voice: Voice, testament: String) = "${folder(voice, testament)}/index.json"
 
     private val entry = Regex("\"(\\d+)-(\\d+)\":\\{\"bytes\":(\\d+),\"seconds\":([\\d.]+),\"verses\":\\[([\\d.,]*)]\\}")
 
