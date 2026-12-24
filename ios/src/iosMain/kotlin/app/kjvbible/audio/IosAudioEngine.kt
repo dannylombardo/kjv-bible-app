@@ -139,8 +139,9 @@ class AudioEngine(@Suppress("UNUSED_PARAMETER") context: Context) {
         audioTimePitchAlgorithm = AVAudioTimePitchAlgorithmTimeDomain
     }
 
+    // Compared with == because Kotlin may wrap the same Objective-C object anew when iOS hands it over.
     private fun ended(item: AVPlayerItem?) {
-        if (item == null || item !== now?.first) return
+        if (item == null || item != now?.first) return
         val following = next
         if (following != null) {
             now = following
@@ -174,7 +175,7 @@ class AudioEngine(@Suppress("UNUSED_PARAMETER") context: Context) {
         val main = NSOperationQueue.mainQueue
         center.addObserverForName(AVPlayerItemDidPlayToEndTimeNotification, null, main) { n -> ended(n?.`object` as? AVPlayerItem) }
         center.addObserverForName(AVPlayerItemFailedToPlayToEndTimeNotification, null, main) { n ->
-            if (n?.`object` === now?.first) onFailed()
+            if (n?.`object` == now?.first) onFailed()
         }
         // A phone call pauses the reading, and it carries on afterwards.
         center.addObserverForName(AVAudioSessionInterruptionNotification, null, main) { n ->
