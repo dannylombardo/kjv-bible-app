@@ -4,11 +4,11 @@
 The voice is Kokoro, a free speech model (Apache 2.0) that runs on this computer:
 
     pip install kokoro-onnx soundfile
-    tools/record_audio.py --books 40-66 --out audio-nt     # New Testament
-    tools/record_audio.py --books 1-39 --out audio-ot      # Old Testament
+    tools/record_audio.py --books 40-66 --out heart-nt     # New Testament
+    tools/record_audio.py --books 1-39 --out heart-ot      # Old Testament
 
 The model (350 MB) is downloaded on the first run. Finished chapters are kept, so a stopped run carries on where it
-was. The apps download index.json and the MP3s from the release named in Recording.kt.
+was. tools/publish_audio.py puts them where the apps download them.
 """
 
 import argparse

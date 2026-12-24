@@ -36,6 +36,9 @@ final class AppModel {
     @ObservationIgnored private let library: Library
     @ObservationIgnored private(set) lazy var assistant = Assistant(self)
 
+    /// The audio Bible.
+    @ObservationIgnored private(set) lazy var narrator = Narrator(bible: bible, defaults: defaults, folder: folder)
+
     private init() {
         // Test runs keep their data apart from the reader's own.
         let environment = ProcessInfo.processInfo.environment

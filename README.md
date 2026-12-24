@@ -31,6 +31,7 @@ Download [kjv-bible-linux-amd64.deb](https://github.com/dannylombardo/kjv-bible-
 - **Study**: an e-Sword-style concordance of every English word (counts, book-by-book spread, the Hebrew/Greek behind it), a Strong's concordance for every Hebrew and Greek word (how the KJV translated it and every verse), a Strong's lexicon search, 340,000 cross references ranked by relevance, saved verses and highlights. In the reader you can turn on Strong's numbers and tap any word to study it; the KJV's italic supplied words are shown as printed.
 - **Search**: full-text search across all 31,102 verses, phrase search with quotes, Old/New Testament filters, and direct references like `John 3:16`.
 - **Verse of the day**, recent highlights and continue-reading on the home screen.
+- **Listen**: chapters read aloud in one of three voices (Heart, Michael or George) at half to double speed. The verse being read is marked and kept in sight, and reading carries on into the next chapter and with the screen off. A chapter is downloaded the first time it is played and works offline after that.
 - **Reading style**: 11 typefaces, size, weight, line and letter spacing, margins, verse spacing, alignment, 11 color palettes (including wallpaper colors), light/dark/auto, and pure black, all with a live preview.
 
 ## Website
@@ -62,6 +63,7 @@ python3 tools/build_db.py --kjv /tmp/KJV.json --step /tmp/step --kjv-tags /tmp/k
 - Timeline events, reigns and lifetimes: [Theographic Bible Metadata](https://github.com/robertrouse/theographic-bible-metadata) (CC BY-SA 4.0), Ussher's chronology. Journeys, eras, prophets and book dates are in `tools/timeline.py`.
 - Webster's 1828 American Dictionary: public domain, parsed by [kayson-argyle/websters_1828](https://github.com/kayson-argyle/websters_1828).
 - Study assistant: runs [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) with Qwen models (Apache 2.0) downloaded in the app.
+- Audio: chapters recorded with [Kokoro-82M](https://github.com/hexgrad/kokoro) (Apache 2.0) by `tools/record_audio.py` and published by `tools/publish_audio.py`.
 - Map: [OpenFreeMap](https://openfreemap.org) vector tiles (© OpenMapTiles, © OpenStreetMap contributors), drawn with MapLibre Native.
 - Fonts: SIL Open Font License.
 
