@@ -7,7 +7,7 @@ The voice is Kokoro, a free speech model (Apache 2.0) that runs on this computer
     tools/record_audio.py --books 40-66 --out heart-nt     # New Testament
     tools/record_audio.py --books 1-39 --out heart-ot      # Old Testament
 
-With an NVIDIA graphics card, add --gpu --jobs 3 and swap one package first:
+With an NVIDIA graphics card, add --gpu --jobs 4 (about 4.3 GB of its memory) and swap one package first:
 
     pip uninstall -y onnxruntime
     pip install "onnxruntime-gpu[cuda,cudnn]"
@@ -114,6 +114,11 @@ def _start(model, voice, speed, gpu=False):
         # Without this it would carry on at the speed of the processor, and nobody would know why.
         print("! the graphics card can't be used; see the messages above", flush=True)
         os._exit(3)
+    if gpu:
+        # Give memory back after every sentence; otherwise each process keeps growing until the card is full.
+        shrink, run = onnxruntime.RunOptions(), session.run
+        shrink.add_run_config_entry("memory.enable_memory_arena_shrinkage", "gpu:0")
+        session.run = lambda names, inputs: run(names, inputs, shrink)
     kokoro = Kokoro.from_session(session, str(model / "voices-v1.0.bin"))
     lang = "en-gb" if voice[0] == "b" else "en-us"
     _voice = lambda text: kokoro.create(text, voice=voice, speed=speed, lang=lang)[0]  # noqa: E731
