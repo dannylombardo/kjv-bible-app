@@ -1,7 +1,6 @@
 package app.kjvbible.audio
 
 import android.content.Context
-import java.io.File
 import java.io.IOException
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.readValue
@@ -34,15 +33,10 @@ import platform.AVFoundation.seekToTime
 import platform.CoreMedia.CMTimeGetSeconds
 import platform.CoreMedia.CMTimeMakeWithSeconds
 import platform.CoreMedia.kCMTimeZero
-import platform.Foundation.NSData
-import platform.Foundation.NSHTTPURLResponse
 import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSNumber
 import platform.Foundation.NSOperationQueue
 import platform.Foundation.NSURL
-import platform.Foundation.NSURLSession
-import platform.Foundation.dataTaskWithURL
-import platform.Foundation.writeToFile
 import platform.MediaPlayer.MPChangePlaybackPositionCommandEvent
 import platform.MediaPlayer.MPMediaItemPropertyArtist
 import platform.MediaPlayer.MPMediaItemPropertyPlaybackDuration
@@ -52,14 +46,13 @@ import platform.MediaPlayer.MPNowPlayingInfoPropertyElapsedPlaybackTime
 import platform.MediaPlayer.MPNowPlayingInfoPropertyPlaybackRate
 import platform.MediaPlayer.MPRemoteCommandCenter
 import platform.MediaPlayer.MPRemoteCommandHandlerStatusSuccess
-import platform.darwin.DISPATCH_TIME_FOREVER
-import platform.darwin.dispatch_semaphore_create
-import platform.darwin.dispatch_semaphore_signal
-import platform.darwin.dispatch_semaphore_wait
+
+/** The recordings' format: Opus in a Core Audio file, the only container for it that every supported iOS plays. */
+internal const val AUDIO_TYPE = "caf"
 
 /** Plays chapters on iPhone and iPad, also while the screen is locked (UIBackgroundModes in project.yml). */
 @OptIn(ExperimentalForeignApi::class)
-class AudioEngine(@Suppress("UNUSED_PARAMETER") context: Context) {
+class AudioEngine(private val context: Context) {
     var onPlaying: (Boolean) -> Unit = {}
     var onAdvanced: () -> Unit = {}
     var onEnded: () -> Unit = {}
@@ -77,6 +70,11 @@ class AudioEngine(@Suppress("UNUSED_PARAMETER") context: Context) {
 
     fun load(track: Track, at: Double, speed: Float) {
         listen()
+        val item = try {
+            item(track)
+        } catch (e: IOException) {
+            return onFailed()
+        }
         AVAudioSession.sharedInstance().run {
             setCategory(AVAudioSessionCategoryPlayback, AVAudioSessionModeSpokenAudio, 0u, null)
             setActive(true, null)
@@ -84,7 +82,6 @@ class AudioEngine(@Suppress("UNUSED_PARAMETER") context: Context) {
         this.speed = speed
         player.removeAllItems()
         next = null
-        val item = item(track)
         now = item to track
         player.insertItem(item, null)
         if (at > 0) seek(at)
@@ -134,7 +131,7 @@ class AudioEngine(@Suppress("UNUSED_PARAMETER") context: Context) {
         MPNowPlayingInfoCenter.defaultCenter().nowPlayingInfo = null
     }
 
-    private fun item(track: Track) = AVPlayerItem(uRL = NSURL.fileURLWithPath(track.file.path)).apply {
+    private fun item(track: Track) = AVPlayerItem(uRL = NSURL.fileURLWithPath(context.assets.file(track.path).path)).apply {
         // Made for speech: keeps the voice natural at 1.5 and 2 times the speed.
         audioTimePitchAlgorithm = AVAudioTimePitchAlgorithmTimeDomain
     }
@@ -211,24 +208,4 @@ class AudioEngine(@Suppress("UNUSED_PARAMETER") context: Context) {
     }
 
     private var interrupted = false
-}
-
-/** Saves a file from the web. Returns false if there is no such file; throws IOException if it can't be reached. */
-internal fun download(url: String, to: File): Boolean {
-    val done = dispatch_semaphore_create(0)
-    var data: NSData? = null
-    var status = 0L
-    var problem: String? = null
-    NSURLSession.sharedSession.dataTaskWithURL(NSURL(string = url)) { body, response, error ->
-        data = body
-        status = (response as? NSHTTPURLResponse)?.statusCode ?: 0L
-        problem = error?.localizedDescription
-        dispatch_semaphore_signal(done)
-    }.resume()
-    dispatch_semaphore_wait(done, DISPATCH_TIME_FOREVER)
-    if (status == 404L) return false
-    val body = data
-    if (problem != null || status != 200L || body == null) throw IOException(problem ?: "The server answered $status")
-    if (!body.writeToFile(to.path, atomically = true)) throw IOException("Could not save ${to.name}")
-    return true
 }

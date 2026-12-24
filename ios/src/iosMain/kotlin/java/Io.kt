@@ -43,6 +43,19 @@ abstract class InputStream : AutoCloseable {
         }
     }
 
+    fun readBytes(): ByteArray {
+        val parts = ArrayList<ByteArray>()
+        while (true) {
+            val buf = ByteArray(1 shl 16)
+            val n = read(buf)
+            if (n < 0) break
+            parts += if (n == buf.size) buf else buf.copyOf(n)
+        }
+        val out = ByteArray(parts.sumOf { it.size })
+        parts.fold(0) { at, p -> p.copyInto(out, at); at + p.size }
+        return out
+    }
+
     override fun close() {}
 }
 

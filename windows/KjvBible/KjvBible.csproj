@@ -63,6 +63,8 @@
   <ItemGroup>
     <Content Include="$(SharedAssets)res/font/*.ttf" Link="Assets/Fonts/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets/**" CopyToOutputDirectory="PreserveNewest" />
+    <!-- For the self test. -->
+    <Content Include="../../app/src/test/resources/silence.webm" Link="Assets/silence.webm" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <UsingTask TaskName="Gunzip" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">

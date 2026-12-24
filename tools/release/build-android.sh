@@ -1,6 +1,7 @@
 #!/bin/bash
 # Tests the Android app and builds dist/kjv-bible.apk on this computer (Linux, Java 17 or 21). About 4 minutes.
 # Installs the Android SDK first when there is none.
+# KJV_AUDIO is the folder made by tools/pack_audio.py. Without it the app has no voices.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/android-sdk}"

@@ -53,6 +53,9 @@ targets:
           mkdir -p "$out"
           cp "$SRCROOT"/../app/src/main/res/font/*.ttf "$out/"
           gunzip -c < "$SRCROOT/../app/src/main/assets/bible.dat" > "$out/bible.db"
+          # The recordings, made by tools/pack_audio.py --apple. They are too big for the repository; without them the
+          # app has no voices. Pass KJV_AUDIO=<folder> to xcodebuild.
+          if [ -n "$KJV_AUDIO" ]; then rsync -a --delete "$KJV_AUDIO/audio" "$out/"; fi
         inputFiles:
           - $(SRCROOT)/../app/src/main/assets/bible.dat
         outputFiles:

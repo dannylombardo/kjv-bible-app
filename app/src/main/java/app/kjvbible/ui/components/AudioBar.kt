@@ -112,7 +112,7 @@ private fun Player(s: Narration, narrator: Narrator, title: String, onTitle: () 
                         Text(
                             when {
                                 s.phase == Narration.Phase.FAILED -> s.problem.orEmpty()
-                                s.phase == Narration.Phase.LOADING -> "Getting the audio…"
+                                s.phase == Narration.Phase.LOADING -> "Opening the recording…"
                                 else -> "Verse ${s.verse} · ${clock(s.at)} of ${clock(s.length)}"
                             },
                             style = MaterialTheme.typography.bodySmall,

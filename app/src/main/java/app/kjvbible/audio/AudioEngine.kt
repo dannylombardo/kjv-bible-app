@@ -20,10 +20,9 @@ import androidx.media3.session.SessionToken
 import app.kjvbible.BibleApp
 import app.kjvbible.MainActivity
 import com.google.common.util.concurrent.ListenableFuture
-import java.io.File
-import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
+
+/** The recordings' format: Opus in WebM. */
+internal const val AUDIO_TYPE = "webm"
 
 /** Plays chapters on Android. iOS and the desktop build have their own version of this file. */
 class AudioEngine(private val context: Context) {
@@ -134,7 +133,7 @@ class AudioEngine(private val context: Context) {
 
     private fun item(track: Track) = MediaItem.Builder()
         .setMediaId(track.key.toString())
-        .setUri(Uri.fromFile(track.file))
+        .setUri(Recording.folder?.let { Uri.fromFile(it.resolve(track.path)) } ?: Uri.parse("asset:///${track.path}"))
         .setMediaMetadata(MediaMetadata.Builder().setTitle(track.title).setArtist("King James Bible").build())
         .build()
 }
@@ -166,23 +165,5 @@ class NarrationService : MediaSessionService() {
         session?.release()
         session = null
         super.onDestroy()
-    }
-}
-
-/** Saves a file from the web. Returns false if there is no such file; throws IOException if it can't be reached. */
-internal fun download(url: String, to: File): Boolean {
-    val c = URL(url).openConnection() as HttpURLConnection
-    c.connectTimeout = 15_000
-    c.readTimeout = 30_000
-    val part = File(to.path + ".part")
-    try {
-        if (c.responseCode == 404) return false
-        if (c.responseCode != 200) throw IOException("The server answered ${c.responseCode}")
-        c.inputStream.use { input -> part.outputStream().use { input.copyTo(it) } }
-        if (!part.renameTo(to)) throw IOException("Could not save ${to.name}")
-        return true
-    } finally {
-        part.delete()
-        c.disconnect()
     }
 }

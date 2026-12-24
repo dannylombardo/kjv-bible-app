@@ -21,8 +21,7 @@ import app.kjvbible.audio.Recording
 import app.kjvbible.audio.Voice
 import app.kjvbible.data.VerseLayout
 import java.io.File
-import java.net.ServerSocket
-import kotlin.concurrent.thread
+import java.nio.file.Files
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -33,7 +32,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The audio reader downloads a chapter, follows it verse by verse and says so when a chapter isn't recorded. */
+/** The audio reader plays a recording from the app, follows it verse by verse and says so when a chapter isn't recorded. */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = "w411dp-h914dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -42,63 +41,32 @@ class AudioReaderTest {
     val rule = createEmptyComposeRule()
 
     private lateinit var scenario: ActivityScenario<MainActivity>
-    private lateinit var server: ServerSocket
-    private val requests = ArrayList<String>()
-    private val usualHome = Recording.home
+    private val folder = Files.createTempDirectory("kjv-audio").toFile()
 
-    /** Silence: MP3 frames of 72 bytes and 72 milliseconds (8 kbit/s). */
-    private fun sound(verses: Int): ByteArray {
-        val frame = ByteArray(72).also { byteArrayOf(-1, -29, 24, -60).copyInto(it) }
-        val out = ByteArray((verses * 8 + 5) * 1000 / 72 * 72)
-        for (i in out.indices) out[i] = frame[i % 72]
-        return out
+    /** Silence with a verse every 8 seconds, starting at [first]. */
+    private fun chapter(voice: String, chapter: Int, verses: Int, first: Double): String {
+        val sound = javaClass.getResource("/silence.webm")!!.readBytes()
+        folder.resolve("audio/$voice").apply { mkdirs() }.resolve("43-00$chapter.webm").writeBytes(sound)
+        return "\"43-$chapter\":{\"seconds\":${verses * 8 + 12.0},\"verses\":[${(0 until verses).joinToString(",") { "${it * 8 + first}" }}]}"
     }
 
-    // John 3 and 4, with a verse every 8 seconds.
-    private val index = listOf(3 to 36, 4 to 54).joinToString(",", "{\"voice\":\"test\",\"chapters\":{", "}}") { (c, n) ->
-        "\"43-$c\":{\"bytes\":${sound(n).size},\"seconds\":${n * 8 + 4.5},\"verses\":[${(0 until n).joinToString(",") { "${it * 8 + 3}.5" }}]}"
-    }
-
-    // The same chapter from another voice, which reads the first verse later.
-    private val george = "{\"voice\":\"test\",\"chapters\":{\"43-3\":{\"bytes\":${sound(36).size + sound(1).size},\"seconds\":300.0," +
-        "\"verses\":[${(0 until 36).joinToString(",") { "${it * 8 + 5}.5" }}]}}}"
+    private fun list(voice: String, vararg chapters: String) =
+        folder.resolve("audio/$voice/index.json").writeText(chapters.joinToString(",", "{\"chapters\":{", "}}"))
 
     @Before
-    fun serve() {
+    fun record() {
         // Robolectric can't run the background service; the player itself works without it.
         val app = ApplicationProvider.getApplicationContext<BibleApp>()
         shadowOf(app).declareComponentUnbindable(ComponentName(app, NarrationService::class.java))
-        server = ServerSocket(0)
-        Recording.home = "http://127.0.0.1:${server.localPort}"
-        thread(isDaemon = true) {
-            while (!server.isClosed) {
-                val s = runCatching { server.accept() }.getOrNull() ?: break
-                s.use {
-                    val path = it.getInputStream().bufferedReader().readLine()?.split(" ")?.get(1) ?: return@use
-                    synchronized(requests) { requests += path }
-                    val body = when (path) {
-                        "/audio-george-nt/index.json" -> george.toByteArray()
-                        "/audio-george-nt/43-003.mp3" -> sound(36) + sound(1)
-                        "/audio-heart-nt/index.json" -> index.toByteArray()
-                        "/audio-heart-nt/43-003.mp3" -> sound(36)
-                        "/audio-heart-nt/43-004.mp3" -> sound(54)
-                        else -> null
-                    }
-                    val head = if (body == null) "404 Not Found" else "200 OK"
-                    it.getOutputStream().run {
-                        write("HTTP/1.1 $head\r\nContent-Length: ${body?.size ?: 0}\r\nConnection: close\r\n\r\n".toByteArray())
-                        body?.let { b -> write(b) }
-                        flush()
-                    }
-                }
-            }
-        }
+        list("heart", chapter("heart", 3, 36, 3.5), chapter("heart", 4, 54, 3.5))
+        list("george", chapter("george", 3, 36, 5.5))
+        Recording.folder = folder
     }
 
     @After
     fun close() {
-        server.close()
-        Recording.home = usualHome
+        Recording.folder = null
+        folder.deleteRecursively()
     }
 
     private fun open(chapter: Int) {
@@ -140,8 +108,6 @@ class AudioReaderTest {
         shot("audio-john3")
         onNarrator { it.step(1) }
         assertEquals(17, state()?.verse)
-        // The next chapter is fetched ahead of time; the one after it isn't recorded.
-        rule.waitUntil(20_000) { synchronized(requests) { "/audio-heart-nt/43-004.mp3" in requests } }
         onNarrator { it.skip(1) }
         rule.waitUntil(20_000) { state()?.let { it.chapter == 4 && it.length > 0 } == true }
         rule.waitUntil(20_000) { rule.onAllNodesWithText("John 4").fetchSemanticsNodes().size >= 2 }
@@ -193,5 +159,8 @@ class AudioReaderTest {
         rule.waitUntil(20_000) { state()?.phase == Narration.Phase.FAILED }
         assertEquals("Heart hasn't recorded John 9 yet.", state()?.problem)
         shot("audio-missing")
+        // Michael isn't in this copy of the app at all.
+        onNarrator { it.setVoice(Voice.MICHAEL) }
+        rule.waitUntil(20_000) { state()?.problem == "This copy of the app came without the recordings." }
     }
 }
