@@ -120,6 +120,7 @@ import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -216,14 +217,21 @@ private fun ReaderContent() {
             chrome.hiddenForSelection = false
         }
     }
-    val scrollConnection = remember {
+    val threshold = with(LocalDensity.current) { 12.dp.toPx() }
+    // Only your own scrolling comes through here, not the app moving the page itself.
+    val scrollConnection = remember(threshold) {
         object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (available.y < -12f) chrome.visible = false else if (available.y > 12f) chrome.visible = true
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                // Pulling down at the top of a chapter counts too, or the bars could not be brought back there.
+                chrome.scrolled(consumed.y + available.y.coerceAtLeast(0f), threshold)
                 return Offset.Zero
             }
         }
     }
+    // The room above the text stays as it is while the status bar is hidden, so the page doesn't jump.
+    val statusBarNow = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    var statusBar by remember(LocalWindowInfo.current.containerSize.width) { mutableStateOf(statusBarNow) }
+    if (statusBarNow > statusBar) statusBar = statusBarNow
 
     val current = bible.chapters[pagerState.currentPage]
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -236,6 +244,7 @@ private fun ReaderContent() {
             val ref = bible.chapters[page]
             ChapterPage(
                 ref = ref,
+                top = statusBar + 72.dp,
                 settings = settings,
                 dark = dark,
                 highlights = highlights,
@@ -362,6 +371,7 @@ private fun ReaderContent() {
 @Composable
 private fun ChapterPage(
     ref: ChapterRef,
+    top: Dp,
     settings: ReaderSettings,
     dark: Boolean,
     highlights: Map<Int, Int>,
@@ -386,7 +396,6 @@ private fun ChapterPage(
     val markup by produceState<Map<Int, List<Token>>>(emptyMap(), ref) { value = bible.markup(ref.book, ref.chapter) }
     val listState = rememberLazyListState()
     val style = readerTextStyle(settings)
-    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 72.dp
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 110.dp
 
     LaunchedEffect(verses, flashVerse) {

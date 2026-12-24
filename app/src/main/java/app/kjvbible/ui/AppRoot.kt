@@ -82,10 +82,18 @@ import app.kjvbible.ui.screens.WordsScreen
 
 val LocalApp = staticCompositionLocalOf<BibleApp> { error("BibleApp not provided") }
 
-/** Controls whether the bottom bar is shown (the reader hides it while you scroll). */
+/** Controls whether the bars are shown (the reader hides them, and the phone's status bar, while you scroll). */
 class ChromeState {
     var visible by mutableStateOf(true)
     var hiddenForSelection by mutableStateOf(false)
+    private var travel = 0f
+
+    /** Follows your finger: a little way down the chapter hides the bars, a little way back up shows them again. */
+    fun scrolled(up: Float, threshold: Float) {
+        if (up == 0f) return
+        travel = if (travel * up < 0f) up else travel + up
+        if (travel < -threshold) visible = false else if (travel > threshold) visible = true
+    }
 }
 
 val LocalChrome = staticCompositionLocalOf { ChromeState() }
@@ -175,14 +183,17 @@ class Navigator(private val nav: NavHostController, private val app: BibleApp) {
 
 val LocalNavigator = staticCompositionLocalOf<Navigator> { error("Navigator not provided") }
 
+/** [onFullScreen] is told when the phone's own status bar should be out of the way, and when it should be back. */
 @Composable
-fun AppRoot(app: BibleApp, startRoute: String? = null) {
+fun AppRoot(app: BibleApp, startRoute: String? = null, onFullScreen: (Boolean) -> Unit = {}) {
     val nav = rememberNavController()
     val navigator = remember(nav) { Navigator(nav, app) }
     val chrome = remember { ChromeState() }
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
     val showBar = route in tabRoutes && chrome.visible && !chrome.hiddenForSelection
+    val fullScreen = !chrome.visible && !chrome.hiddenForSelection
+    androidx.compose.runtime.LaunchedEffect(fullScreen) { onFullScreen(fullScreen) }
     androidx.compose.runtime.LaunchedEffect(startRoute) {
         if (!startRoute.isNullOrBlank()) {
             val jump = Regex("^read/(\\d+)/(\\d+)$").find(startRoute)
