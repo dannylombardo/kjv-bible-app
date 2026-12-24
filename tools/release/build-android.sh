@@ -22,4 +22,4 @@ export BUILD_NUMBER
 ./gradlew --no-daemon -I tools/release/mirror.gradle testDebugUnitTest assembleRelease
 mkdir -p dist
 cp app/build/outputs/apk/release/app-release.apk dist/kjv-bible.apk
-"$ANDROID_HOME"/build-tools/35.0.0/aapt2 dump badging dist/kjv-bible.apk | head -1
+"$ANDROID_HOME"/build-tools/35.0.0/aapt2 dump badging dist/kjv-bible.apk | grep "^package"
