@@ -18,4 +18,7 @@ for voice in heart michael george; do
   count="$(find "$out/audio/$voice" -name "??-???.$ending" | wc -l | tr -d ' ')"
   [ "$count" = 1189 ] && [ -s "$out/audio/$voice/index.json" ] || { echo "$voice has $count of 1189 chapters." >&2; exit 1; }
 done
-du -sh "$out/audio"
+# GitHub takes release files under 2 GiB, and the largest app needs about 130 MB besides the voices.
+bytes="$(find "$out/audio" -type f -exec cat {} + | wc -c | tr -d ' ')"
+echo "Recordings: $((bytes / 1000000)) MB"
+[ "$bytes" -lt 1980000000 ] || { echo "That is too much: the finished app would not fit on the release." >&2; exit 1; }
