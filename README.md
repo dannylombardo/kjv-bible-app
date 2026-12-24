@@ -63,7 +63,7 @@ python3 tools/build_db.py --kjv /tmp/KJV.json --step /tmp/step --kjv-tags /tmp/k
 - Timeline events, reigns and lifetimes: [Theographic Bible Metadata](https://github.com/robertrouse/theographic-bible-metadata) (CC BY-SA 4.0), Ussher's chronology. Journeys, eras, prophets and book dates are in `tools/timeline.py`.
 - Webster's 1828 American Dictionary: public domain, parsed by [kayson-argyle/websters_1828](https://github.com/kayson-argyle/websters_1828).
 - Study assistant: runs [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) with Qwen models (Apache 2.0) downloaded in the app.
-- Audio: chapters recorded with [Kokoro-82M](https://github.com/hexgrad/kokoro) (Apache 2.0) by `tools/record_audio.py` and published by `tools/publish_audio.py`.
+- Audio: chapters recorded with [Kokoro-82M](https://github.com/hexgrad/kokoro) (Apache 2.0) by `tools/record_audio.py` and made small enough for the apps by `tools/pack_audio.py`.
 - Map: [OpenFreeMap](https://openfreemap.org) vector tiles (© OpenMapTiles, © OpenStreetMap contributors), drawn with MapLibre Native.
 - Fonts: SIL Open Font License.
 

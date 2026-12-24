@@ -12,6 +12,16 @@ GitHub's free plan includes a small amount of build time a month for a private r
 
 The files land in `dist/`. Test pull requests with these; it costs nothing.
 
+## The audio Bible
+
+The apps carry all three voices inside, about 1.7 GB, which is too much for the repository. Recording and packing need a computer with an NVIDIA graphics card (about 6 hours) and ffmpeg:
+
+    tools/record_audio.py --gpu --jobs 4 --voice af_heart --books 40-66 --out recordings/heart-nt   # and so on
+    tools/pack_audio.py recordings packed
+    KJV_AUDIO=$PWD/packed tools/release/build-android.sh
+
+`KJV_AUDIO` works with every build here. Without it, an app builds and runs but says that it came without the recordings, so set it for anything people will install. The Mac and iPhone take recordings packed with `--apple`, passed to xcodebuild as `KJV_AUDIO=<folder>`. A finished app must stay under 2 GB, the most that a GitHub release takes in one file.
+
 ## Publishing
 
 The Mac and iPhone workflows publish by themselves when their app changes on `main`. For the others, merge everything that is ready first, then start the workflow of each app that changed, once, on `main`: "Android build", "Linux build" or "Windows app". Each takes a few minutes of the allowance. A Claude cloud session may start workflows but not change the release page, so it can't publish its own files:
