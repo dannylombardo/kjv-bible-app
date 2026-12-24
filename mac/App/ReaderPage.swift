@@ -27,6 +27,7 @@ struct ChapterText {
 
         func paragraph(_ align: NSTextAlignment, before: Double = 0, after: Double = 0, tabs: [NSTextTab] = []) -> NSMutableParagraphStyle {
             let p = NSMutableParagraphStyle()
+            p.baseWritingDirection = .leftToRight  // or a line that opens with a Hebrew letter, as in Psalm 119, runs right to left
             p.alignment = align
             p.paragraphSpacingBefore = before
             p.paragraphSpacing = after
@@ -217,8 +218,11 @@ final class ReaderPage: NSTextView {
         container.lineFragmentPadding = Self.edge
         manager.addTextContainer(container)
         let page = ReaderPage(container, manager, storage)
-        let scroll = NSScrollView()
+        let scroll = ChapterScrollView()
+        scroll.verticalScroller = ChapterScroller()
         scroll.hasVerticalScroller = true
+        scroll.autohidesScrollers = false
+        scroll.scrollerStyle = .legacy
         scroll.documentView = page
         scroll.drawsBackground = true
         return (scroll, page)
@@ -477,4 +481,29 @@ final class ActionItem: NSMenuItem {
     }
     required init(coder: NSCoder) { fatalError("Not made from a nib") }
     @objc private func fire() { run() }
+}
+
+// MARK: - Scroll bar
+
+/// Keeps the scroll bar in view even when the Mac hides scroll bars, because its length tells how long the chapter is.
+private final class ChapterScrollView: NSScrollView {
+    // AppKit sets this again whenever the system setting changes.
+    override var scrollerStyle: NSScroller.Style {
+        get { super.scrollerStyle }
+        set { super.scrollerStyle = .legacy }
+    }
+}
+
+/// A plain handle on the color of the page. It fills the bar when the whole chapter fits in the window.
+private final class ChapterScroller: NSScroller {
+    override func draw(_ dirtyRect: NSRect) {
+        (enclosingScrollView?.backgroundColor ?? .textBackgroundColor).setFill()
+        bounds.fill()
+        let fits = !isEnabled || knobProportion >= 1
+        let handle = rect(for: fits ? .knobSlot : .knob)
+        let width: CGFloat = 7
+        let box = NSRect(x: bounds.midX - width / 2, y: handle.minY + 2, width: width, height: max(width, handle.height - 4))
+        NSColor.labelColor.withAlphaComponent(0.35).setFill()
+        NSBezierPath(roundedRect: box, xRadius: width / 2, yRadius: width / 2).fill()
+    }
 }
