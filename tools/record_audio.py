@@ -7,6 +7,11 @@ The voice is Kokoro, a free speech model (Apache 2.0) that runs on this computer
     tools/record_audio.py --books 40-66 --out heart-nt     # New Testament
     tools/record_audio.py --books 1-39 --out heart-ot      # Old Testament
 
+With an NVIDIA graphics card, add --gpu --jobs 3 and swap one package first:
+
+    pip uninstall -y onnxruntime
+    pip install "onnxruntime-gpu[cuda,cudnn]"
+
 The model (350 MB) is downloaded on the first run. Finished chapters are kept, so a stopped run carries on where it
 was. tools/publish_audio.py puts them where the apps download them.
 """
@@ -18,6 +23,8 @@ import multiprocessing
 import os
 import re
 import sqlite3
+import subprocess
+import sys
 import tempfile
 import time
 import urllib.request
@@ -89,7 +96,7 @@ def chapters(books):
 _voice = None
 
 
-def _start(model, voice, speed):
+def _start(model, voice, speed, gpu=False):
     """One model per process, each on one core: that gets more done than one model on every core."""
     global _voice
     import onnxruntime
@@ -97,7 +104,16 @@ def _start(model, voice, speed):
 
     options = onnxruntime.SessionOptions()
     options.intra_op_num_threads = 1
-    session = onnxruntime.InferenceSession(str(model / "kokoro-v1.0.onnx"), options, providers=["CPUExecutionProvider"])
+    providers = ["CPUExecutionProvider"]
+    if gpu:
+        onnxruntime.preload_dlls(directory="")  # from the pip packages, so no CUDA installation is needed
+        # Every sentence has its own length. The default way of growing memory would hoard it.
+        providers.insert(0, ("CUDAExecutionProvider", {"arena_extend_strategy": "kSameAsRequested", "cudnn_conv_algo_search": "HEURISTIC"}))
+    session = onnxruntime.InferenceSession(str(model / "kokoro-v1.0.onnx"), options, providers=providers)
+    if gpu and session.get_providers()[0] != "CUDAExecutionProvider":
+        # Without this it would carry on at the speed of the processor, and nobody would know why.
+        print("! the graphics card can't be used; see the messages above", flush=True)
+        os._exit(3)
     kokoro = Kokoro.from_session(session, str(model / "voices-v1.0.bin"))
     lang = "en-gb" if voice[0] == "b" else "en-us"
     _voice = lambda text: kokoro.create(text, voice=voice, speed=speed, lang=lang)[0]  # noqa: E731
@@ -165,9 +181,15 @@ def main():
     p.add_argument("--voice", default="af_heart")
     p.add_argument("--speed", type=float, default=0.9)
     p.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) - 1), help="how many chapters to record at once")
+    p.add_argument("--gpu", action="store_true", help="use an NVIDIA graphics card, which is many times faster")
     p.add_argument("--model", type=Path, default=Path.home() / ".cache/kjv-kokoro")
     a = p.parse_args()
 
+    if a.gpu:  # a worker that dies in a pool is replaced without end, so try the card here first
+        fetch_model(a.model)
+        test = f"import sys; sys.path.insert(0, {str(Path(__file__).parent)!r}); import record_audio as r; from pathlib import Path; r._start(Path({str(a.model)!r}), {a.voice!r}, {a.speed}, True)"
+        if subprocess.run([sys.executable, "-c", test]).returncode:
+            raise SystemExit(1)
     a.out.mkdir(parents=True, exist_ok=True)
     settings, made_with = a.out / "voice.txt", f"{a.voice} {a.speed}"
     if settings.exists() and settings.read_text() != made_with:
@@ -179,7 +201,7 @@ def main():
     if todo:
         fetch_model(a.model)
         began, done = time.time(), 0.0
-        with multiprocessing.get_context("spawn").Pool(a.jobs, _start, (a.model, a.voice, a.speed)) as pool:
+        with multiprocessing.get_context("spawn").Pool(a.jobs, _start, (a.model, a.voice, a.speed, a.gpu)) as pool:
             for i, (name, seconds, took) in enumerate(pool.imap_unordered(record, [(c, a.out) for c in todo]), 1):
                 done += seconds
                 print(f"{name}  {seconds / 60:4.1f} min of audio in {took / 60:4.1f} min  ({i}/{len(todo)}, {done / (time.time() - began):.1f}x real time)", flush=True)
