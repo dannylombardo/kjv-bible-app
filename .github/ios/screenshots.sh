@@ -36,6 +36,9 @@ if [ $failed = 1 ]; then
 fi
 shot home home
 shot reader read/43/3
+# The scroll bar: short in the longest chapter, full in the shortest.
+shot reader-longest read/19/119
+shot reader-shortest read/19/117
 shot interlinear words/43/1/1
 shot search search
 shot study study
