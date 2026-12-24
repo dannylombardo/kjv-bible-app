@@ -15,6 +15,7 @@ val generatedSrc = layout.buildDirectory.dir("generated/ios")
 val androidOnly = listOf(
     "app/kjvbible/MainActivity.kt",
     "app/kjvbible/ai/Models.kt",
+    "app/kjvbible/audio/AudioEngine.kt",
     "app/kjvbible/ui/screens/MapScreen.kt",
     "app/kjvbible/ui/screens/JourneysScreen.kt",
 )
