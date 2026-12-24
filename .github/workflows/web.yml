@@ -1,7 +1,10 @@
 name: Website
 
+# Checks the website once per pull request, when it is opened or marked ready for review, and never in a draft.
+# The same commands run anywhere: cd web && npm ci && npm run data && npm run build && npm test
 on:
   pull_request:
+    types: [opened, reopened, ready_for_review]
     paths: ["web/**", "app/src/main/assets/bible.dat", ".github/workflows/web.yml"]
   workflow_dispatch:
 
@@ -14,6 +17,7 @@ concurrency:
 
 jobs:
   web:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     defaults:
       run:
