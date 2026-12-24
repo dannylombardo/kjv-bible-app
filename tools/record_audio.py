@@ -1,34 +1,32 @@
 #!/usr/bin/env python3
-"""Records the KJV as an audio Bible with ElevenLabs: one MP3 per chapter, plus the time each verse starts.
+"""Records the KJV as an audio Bible: one MP3 per chapter, plus the second each verse starts.
 
-    export ELEVENLABS_API_KEY=...
-    tools/record_audio.py --books 40-66 --out audio --dry-run          # what it would cost
-    tools/record_audio.py --books 40-66 --out audio --max-dollars 80   # record it
+The voice is Kokoro, a free speech model (Apache 2.0) that runs on this computer:
 
-Chapters already in the output folder are skipped, so an interrupted run continues where it stopped and nothing is
-paid for twice. The apps read index.json and the MP3s from a public web folder (see AUDIO_URL in each app); the key is
-only ever used here and must not go into an app.
+    pip install kokoro-onnx soundfile
+    tools/record_audio.py --books 40-66 --out audio-nt     # New Testament
+    tools/record_audio.py --books 1-39 --out audio-ot      # Old Testament
+
+The model (350 MB) is downloaded on the first run. Finished chapters are kept, so a stopped run carries on where it
+was. The apps download index.json and the MP3s from the release named in Recording.kt.
 """
 
 import argparse
-import base64
 import gzip
 import json
+import multiprocessing
 import os
 import re
 import sqlite3
-import subprocess
-import sys
 import tempfile
 import time
-import urllib.error
 import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-API = "https://api.elevenlabs.io/v1/text-to-speech"
-DOLLARS_PER_1000 = {"eleven_v4": 0.08, "eleven_v4_turbo": 0.04, "eleven_multilingual_v2": 0.08, "eleven_flash_v2_5": 0.04}
-VOICE = "Gj4bPyvBnru0tcI8cFh8"  # Asher
+MODEL = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/"
+MODEL_FILES = {"kokoro-v1.0.onnx": 325532387, "voices-v1.0.bin": 28214398}
+RATE = 24000
 WORDS = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
 TENS = "zero ten twenty thirty forty fifty sixty seventy eighty ninety".split()
 ORDINALS = {"1": "First", "2": "Second", "3": "Third"}
@@ -53,60 +51,101 @@ def announcement(book, chapter, chapters):
     return f"{book}, chapter {number(chapter)}."
 
 
-def script(book, chapter, chapters, verses):
-    """The text to read, and where each verse starts in it."""
-    text, starts = announcement(book, chapter, chapters) + "\n\n", []
-    for i, verse in enumerate(verses):
-        if i:
-            text += "\n"
-        starts.append(len(text))
-        text += re.sub(r"[\[\]¶]", "", verse).strip()
-    return text, starts
+def spoken(verse):
+    """The verse as the reader should see it: no brackets or paragraph marks, and plain apostrophes."""
+    return re.sub(r"\s+", " ", re.sub(r"[\[\]¶]", "", verse)).replace("’", "'").strip()
 
 
-def verse_times(text, starts, alignment):
-    """Looks up when each verse's first letter is spoken."""
-    chars, times = alignment["characters"], alignment["character_start_times_seconds"]
-    if "".join(chars) != text:
-        raise ValueError("the timings are for a different text")
-    out = [round(times[s], 2) for s in starts]
-    if any(b <= a for a, b in zip(out, out[1:])):
-        raise ValueError("the verse times are not in order")
+def fetch_model(folder):
+    folder.mkdir(parents=True, exist_ok=True)
+    for name, size in MODEL_FILES.items():
+        f = folder / name
+        if not f.exists() or f.stat().st_size != size:
+            print(f"Downloading {name}…", flush=True)
+            part = f.with_suffix(".part")
+            urllib.request.urlretrieve(MODEL + name, part)
+            if part.stat().st_size != size:
+                raise SystemExit(f"{name} arrived with the wrong size; run again")
+            part.replace(f)
+
+
+def chapters(books):
+    """(book, chapter, announcement, verses) for every chapter of the given books."""
+    with tempfile.TemporaryDirectory() as tmp:
+        db = Path(tmp) / "bible.db"
+        db.write_bytes(gzip.decompress((ROOT / "app/src/main/assets/bible.dat").read_bytes()))
+        con = sqlite3.connect(db)
+        names = {i: (n, c) for i, n, c in con.execute("SELECT id, name, chapters FROM books")}
+        out = []
+        for b in books:
+            name, count = names[b]
+            for c in range(1, count + 1):
+                verses = [spoken(t) for (t,) in con.execute("SELECT text FROM verses WHERE book=? AND chapter=? ORDER BY verse", (b, c))]
+                out.append((b, c, announcement(name, c, count), verses))
+        con.close()
     return out
 
 
-def speak(key, voice, model, text):
-    body = {"text": text, "model_id": model, "language_code": "en", "seed": 1611}
-    req = urllib.request.Request(f"{API}/{voice}/with-timestamps?output_format=mp3_44100_128", json.dumps(body).encode(),
-                                 {"xi-api-key": key, "Content-Type": "application/json"})
-    for wait in (5, 20, 60, None):
-        try:
-            with urllib.request.urlopen(req, timeout=900) as r:
-                return json.load(r)
-        except urllib.error.HTTPError as e:
-            detail = e.read().decode(errors="replace")[:500]
-            # Only "slow down" is safe to repeat: after any other failure the chapter may already have been charged.
-            if e.code != 429 or wait is None or "quota" in detail:
-                sys.exit(f"ElevenLabs answered {e.code}: {detail}")
-            time.sleep(wait)
+_voice = None
 
 
-def duration(path):
-    out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)], capture_output=True, text=True, check=True)
-    return float(out.stdout)
+def _start(model, voice, speed):
+    """One model per process, each on one core: that gets more done than one model on every core."""
+    global _voice
+    import onnxruntime
+    from kokoro_onnx import Kokoro
+
+    options = onnxruntime.SessionOptions()
+    options.intra_op_num_threads = 1
+    session = onnxruntime.InferenceSession(str(model / "kokoro-v1.0.onnx"), options, providers=["CPUExecutionProvider"])
+    kokoro = Kokoro.from_session(session, str(model / "voices-v1.0.bin"))
+    lang = "en-gb" if voice[0] == "b" else "en-us"
+    _voice = lambda text: kokoro.create(text, voice=voice, speed=speed, lang=lang)[0]  # noqa: E731
 
 
-def compress(source, target, kbps):
-    """Evens out the loudness and makes a small mono file. The original stays in originals/, since it cost money."""
-    part = target.with_suffix(".part.mp3")
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(source), "-af", "loudnorm=I=-18:TP=-1.5:LRA=11", "-ac", "1", "-ar", "44100",
-                    "-codec:a", "libmp3lame", "-b:a", f"{kbps}k", "-map_metadata", "-1", str(part)], check=True)
-    part.replace(target)
+def record(job):
+    import numpy as np
+    import soundfile as sf
+
+    (book, chapter, title, verses), out = job
+    began = time.time()
+    pause = lambda s: np.zeros(int(RATE * s), "float32")  # noqa: E731
+    parts, starts, at = [], [], 0
+
+    def add(a):
+        nonlocal at
+        parts.append(a)
+        at += len(a)
+
+    add(pause(0.3))
+    add(_voice(title))
+    add(pause(0.9))
+    for v in verses:
+        starts.append(round(at / RATE, 2))
+        a = _voice(v)
+        # Far from the usual pace, words were probably skipped or repeated.
+        rate = len(v) / (len(a) / RATE)
+        if len(v) > 40 and not 9 <= rate <= 22:
+            print(f"! {book}:{chapter}:{len(starts)} is read at {rate:.0f} characters a second; listen to it", flush=True)
+        add(a)
+        add(pause(0.45))
+    add(pause(0.8))
+    sound = np.concatenate(parts)
+    # The same loudness in every chapter, without clipping.
+    speech = sound[np.abs(sound) > 0.01]
+    sound = np.clip(sound * min(0.1 / float(np.sqrt(np.mean(speech**2))), 0.97 / float(np.abs(sound).max())), -1, 1)
+    name = f"{book:02}-{chapter:03}"
+    part = out / f"{name}.part"
+    sf.write(part, sound, RATE, format="MP3", subtype="MPEG_LAYER_III", bitrate_mode="CONSTANT", compression_level=0.6)
+    part.replace(out / f"{name}.mp3")
+    info = {"bytes": (out / f"{name}.mp3").stat().st_size, "seconds": round(len(sound) / RATE, 2), "verses": starts}
+    save_json(out / f"{name}.json", info)
+    return name, info["seconds"], time.time() - began
 
 
 def save_json(path, data):
-    part = path.with_suffix(".part")
-    part.write_text(json.dumps(data, separators=(",", ":"), ensure_ascii=False))
+    part = path.with_suffix(".tmp")
+    part.write_text(json.dumps(data, separators=(",", ":")))
     part.replace(path)
 
 
@@ -115,87 +154,43 @@ def wanted(spec):
     for part in spec.split(","):
         a, _, b = part.partition("-")
         ids.update(range(int(a), int(b or a) + 1))
-    return ids
+    return sorted(ids)
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--books", default="40-66", help="book numbers, such as 43 or 1-39,43 (default: the New Testament)")
+    p.add_argument("--books", default="40-66", help="book numbers, such as 43 or 1-39 (default: the New Testament)")
     p.add_argument("--chapters", default="", help="only these chapters of each book")
     p.add_argument("--out", type=Path, required=True)
-    p.add_argument("--voice", default=VOICE)
-    p.add_argument("--voice-name", default="Asher")
-    p.add_argument("--model", default="eleven_v4", choices=DOLLARS_PER_1000)
-    p.add_argument("--kbps", type=int, default=64)
-    p.add_argument("--max-dollars", type=float, default=1.0, help="stop before spending more than this in one run (default: 1)")
-    p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--voice", default="af_heart")
+    p.add_argument("--speed", type=float, default=0.9)
+    p.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) - 1), help="how many chapters to record at once")
+    p.add_argument("--model", type=Path, default=Path.home() / ".cache/kjv-kokoro")
     a = p.parse_args()
 
-    with tempfile.TemporaryDirectory() as tmp:
-        db = Path(tmp) / "bible.db"
-        db.write_bytes(gzip.decompress((ROOT / "app/src/main/assets/bible.dat").read_bytes()))
-        con = sqlite3.connect(db)
-        books = {i: (n, c) for i, n, c in con.execute("SELECT id, name, chapters FROM books")}
-        only = wanted(a.chapters) if a.chapters else None
-        jobs = []
-        for b in sorted(wanted(a.books)):
-            name, count = books[b]
-            for c in range(1, count + 1):
-                if only is None or c in only:
-                    verses = [t for (t,) in con.execute("SELECT text FROM verses WHERE book=? AND chapter=? ORDER BY verse", (b, c))]
-                    jobs.append((b, c, *script(name, c, count, verses)))
-        con.close()
-
-    originals = a.out / "originals"
-    originals.mkdir(parents=True, exist_ok=True)
-    index_file = a.out / "index.json"
-    index = json.loads(index_file.read_text()) if index_file.exists() else {"voice": a.voice_name, "chapters": {}}
-    if index["voice"] != a.voice_name:
-        sys.exit(f"{a.out} holds {index['voice']}'s recording; use another folder for {a.voice_name}")
-
-    def cost(text):
-        return len(text) * DOLLARS_PER_1000[a.model] / 1000
-
-    todo = [j for j in jobs if not (originals / f"{j[0]:02}-{j[1]:03}.json").exists()]
-    print(f"{len(jobs)} chapters, {len(todo)} still to record: {sum(len(j[2]) for j in todo):,} characters, about ${sum(cost(j[2]) for j in todo):.2f}")
-    if a.dry_run:
-        return
-    key = os.environ.get("ELEVENLABS_API_KEY")
-    if todo and not key:
-        sys.exit("Set ELEVENLABS_API_KEY first")
-
-    spent = 0.0
-    for b, c, text, starts in jobs:
-        name = f"{b:02}-{c:03}"
-        original, timing = originals / f"{name}.mp3", originals / f"{name}.json"
-        if not timing.exists():
-            if spent + cost(text) > a.max_dollars:
-                print(f"Stopped before {name}: it would pass the ${a.max_dollars:.2f} limit. Run again to continue.")
-                break
-            answer = speak(key, a.voice, a.model, text)
-            spent += cost(text)
-            original.write_bytes(base64.b64decode(answer["audio_base64"]))
-            save_json(timing, {"text": text, "alignment": answer["alignment"]})
-        kept = json.loads(timing.read_text())
-        if kept["text"] != text:
-            print(f"! {name}: the Bible text changed since it was recorded; delete originals/{name}.* to record it again")
-            continue
-        target = a.out / f"{name}.mp3"
-        try:
-            times = verse_times(text, starts, kept["alignment"])
-        except (ValueError, TypeError) as e:
-            print(f"! {name}: {e}; left out of the index")
-            continue
-        if not target.exists():
-            compress(original, target, a.kbps)
-        length = duration(target)
-        # Reading aloud runs at 10 to 20 characters a second; far outside that, words were skipped or repeated.
-        rate = len(text) / length
-        if not 9 <= rate <= 22 or times[-1] >= length:
-            print(f"! {name}: {rate:.1f} characters a second looks wrong; listen to it")
-        index["chapters"][f"{b}-{c}"] = {"bytes": target.stat().st_size, "seconds": round(length, 2), "verses": times}
-        save_json(index_file, index)
-        print(f"{name}  {length / 60:5.1f} min  ${spent:.2f} so far", flush=True)
+    a.out.mkdir(parents=True, exist_ok=True)
+    settings, made_with = a.out / "voice.txt", f"{a.voice} {a.speed}"
+    if settings.exists() and settings.read_text() != made_with:
+        raise SystemExit(f"{a.out} was recorded with {settings.read_text()}; use another folder for {made_with}")
+    settings.write_text(made_with)
+    only = wanted(a.chapters) if a.chapters else None
+    todo = [c for c in chapters(wanted(a.books)) if (only is None or c[1] in only) and not (a.out / f"{c[0]:02}-{c[1]:03}.json").exists()]
+    print(f"{len(todo)} chapters to record", flush=True)
+    if todo:
+        fetch_model(a.model)
+        began, done = time.time(), 0.0
+        with multiprocessing.get_context("spawn").Pool(a.jobs, _start, (a.model, a.voice, a.speed)) as pool:
+            for i, (name, seconds, took) in enumerate(pool.imap_unordered(record, [(c, a.out) for c in todo]), 1):
+                done += seconds
+                print(f"{name}  {seconds / 60:4.1f} min of audio in {took / 60:4.1f} min  ({i}/{len(todo)}, {done / (time.time() - began):.1f}x real time)", flush=True)
+    index = {}
+    for f in sorted(a.out.glob("??-???.json")):
+        info = json.loads(f.read_text())
+        mp3 = f.with_suffix(".mp3")
+        if mp3.exists() and mp3.stat().st_size == info["bytes"]:
+            index[f"{int(f.stem[:2])}-{int(f.stem[3:])}"] = info
+    save_json(a.out / "index.json", {"voice": a.voice, "chapters": index})
+    print(f"index.json lists {len(index)} chapters")
 
 
 if __name__ == "__main__":

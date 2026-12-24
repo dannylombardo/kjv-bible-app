@@ -4,6 +4,7 @@ import android.content.Context
 import java.io.File
 import java.io.IOException
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.readValue
 import platform.AVFAudio.AVAudioSession
 import platform.AVFAudio.AVAudioSessionCategoryPlayback
 import platform.AVFAudio.AVAudioSessionInterruptionNotification
@@ -26,6 +27,7 @@ import platform.AVFoundation.actionAtItemEnd
 import platform.AVFoundation.audioTimePitchAlgorithm
 import platform.AVFoundation.currentItem
 import platform.AVFoundation.currentTime
+import platform.AVFoundation.duration
 import platform.AVFoundation.pause
 import platform.AVFoundation.rate
 import platform.AVFoundation.seekToTime
@@ -113,7 +115,7 @@ class AudioEngine(@Suppress("UNUSED_PARAMETER") context: Context) {
     }
 
     fun seek(to: Double) {
-        player.seekToTime(CMTimeMakeWithSeconds(to, 1000), kCMTimeZero(), kCMTimeZero()) { _ -> show() }
+        player.seekToTime(CMTimeMakeWithSeconds(to, 1000), kCMTimeZero.readValue(), kCMTimeZero.readValue()) { _ -> show() }
     }
 
     fun setSpeed(value: Float) {
