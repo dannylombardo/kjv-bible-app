@@ -1,8 +1,8 @@
 name: Mac build
 
 # Builds the Mac app from mac/, opens every screen and takes its picture. On main it runs after each Android
-# build, then adds kjv-bible-mac.dmg to the rolling `latest` release, next to the APK (the Android workflow
-# recreates that release, so this must run after it).
+# build, then adds kjv-bible-mac.dmg to the rolling `latest` release, next to the APK, unless the one there was
+# made from the same sources.
 # Mac runners use up a private repository's free Actions minutes ten times as fast as Linux ones, so on other
 # branches this runs only when mac/ changes.
 on:
@@ -23,11 +23,33 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Everything but the screens runs on Linux too, where minutes are cheap.
-  test:
+  # On main, builds only when something the app is made from changed since the file on the release was built.
+  changes:
     if: >-
       github.event_name != 'workflow_run' ||
       (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'pull_request')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      build: ${{ steps.check.outputs.build }}
+      label: ${{ steps.check.outputs.label }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          result="$(.github/release/needs-build.sh kjv-bible-mac.dmg \
+            mac app/src/main/res/font app/src/main/assets/bible.dat .github/workflows/mac.yml)"
+          echo "$result" | tee -a "$GITHUB_OUTPUT"
+
+  # Everything but the screens runs on Linux too, where minutes are cheap.
+  test:
+    needs: changes
+    if: needs.changes.outputs.build == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -42,7 +64,7 @@ jobs:
           KJV_DB=/tmp/bible.db swift test
 
   build:
-    needs: test
+    needs: [changes, test]
     runs-on: macos-latest
     timeout-minutes: 40
     env:
@@ -127,7 +149,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           for i in $(seq 1 30); do gh release view latest > /dev/null 2>&1 && break; sleep 20; done
-          gh release upload latest build/kjv-bible-mac.dmg --clobber
+          gh release upload latest "build/kjv-bible-mac.dmg#${{ needs.changes.outputs.label }}" --clobber
           gh release delete mac-preview --yes --cleanup-tag || true
           body="$(gh release view latest --json body --jq .body)"
           if ! grep -q "kjv-bible-mac" <<< "$body"; then
