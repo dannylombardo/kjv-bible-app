@@ -156,10 +156,13 @@ private final class PageLayoutManager: NSLayoutManager {
     var highlights: [Int: Int] = [:]
     var selected: [Int] = []
     var word: NSRange?
+    /// The verse being read aloud.
+    var reading: Int?
     var accent = NSColor.controlAccentColor
 
     override func drawBackground(forGlyphRange glyphs: NSRange, at origin: NSPoint) {
         let visible = characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
+        if let reading, !selected.contains(reading) { fill(reading, accent.withAlphaComponent(0.09), visible, origin, inset: -3) }
         for id in selected { fill(id, accent.withAlphaComponent(0.13), visible, origin, inset: -3) }
         for (id, color) in highlights { fill(id, Highlight.wash(color), visible, origin, inset: 0) }
         if let word { fill(word, accent.withAlphaComponent(0.3), origin, inset: 0) }
@@ -262,9 +265,10 @@ final class ReaderPage: NSTextView {
         needsDisplay = true
     }
 
-    func mark(highlights: [Int: Int], selected: [Int], strong: String?) {
+    func mark(highlights: [Int: Int], selected: [Int], strong: String?, reading: Int?) {
         manager.highlights = highlights.filter { manager.ranges[$0.key] != nil }
         manager.selected = selected
+        manager.reading = reading
         if strong == nil { manager.word = nil }
         needsDisplay = true
     }
@@ -324,13 +328,24 @@ final class ReaderPage: NSTextView {
     /// The top of the page, below the toolbar that the page slides under.
     private var top: CGFloat { -(enclosingScrollView?.contentInsets.top ?? 0) }
 
+    /// Keeps the verse being read in view, unless the reader has scrolled away from the one before it.
+    func follow(_ id: Int, after before: Int?) {
+        if let before, let old = box(of: before), let scroll = enclosingScrollView, !old.intersects(scroll.documentVisibleRect) { return }
+        scroll(toVerse: id, animated: true)
+    }
+
+    /// Where a verse is on the page.
+    private func box(of id: Int) -> NSRect? {
+        guard let container = textContainer, let range = chapter?.ranges[id] else { return nil }
+        let glyphs = manager.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
+        return manager.boundingRect(forGlyphRange: glyphs, in: container).offsetBy(dx: 0, dy: textContainerOrigin.y)
+    }
+
     func scroll(toVerse id: Int?, animated: Bool) {
         guard let scroll = enclosingScrollView, let container = textContainer else { return }
         manager.ensureLayout(for: container)
         var y = top
-        if let id, let range = chapter?.ranges[id] {
-            let glyphs = manager.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
-            let box = manager.boundingRect(forGlyphRange: glyphs, in: container).offsetBy(dx: 0, dy: textContainerOrigin.y)
+        if let id, let box = box(of: id) {
             let visible = scroll.documentVisibleRect
             // Leave the page still when the verse is already in view.
             if animated && box.minY > visible.minY + 20 && box.maxY < visible.maxY - 20 { return }

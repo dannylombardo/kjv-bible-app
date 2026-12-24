@@ -8,11 +8,24 @@ struct ReaderView: View {
     @Environment(\.undoManager) private var undo
 
     var body: some View {
-        PageView(app: app, window: window, undo: undo, chapter: window.chapter, style: app.style,
-                 highlights: app.highlightColors, bookmarks: app.bookmarkedVerses, notes: app.notes,
-                 selection: window.selection, strong: window.strong, scrollRequest: window.scrollRequest)
-            .background(Color(nsColor: app.style.pageColor))
-            .ignoresSafeArea(edges: .bottom)
+        let narrator = app.narrator
+        let c = window.chapter
+        VStack(spacing: 0) {
+            PageView(app: app, window: window, undo: undo, chapter: c, style: app.style,
+                     highlights: app.highlightColors, bookmarks: app.bookmarkedVerses, notes: app.notes,
+                     selection: window.selection, strong: window.strong, scrollRequest: window.scrollRequest,
+                     reading: narrator.chapter == c && narrator.verse > 0 ? verseID(c.book, c.chapter, narrator.verse) : nil)
+                .background(Color(nsColor: app.style.pageColor))
+                .ignoresSafeArea(edges: .bottom)
+            if narrator.state != .off {
+                Divider()
+                ListenBar()
+            }
+        }
+        .onChange(of: narrator.chapter) { before, now in
+            // The page turns with the reading.
+            if let before, let now, before == window.chapter { window.show(.read(verseID(now.book, now.chapter, 0))) }
+        }
     }
 }
 
@@ -28,6 +41,8 @@ private struct PageView: NSViewRepresentable {
     let selection: [Int]
     let strong: String?
     let scrollRequest: Int
+    /// The verse being read aloud.
+    let reading: Int?
 
     /// What the typeset text depends on.
     struct Setting: Equatable {
@@ -39,6 +54,7 @@ private struct PageView: NSViewRepresentable {
     final class Coordinator {
         var setting: Setting?
         var scrollRequest = -1
+        var reading: Int?
     }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -62,7 +78,11 @@ private struct PageView: NSViewRepresentable {
             page.show(ChapterText.build(app, chapter, style: style), accent: style.accentColor)
             state.setting = setting
         }
-        page.mark(highlights: highlights, selected: selection, strong: strong)
+        page.mark(highlights: highlights, selected: selection, strong: strong, reading: reading)
+        if state.reading != reading {
+            if let reading { page.follow(reading, after: state.reading) }
+            state.reading = reading
+        }
         if state.scrollRequest != scrollRequest {
             state.scrollRequest = scrollRequest
             let same = old?.chapter == chapter
@@ -139,6 +159,7 @@ private func verseMenu(_ app: AppModel, _ window: WindowModel, _ undo: UndoManag
     highlight.submenu = colors
     menu.addItem(highlight)
     menu.addItem(ActionItem("Add Note", symbol: "square.and.pencil") { window.newNote(on: ids) })
+    menu.addItem(ActionItem("Listen from Here", symbol: "headphones") { app.narrator.play(chapterRef(ids[0]), verse: verseOf(ids[0])) })
     menu.addItem(.separator())
     let first = ids[0]
     menu.addItem(ActionItem("Hebrew & Greek", symbol: InspectorTab.original.symbol) { window.inspect(.original) })

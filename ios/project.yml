@@ -41,6 +41,8 @@ targets:
           - UIInterfaceOrientationLandscapeRight
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
+        # The audio reader carries on while the phone is locked.
+        UIBackgroundModes: [audio]
         # Smooth 120 Hz scrolling on iPhones that have it.
         CADisableMinimumFrameDurationOnPhone: true
         ITSAppUsesNonExemptEncryption: false

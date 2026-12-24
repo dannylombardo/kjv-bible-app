@@ -22,6 +22,7 @@ if [ "$what" != flatpak ]; then
   tests="$(mktemp -d)"
   cp -r linux/tests "$tests/"
   (cd "$tests" && PYTHONPATH=/usr/share/kjv-bible "${screen[@]}" "$python" -m unittest tests.test_data tests.test_app)
+  (cd "$tests" && PYTHONPATH=/usr/share/kjv-bible "${screen[@]}" "$python" -m unittest tests.test_listen)
   KJV_APP=/usr/share/kjv-bible "${screen[@]}" "$python" linux/tools/tour.py "$PWD/dist/linux-shots"
   cp linux/dist/kjv-bible-linux-amd64.deb dist/
 fi

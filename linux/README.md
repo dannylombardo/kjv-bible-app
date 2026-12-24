@@ -12,6 +12,7 @@ The first start copies bookmarks, highlights, notes, reading plans and the readi
 ## What it does
 
 - **Read** in tabs, with a study pane beside the text: each Hebrew or Greek word, cross references, other versions, places, dates and notes for the verse you select.
+- **Listen** to a chapter in one of three voices, slower or faster. The verse being read is marked and kept in sight. Each chapter is downloaded the first time and plays offline afterwards.
 - **Study** with a concordance, Strong's lexicon, Webster's 1828 dictionary, side-by-side comparison, Defending the KJV, a zoomable timeline and an atlas with Bible journeys. The atlas has a map built in, and draws a more detailed one when online.
 - **Keep** bookmarks, highlights, notes and reading plans.
 - **Ask** an assistant that runs on this computer after one model download.
@@ -31,7 +32,7 @@ Press Ctrl+? in the app for its keyboard shortcuts.
 ## Work on it
 
 ```sh
-sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-shumate-1.0 gir1.2-soup-3.0 libglib2.0-dev-bin
+sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-shumate-1.0 gir1.2-soup-3.0 gir1.2-gstreamer-1.0 gstreamer1.0-plugins-good libglib2.0-dev-bin
 cd linux
 gzip -dc -S .dat ../app/src/main/assets/bible.dat > data/bible.db
 glib-compile-schemas data
@@ -47,6 +48,7 @@ flatpak-builder --user --install --install-deps-from=flathub --force-clean build
 | `kjv_bible/bible.py` | Everything read from the database |
 | `kjv_bible/user.py`, `plans.py` | What the reader saves |
 | `kjv_bible/window.py`, `reader.py`, `study.py` | The window, the text and the study pane |
+| `kjv_bible/narrator.py`, `listen.py` | The audio Bible and its player |
 | `kjv_bible/library.py`, `studies.py`, `timeline.py`, `atlas.py`, `ask.py` | The other pages |
 | `kjv_bible/assistant.py`, `ai_worker.py` | The assistant; the model runs in its own process |
 | `kjv_bible/desktop_search.py` | GNOME and KDE search |

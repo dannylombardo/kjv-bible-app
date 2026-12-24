@@ -243,6 +243,7 @@ class Application(Adw.Application):
         d.add_legal_section("Bible data", None, Gtk.License.CUSTOM, GLib.markup_escape_text(self.bible.attribution))
         d.add_legal_section("Map", None, Gtk.License.CUSTOM, "© OpenStreetMap contributors, © OpenMapTiles, tiles by OpenFreeMap.\nOffline map: Natural Earth, public domain.")
         d.add_legal_section("Typefaces", "Literata, Lora, EB Garamond, Crimson Pro, IM FELL English, Texturina, Inter, Nunito and Atkinson Hyperlegible", Gtk.License.CUSTOM, "SIL Open Font License 1.1")
+        d.add_legal_section("Audio Bible", None, Gtk.License.CUSTOM, "Chapters read by the voices Heart, Michael and George of the Kokoro speech model (Apache 2.0).")
         d.add_legal_section("Study assistant", None, Gtk.License.CUSTOM, "LiteRT-LM by Google, Apache License 2.0")
         d.present(self.window)
 

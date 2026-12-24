@@ -51,6 +51,7 @@ fun AboutScreen() {
             Credit("Webster's 1828 dictionary", "Noah Webster's American Dictionary of the English Language (1828), public domain. Parsed edition from github.com/kayson-argyle/websters_1828.")
             Credit("Study assistant", "Google LiteRT-LM (Apache 2.0) running Qwen models by Alibaba (Apache 2.0), downloaded from Hugging Face.")
             Credit("Place locations", "Based on OpenBible.info geocoding, via STEPBible TIPNR (CC BY 4.0).")
+            Credit("Audio", "Chapters read by the voices Heart, Michael and George of the Kokoro speech model (Apache 2.0).")
             Credit("Map tiles", "OpenFreeMap vector maps, © OpenMapTiles, © OpenStreetMap contributors. Drawn with MapLibre Native (BSD 2-Clause).")
             Credit(
                 "Fonts",

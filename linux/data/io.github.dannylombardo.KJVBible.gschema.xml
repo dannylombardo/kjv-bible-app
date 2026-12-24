@@ -31,6 +31,9 @@
     <key name="italics" type="b"><default>true</default><summary>Italicize words the translators supplied</summary></key>
     <key name="strongs" type="b"><default>false</default><summary>Show Strong's numbers in the text</summary></key>
 
+    <key name="audio-voice" type="s"><choices><choice value="heart"/><choice value="michael"/><choice value="george"/></choices><default>'heart'</default><summary>Who reads aloud</summary></key>
+    <key name="audio-speed" type="d"><range min="0.5" max="2"/><default>1</default><summary>How fast chapters are read aloud</summary></key>
+
     <key name="compare-version" type="i"><default>1</default></key>
     <key name="assistant-model" type="s"><default>''</default></key>
     <key name="assistant-gpu" type="b"><default>false</default></key>

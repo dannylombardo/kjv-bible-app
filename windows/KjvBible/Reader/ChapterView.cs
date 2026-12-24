@@ -57,6 +57,7 @@ public sealed partial class ChapterView : UserControl
     private int _loading;
     private int _anchor;
     private int _flashVerse;
+    private int _reading;
     private Point _pressed;
     private Point _pointer;
 
@@ -138,9 +139,13 @@ public sealed partial class ChapterView : UserControl
     /// <summary>The handle is as much of the bar as the window shows of the chapter.</summary>
     private void UpdateBar()
     {
+        if (_bar.ViewportSize != _scroll.ViewportHeight)
+        {
+            _bar.ViewportSize = _bar.LargeChange = _scroll.ViewportHeight;
+            _bar.Maximum = 0; // the bar sizes its handle again only when its range changes
+        }
         // With nothing to scroll the bar would hide its handle, instead of letting it fill the bar.
         _bar.Maximum = Math.Max(_scroll.ScrollableHeight, 1);
-        _bar.ViewportSize = _bar.LargeChange = _scroll.ViewportHeight;
         _bar.Value = _scroll.VerticalOffset;
     }
 
@@ -386,6 +391,7 @@ public sealed partial class ChapterView : UserControl
         foreach (var group in _ranges.Keys.Where(App.User.Highlights.ContainsKey).GroupBy(v => App.User.Highlights[v].Color))
             Shade(group, HighlightColors.Get(group.Key, (byte)(dark ? 0x52 : 0x80)));
         Shade(Selection.Where(_ranges.ContainsKey), Color.FromArgb((byte)(dark ? 0x55 : 0x33), accent.R, accent.G, accent.B));
+        if (_ranges.ContainsKey(_reading) && !Selection.Contains(_reading)) Shade([_reading], Color.FromArgb((byte)(dark ? 0x38 : 0x20), accent.R, accent.G, accent.B));
         if (_ranges.ContainsKey(_flashVerse)) Shade([_flashVerse], Color.FromArgb(0x66, accent.R, accent.G, accent.B));
     }
 
@@ -536,6 +542,28 @@ public sealed partial class ChapterView : UserControl
         ScrollTo(verse);
         SelectionChanged?.Invoke();
     }
+
+    /// <summary>Marks the verse being read aloud and keeps it in sight, unless the user has scrolled away from it.</summary>
+    public void ReadAlong(int verse)
+    {
+        if (verse == _reading) return;
+        var before = _reading;
+        _reading = verse;
+        Paint();
+        if (verse > 0 && _ranges.ContainsKey(verse) && (!_ranges.ContainsKey(before) || InSight(before, false)) && !InSight(verse, true)) ScrollTo(verse);
+    }
+
+    private bool InSight(int verse, bool whole)
+    {
+        var pieces = _pieces.Where(p => p.VerseId == verse).ToList();
+        if (pieces.Count == 0) return false;
+        var shift = _text.TransformToVisual(_scroll).TransformPoint(default).Y;
+        var top = pieces[0].Run.ContentStart.GetCharacterRect(LogicalDirection.Forward).Top + shift;
+        var bottom = pieces[^1].Run.ContentEnd.GetCharacterRect(LogicalDirection.Backward).Bottom + shift;
+        return whole ? top >= 0 && bottom <= _scroll.ViewportHeight : bottom > 0 && top < _scroll.ViewportHeight;
+    }
+
+    internal int ReadingVerse => _reading;
 
     private void ScrollTo(int verse, bool onlyIfHidden = false)
     {

@@ -188,4 +188,30 @@ final class CoreTests: XCTestCase {
         XCTAssertTrue(prompt.contains("How modern versions differ") && prompt.contains("through his blood"))
         XCTAssertEqual(parseSimpleHTML("a <b>b</b> 1 < 2").map(\.text).joined(), "a b 1 < 2")
     }
+
+    /// What was downloaded earlier plays without a connection.
+    func testRecordings() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("kjv-audio-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let mine = root.appendingPathComponent("heart")
+        try FileManager.default.createDirectory(at: mine, withIntermediateDirectories: true)
+        try Data(#"{"voice":"x","chapters":{"43-3":{"bytes":5,"seconds":12.5,"verses":[1.5,4,9.25]},"43-4":{"bytes":9,"seconds":3,"verses":[1]}}}"#.utf8)
+            .write(to: mine.appendingPathComponent("nt.json"))
+        try Data([1, 2, 3, 4, 5]).write(to: mine.appendingPathComponent("43-003.mp3"))
+
+        let library = AudioLibrary(folder: root, home: "http://127.0.0.1:1")
+        let (chapters, reached) = await library.chapters(.heart)
+        XCTAssertFalse(reached)
+        let john = try XCTUnwrap(chapters[ChapterRef(43, 3)])
+        XCTAssertEqual([0, 3.9, 4, 12].map(john.verse(at:)), [1, 1, 2, 3])
+        XCTAssertEqual([1, 2, 3].map(john.start(of:)), [0, 4, 9.25])
+        let file = try await library.fetch(.heart, john)
+        XCTAssertEqual(file.lastPathComponent, "43-003.mp3")
+        do {
+            _ = try await library.fetch(.heart, XCTUnwrap(chapters[ChapterRef(43, 4)]))
+            XCTFail("John 4 isn't here and can't be downloaded")
+        } catch is URLError {}
+        let none = await library.chapters(.george)
+        XCTAssertTrue(none.chapters.isEmpty)
+    }
 }
