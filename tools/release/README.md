@@ -22,6 +22,12 @@ The apps carry all three voices inside, about 1.7 GB, which is too much for the 
 
 `KJV_AUDIO` works with every build here. Without it, an app builds and runs but says that it came without the recordings, so set it for anything people will install. The Mac and iPhone take recordings packed with `--apple`, passed to xcodebuild as `KJV_AUDIO=<folder>`. A finished app must stay under 2 GB, the most that a GitHub release takes in one file.
 
+GitHub's builds take the packed recordings from the repository's private `audio` release, through `tools/release/get-audio.sh`. A build on `main` stops at once when they are missing or incomplete, so nothing is published without voices; pull requests build without them. To put them there, from a computer with a signed-in GitHub CLI:
+
+    tar -cf kjv-audio-webm.tar -C packed audio
+    tar -cf kjv-audio-apple.tar -C packed-apple audio
+    gh release create audio --prerelease --title "Recordings for the builds" --notes "Not an app: the builds take their voices from here." kjv-audio-webm.tar kjv-audio-apple.tar
+
 ## Publishing
 
 The Mac and iPhone workflows publish by themselves when their app changes on `main`. For the others, merge everything that is ready first, then start the workflow of each app that changed, once, on `main`: "Android build", "Linux build" or "Windows app". Each takes a few minutes of the allowance. A Claude cloud session may start workflows but not change the release page, so it can't publish its own files:

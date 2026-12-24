@@ -33,6 +33,15 @@ jobs:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-android-all-14
 
+      # Before anything slow, so a build that would have no voices stops here. Only main's builds are published.
+      - name: Recordings
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tools/release/get-audio.sh webm "$RUNNER_TEMP/voices"
+          echo "KJV_AUDIO=$RUNNER_TEMP/voices" >> "$GITHUB_ENV"
+
       - name: Launch test and release APK
         run: |
           export BUILD_NUMBER="$(tools/release/build-number.sh)"

@@ -55,6 +55,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Before anything slow, so a build that would have no voices stops here. Only main's builds are published.
+      - name: Recordings
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ../tools/release/get-audio.sh apple "$RUNNER_TEMP/voices"
+          echo "KJV_AUDIO=$RUNNER_TEMP/voices" >> "$GITHUB_ENV"
+
       - name: Generate the Xcode project
         run: |
           xcodebuild -version
@@ -65,7 +74,7 @@ jobs:
         run: |
           xcodebuild -project KJVBible.xcodeproj -scheme KJVBible -configuration Release \
             -destination 'generic/platform=macOS' -derivedDataPath build/xcode \
-            MARKETING_VERSION=$VERSION CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            MARKETING_VERSION=$VERSION CURRENT_PROJECT_VERSION=${{ github.run_number }} KJV_AUDIO="${KJV_AUDIO:-}" \
             build > build/build.log 2>&1 || { grep -E 'error:|Undefined|ld:' build/build.log | sort -u | head -80; tail -15 build/build.log; exit 1; }
           grep -E 'mac/App/.*warning:' build/build.log | sort -u | head -30 || true
           mkdir -p build/out
