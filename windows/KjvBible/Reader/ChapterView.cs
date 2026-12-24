@@ -27,7 +27,12 @@ public sealed partial class ChapterView : UserControl
 
     private enum MarkKind { Note, Place }
 
-    private readonly ScrollViewer _scroll = new() { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, IsTabStop = true, UseSystemFocusVisuals = false };
+    private readonly ScrollViewer _scroll = new() { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, IsTabStop = true, UseSystemFocusVisuals = false };
+    /// <summary>The scroll viewer's own bar fades away. This one stays, because its length tells how long the chapter is.</summary>
+    private readonly ScrollBar _bar = new()
+    {
+        Orientation = Orientation.Vertical, IndicatorMode = ScrollingIndicatorMode.MouseIndicator, HorizontalAlignment = HorizontalAlignment.Right, SmallChange = 48,
+    };
     private readonly RichTextBlock _text = new() { IsTextSelectionEnabled = true, TextWrapping = TextWrapping.Wrap };
     private readonly StackPanel _header = new() { HorizontalAlignment = HorizontalAlignment.Center, Spacing = 2 };
     private readonly Grid _footer = new() { Margin = new Thickness(0, 36, 0, 0) };
@@ -68,7 +73,7 @@ public sealed partial class ChapterView : UserControl
         _column.Children.Add(_text);
         _column.Children.Add(_footer);
         _scroll.Content = new Border { Child = _column, Padding = new Thickness(32, 24, 32, 72) };
-        Content = new Grid { Children = { _scroll, _card } };
+        Content = new Grid { Children = { _scroll, _bar, _card } };
         AutomationProperties.SetName(_text, "Chapter text");
 
         _hover = DispatcherQueue.CreateTimer();
@@ -97,6 +102,10 @@ public sealed partial class ChapterView : UserControl
         };
         _text.PointerExited += (_, _) => HideWordCard();
         _scroll.ViewChanging += (_, _) => HideWordCard();
+        _scroll.ViewChanged += (_, _) => UpdateBar();
+        _scroll.SizeChanged += (_, _) => UpdateBar();
+        ((FrameworkElement)_scroll.Content).SizeChanged += (_, _) => UpdateBar();
+        _bar.Scroll += (_, e) => _scroll.ChangeView(null, e.NewValue, null, disableAnimation: true);
         _text.ContextFlyout = null;
         _text.SelectionFlyout = null;
         _text.ContextMenuOpening += (_, e) =>
@@ -120,6 +129,14 @@ public sealed partial class ChapterView : UserControl
         KeyDown += OnKey;
         ActualThemeChanged += (_, _) => Render();
         Unloaded += (_, _) => HideWordCard();
+    }
+
+    /// <summary>The handle is as much of the bar as the window shows of the chapter.</summary>
+    private void UpdateBar()
+    {
+        _bar.Maximum = _scroll.ScrollableHeight;
+        _bar.ViewportSize = _bar.LargeChange = _scroll.ViewportHeight;
+        _bar.Value = _scroll.VerticalOffset;
     }
 
     // ------------------------------------------------------------ Loading
