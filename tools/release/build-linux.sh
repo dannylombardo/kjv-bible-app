@@ -54,7 +54,9 @@ END
   flatpak build-bundle build/repo ../dist/kjv-bible-linux.flatpak io.github.dannylombardo.KJVBible \
     --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo
   # Running it needs a system message bus and a runtime folder, which a cloud session doesn't have by itself.
-  [ -S /run/dbus/system_bus_socket ] || { mkdir -p /run/dbus && dbus-daemon --system --fork; }
+  # The socket file can outlive its bus, so ask the bus itself.
+  dbus-send --system --print-reply --dest=org.freedesktop.DBus / org.freedesktop.DBus.GetId > /dev/null 2>&1 ||
+    { mkdir -p /run/dbus && rm -f /run/dbus/pid && dbus-daemon --system --fork; }
   [ -n "${XDG_RUNTIME_DIR:-}" ] || { XDG_RUNTIME_DIR="$(mktemp -d)"; export XDG_RUNTIME_DIR; }
   test "$(dbus-run-session -- flatpak run --user io.github.dannylombardo.KJVBible -p john 11:35 | tail -1)" = "35  Jesus wept."
 fi
