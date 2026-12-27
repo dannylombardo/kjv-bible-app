@@ -23,19 +23,11 @@ android {
 
     signingConfigs {
         create("release") {
-            val ks = System.getenv("SIGNING_KEYSTORE_PATH")
-            if (ks != null && file(ks).exists()) {
-                storeFile = file(ks)
-                storePassword = System.getenv("SIGNING_STORE_PASSWORD")
-                keyAlias = System.getenv("SIGNING_KEY_ALIAS")
-                keyPassword = System.getenv("SIGNING_KEY_PASSWORD")
-            } else {
-                // Shared sideload key (committed on purpose) so every CI build updates in place.
-                storeFile = rootProject.file("keystore/sideload.keystore")
-                storePassword = "android"
-                keyAlias = "sideload"
-                keyPassword = "android"
-            }
+            // The public key of test builds; tools/release/sign-android.sh gives published ones the private key.
+            storeFile = rootProject.file("keystore/sideload.keystore")
+            storePassword = "android"
+            keyAlias = "sideload"
+            keyPassword = "android"
         }
     }
 

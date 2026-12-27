@@ -69,4 +69,4 @@ python3 tools/build_db.py --kjv /tmp/KJV.json --step /tmp/step --kjv-tags /tmp/k
 
 ## Signing
 
-Release builds are signed with `keystore/sideload.keystore` (password `android`), committed on purpose so every CI build can update the installed app. It's fine for personal sideloading. Before publishing to the Play Store, switch to a private key by setting `SIGNING_KEYSTORE_PATH`, `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS` and `SIGNING_KEY_PASSWORD`.
+Gradle signs with `keystore/sideload.keystore` (password `android`), which is in this repository and therefore public. Published builds are then signed with a private key by `tools/release/sign-android.sh`, which GitHub's Android build does on `main` with the secrets `SIGNING_KEYSTORE` and `SIGNING_PASSWORD`. `keystore/lineage` ties the two keys together, so Android 9 and later install the app as an update to one signed with the old key. Losing the private key means that installed apps can't be updated any more.
