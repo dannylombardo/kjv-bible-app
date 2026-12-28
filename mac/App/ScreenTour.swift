@@ -143,6 +143,7 @@ enum ScreenTour {
         try? Data(list.utf8).write(to: folder.appending(path: "index.json"))
         let n = w.app.narrator
         w.go(.read(43003000))
+        try? await Task.sleep(for: .seconds(1))  // the page settles at the top first, so that the picture shows it following
         n.setSpeed(1.5)
         n.play(ChapterRef(43, 3), verse: 16)
         try? await Task.sleep(for: .seconds(3))
