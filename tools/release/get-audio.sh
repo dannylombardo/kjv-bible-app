@@ -1,6 +1,6 @@
 #!/bin/bash
 # Downloads the packed recordings for a build on GitHub's machines: too big for the repository, they are kept on the
-# private `audio` release as kjv-audio-webm.tar (Android, Linux, Windows) and kjv-audio-apple.tar (Mac, iPhone).
+# `audio` release as kjv-audio-webm.tar (Android, Linux, Windows) and kjv-audio-apple.tar (Mac, iPhone).
 # Each holds the audio/ folder made by tools/pack_audio.py:  tar -cf kjv-audio-webm.tar -C packed audio
 # Usage: get-audio.sh webm|apple <folder>     Then build with KJV_AUDIO=<folder>.
 # Fails unless every chapter of all three voices is there, so nothing is published without them.

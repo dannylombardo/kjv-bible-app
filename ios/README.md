@@ -4,7 +4,7 @@ The same app as the Android version: the reader, Hebrew and Greek interlinear, S
 
 ## Install
 
-Apple only lets an app onto an iPhone if it is signed with an Apple ID, so `kjv-bible.ipa` can't simply be tapped like the Android APK. Download it from the `latest` release (sign in to GitHub first, the repo is private):
+Apple only lets an app onto an iPhone if it is signed with an Apple ID, so `kjv-bible.ipa` can't simply be tapped like the Android APK. Download it from the `latest` release:
 
 https://github.com/dannylombardo/kjv-bible-app/releases/latest/download/kjv-bible.ipa
 

@@ -5,7 +5,7 @@ mouse, a keyboard and a large screen. Windows 10 (2004) or later, 64-bit.
 
 ## Install
 
-From the [latest release](https://github.com/dannylombardo/kjv-bible-app/releases/latest) (sign in to GitHub first):
+From the [latest release](https://github.com/dannylombardo/kjv-bible-app/releases/latest):
 
 - `kjv-bible-windows-setup.exe` installs it for your account, without an administrator. It offers to remove the earlier
   desktop version. Bookmarks, highlights, notes, plans and settings carry over.

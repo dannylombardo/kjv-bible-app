@@ -4,7 +4,7 @@ The same app as the Android version, for computers: the reader (verse or paragra
 
 ## Install
 
-Sign in to GitHub first (the repo is private), then download from the `latest` release:
+Download from the `latest` release:
 
 **Windows** has its own app, in [`windows/`](../windows/README.md).
 

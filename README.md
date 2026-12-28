@@ -4,12 +4,12 @@ An offline King James Bible with the Hebrew and Greek underneath it, an interact
 
 ## Install on your phone
 
-1. On your phone (signed in to GitHub, since the repo is private), open
+1. On your phone, open
    https://github.com/dannylombardo/kjv-bible-app/releases/latest/download/kjv-bible.apk
 2. Open the file. If Android asks, allow your browser to "install unknown apps".
 3. Newer releases install over the old one and keep your bookmarks and highlights.
 
-That link always gets the newest published build. [tools/release/README.md](tools/release/README.md) says how each app is built and published, mostly without GitHub's build machines.
+That link always gets the newest published build. [tools/release/README.md](tools/release/README.md) says how each app is built and published.
 
 ## Install on iPhone or iPad
 
