@@ -1,8 +1,7 @@
 name: Linux build
 
 # Builds and publishes the Linux app, started by hand: a .deb for Ubuntu, Debian and Mint, and a Flatpak for everything
-# else. Normally tools/release/build-linux.sh does this without GitHub, whose free minutes are kept for the Mac and
-# iPhone apps.
+# else. tools/release/build-linux.sh does the same on any Ubuntu 24.04 computer.
 on:
   workflow_dispatch:
 

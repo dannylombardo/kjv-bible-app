@@ -1,8 +1,8 @@
 name: Windows app
 
 # Builds and publishes the Windows app in windows/ (C#, WinUI 3), started by hand: tests, installer, portable zip, and a
-# self test that opens every page. Normally windows/build.ps1 does this on a Windows computer without GitHub, whose
-# free minutes are kept for the Mac and iPhone apps.
+# self test that opens every page. GitHub's Windows computers have no sound output, so the self test's read-aloud checks
+# fail here. Build with windows/build.ps1 on a computer that has one, and publish with tools/release/publish.sh.
 on:
   workflow_dispatch:
     inputs:
@@ -111,7 +111,7 @@ jobs:
           Start-Sleep 3
           if (Test-Path "$folder\KJV Bible.exe") { throw 'Uninstalling left the app behind.' }
 
-      # For trying a branch out. Artifact storage is small on a private repository, so it is kept briefly and may be refused.
+      # For trying a branch out. Artifact storage is small, so it is kept briefly and may be refused.
       - uses: actions/upload-artifact@v4
         continue-on-error: true
         with:

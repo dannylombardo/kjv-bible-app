@@ -4,7 +4,7 @@ A Mac app in SwiftUI and AppKit, for macOS 14 or later on Apple silicon and Inte
 
 ## Installing
 
-Download [kjv-bible-mac.dmg](https://github.com/dannylombardo/kjv-bible-app/releases/latest/download/kjv-bible-mac.dmg) (sign in to GitHub first), open it, and drag KJV Bible to Applications.
+Download [kjv-bible-mac.dmg](https://github.com/dannylombardo/kjv-bible-app/releases/latest/download/kjv-bible-mac.dmg), open it, and drag KJV Bible to Applications.
 
 The app isn't signed with a paid Apple developer account, so macOS stops it the first time. Open it once, then go to System Settings > Privacy & Security, scroll down, and click Open Anyway.
 

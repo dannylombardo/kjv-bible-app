@@ -1,7 +1,7 @@
 name: Android build
 
-# Builds and publishes the Android app, started by hand. Normally tools/release/build-android.sh tests and builds it
-# without GitHub, whose free minutes are kept for the Mac and iPhone apps.
+# Builds and publishes the Android app, started by hand. Published builds come from here, because the private
+# signing key is one of this repository's secrets. tools/release/build-android.sh tests and builds the app elsewhere.
 on:
   workflow_dispatch:
 
