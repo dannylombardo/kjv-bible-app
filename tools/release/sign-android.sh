@@ -17,8 +17,8 @@ trap 'rm -rf "$tmp"' EXIT
   --ks "$root/keystore/sideload.keystore" --ks-key-alias sideload --ks-pass pass:android \
   --next-signer --ks "$tmp/key.p12" --ks-key-alias kjv --ks-pass env:SIGNING_PASSWORD "$apk"
 rm -f "$apk.idsig"
-# The newest certificate must be the one the lineage ends with, not the public key's.
+# Only the app's own private key counts.
 "$apksigner" verify --print-certs "$apk" > "$tmp/certs"
 signer="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$tmp/certs")"
 echo "Signed with $signer"
-[ -n "$signer" ] && [ "$signer" != 09e859e7c787e5fadf66a893070c12053805d4a0c86597065d963b6c41d5688f ]
+[ "$signer" = 566b617b00749eb06700ced977872982b4cdde990f08ce4526e2a6943db9c6a2 ]
