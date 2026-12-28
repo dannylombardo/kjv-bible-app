@@ -27,7 +27,7 @@ jobs:
   build:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: macos-latest
-    timeout-minutes: 60
+    timeout-minutes: 120  # usually 20, but some of GitHub's machines are three times as slow
     env:
       # LiteRT-LM keeps prebuilt files for other systems in Git LFS; the app doesn't need them.
       GIT_LFS_SKIP_SMUDGE: 1
@@ -98,6 +98,9 @@ jobs:
       - name: Build for iPhone and iPad
         if: always() && (steps.simulator.outcome == 'success' || github.ref == 'refs/heads/main')
         run: |
+          # The release build needs most of the machine's 7 GB of memory.
+          xcrun simctl shutdown all || true
+          ./gradlew --stop > /dev/null
           mkdir -p build
           xcodebuild -project KjvBible.xcodeproj -scheme KjvBible -configuration Release \
             -destination 'generic/platform=iOS' -derivedDataPath build/xcode \
