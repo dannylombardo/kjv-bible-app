@@ -188,4 +188,23 @@ final class CoreTests: XCTestCase {
         XCTAssertTrue(prompt.contains("How modern versions differ") && prompt.contains("through his blood"))
         XCTAssertEqual(parseSimpleHTML("a <b>b</b> 1 < 2").map(\.text).joined(), "a b 1 < 2")
     }
+
+    /// The recordings that come with the app.
+    func testRecordings() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("kjv-audio-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let mine = root.appendingPathComponent("heart")
+        try FileManager.default.createDirectory(at: mine, withIntermediateDirectories: true)
+        try Data(#"{"chapters":{"43-3":{"seconds":12.5,"verses":[1.5,4,9.25]},"43-4":{"seconds":3,"verses":[1]}}}"#.utf8)
+            .write(to: mine.appendingPathComponent("index.json"))
+
+        let library = AudioLibrary(folder: root)
+        let chapters = library.chapters(.heart)
+        XCTAssertEqual(chapters.count, 2)
+        let john = try XCTUnwrap(chapters[ChapterRef(43, 3)])
+        XCTAssertEqual([0, 3.9, 4, 12].map(john.verse(at:)), [1, 1, 2, 3])
+        XCTAssertEqual([1, 2, 3].map(john.start(of:)), [0, 4, 9.25])
+        XCTAssertEqual(library.file(.heart, john), mine.appendingPathComponent("43-003.caf"))
+        XCTAssertTrue(library.chapters(.george).isEmpty)
+    }
 }

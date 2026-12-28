@@ -25,6 +25,8 @@
 .kjv-floating { border-radius: 99px; padding: 6px 8px; background: @popover_bg_color; color: @popover_fg_color;
   box-shadow: 0 1px 3px alpha(black, 0.25), 0 4px 18px alpha(black, 0.18); }
 
+.listen-bar { padding: 6px 12px; border-top: 1px solid alpha(currentColor, 0.12); }
+
 .palette { padding: 0; border-radius: 12px; min-width: 76px; min-height: 58px; border: 1px solid alpha(currentColor, 0.15); }
 .palette:checked { box-shadow: 0 0 0 3px @accent_bg_color; }
 

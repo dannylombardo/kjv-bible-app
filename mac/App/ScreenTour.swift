@@ -10,6 +10,7 @@ enum ScreenTour {
     static func begin(_ window: WindowModel) {
         guard !begun, let path = ProcessInfo.processInfo.environment["KJV_TOUR"] else { return }
         begun = true
+        setenv("KJV_AUDIO", "http://127.0.0.1:1", 1)  // so that the tour hears only its own silent chapter
         Task { await run(window, URL(fileURLWithPath: path, isDirectory: true)) }
     }
 
@@ -56,6 +57,7 @@ enum ScreenTour {
         await shot("03-verse")
         w.inspect(.original)
         await shot("04-original")
+        await listening(w) { await shot("04-listening", wait: 0.1) }
         w.go(.read(1001001))
         await shot("05-hebrew")
         w.inspect(.references)
@@ -128,6 +130,28 @@ enum ScreenTour {
     }
 
     private static func expect(_ ok: Bool, _ what: String) { if !ok { fail(what) } }
+
+    /// Reads a silent John 3 with a verse every 8 seconds, in place of the app's own recordings.
+    private static func listening(_ w: WindowModel, shot: () async -> Void) async {
+        let folder = w.app.folder.appending(path: "audio/heart", directoryHint: .isDirectory)
+        let verses = (0..<36).map { String($0 * 8 + 2) }.joined(separator: ",")
+        let list = #"{"chapters":{"43-3":{"seconds":298,"verses":[\#(verses)]}}}"#
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        if let silence = Bundle.main.url(forResource: "silence", withExtension: "caf") {
+            try? FileManager.default.copyItem(at: silence, to: folder.appending(path: "43-003.caf"))
+        }
+        try? Data(list.utf8).write(to: folder.appending(path: "index.json"))
+        let n = w.app.narrator
+        w.go(.read(43003000))
+        try? await Task.sleep(for: .seconds(1))  // the page settles at the top first, so that the picture shows it following
+        n.setSpeed(1.5)
+        n.play(ChapterRef(43, 3), verse: 16)
+        try? await Task.sleep(for: .seconds(3))
+        expect(n.state == .playing && n.verse == 16 && n.time > 122.5, "Verse 16 is read aloud (\(n.state), \(n.time), \(n.problem))")
+        await shot()
+        n.setSpeed(1)
+        n.stop()
+    }
 
     /// The parts pictures can't show.
     private static func checks(_ w: WindowModel) {

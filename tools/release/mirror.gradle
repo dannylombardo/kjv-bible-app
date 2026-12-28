@@ -1,0 +1,17 @@
+// Google's copy of Maven Central: the original refuses downloads (HTTP 429) from shared cloud addresses.
+def mirror = 'https://maven-central.storage-download.googleapis.com/maven2'
+def useMirror = { repos ->
+    repos.all { repo ->
+        if (repo instanceof MavenArtifactRepository && repo.url.toString().contains('repo.maven.apache.org')) repo.url = uri(mirror)
+    }
+}
+beforeSettings { settings ->
+    useMirror(settings.pluginManagement.repositories)
+    settings.dependencyResolutionManagement { useMirror(repositories) }
+}
+allprojects {
+    useMirror(buildscript.repositories)
+    useMirror(repositories)
+    // Robolectric fetches its Android system image by itself while the tests run.
+    tasks.withType(Test).configureEach { systemProperty 'robolectric.dependency.repo.url', mirror }
+}

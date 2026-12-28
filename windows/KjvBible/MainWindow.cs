@@ -297,6 +297,7 @@ public sealed partial class MainWindow : Window
         Reading(VirtualKey.D, ctrl, r => r.Active.ToggleBookmark());
         Reading(VirtualKey.N, ctrl, r => r.Active.AddNote());
         Reading(VirtualKey.C, ctrl | shift, r => r.Active.CopyVerses());
+        Reading(VirtualKey.L, ctrl, r => r.Active.Listen());
         Reading(VirtualKey.F9, VirtualKeyModifiers.None, r => r.Active.ToggleStudyPane());
         foreach (var plus in new[] { VirtualKey.Add, (VirtualKey)187 }) Key(plus, ctrl, () => ReaderView.Zoom(1));
         foreach (var minus in new[] { VirtualKey.Subtract, (VirtualKey)189 }) Key(minus, ctrl, () => ReaderView.Zoom(-1));

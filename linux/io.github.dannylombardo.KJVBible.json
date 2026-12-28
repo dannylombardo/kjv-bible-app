@@ -9,6 +9,7 @@
         "--socket=fallback-x11",
         "--socket=wayland",
         "--device=dri",
+        "--socket=pulseaudio",
         "--share=network",
         "--filesystem=~/.local/share/KJV Bible:ro"
     ],

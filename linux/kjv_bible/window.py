@@ -8,6 +8,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
 from . import APP_NAME, ui
 from .bible import Reference, book_of, chapter_of, verse_of, vid
+from .narrator import Narrator
 
 log = logging.getLogger(__name__)
 
@@ -68,6 +69,7 @@ class Window(Adw.ApplicationWindow):
         self.narrow = False
 
         self._actions()
+        self.narrator = Narrator(self.bible, self.settings)
         self.reader = self.page("reader")
         self.connect("close-request", self._closing)
         back = Gtk.GestureClick(button=8, propagation_phase=Gtk.PropagationPhase.CAPTURE)
@@ -203,6 +205,7 @@ class Window(Adw.ApplicationWindow):
         add("smaller", lambda: self._size(-1), "<Control>minus", "<Control>KP_Subtract")
         add("reset-size", lambda: self.settings.reset("font-size"), "<Control>0")
         add("strongs", lambda: self.settings.set_boolean("strongs", not self.settings.get_boolean("strongs")), "<Control><Shift>s")
+        add("listen", self._listen, "<Control><Shift>l")
         add("shortcuts", self._shortcuts, "<Control>question")
         for i, key in enumerate(["today", "reader", "saved", "notes", "plans", "concordance", "timeline", "atlas", "ask"]):
             add(f"page-{key}", lambda key=key: self.go(key), f"<Alt>{i + 1}")
@@ -249,6 +252,10 @@ class Window(Adw.ApplicationWindow):
         else:
             self.go("reader")
 
+    def _listen(self):
+        self.go("reader")
+        self.reader.listen()
+
     def _print(self):
         from .printing import print_chapter
 
@@ -261,7 +268,7 @@ class Window(Adw.ApplicationWindow):
 
         groups = {
             "Reading": [("Left Right", "Previous or next chapter"), ("space", "Next page"), ("<Shift>Up <Shift>Down", "Move the verse selection"), ("Escape", "Clear the selection"),
-                        ("<Control>c", "Copy the selected verses"), ("<Control>d", "Bookmark"), ("<Control>n", "Write a note"), ("<Control>plus <Control>minus", "Text size"), ("<Control><Shift>s", "Strong’s numbers")],
+                        ("<Control><Shift>l", "Listen, or pause"), ("<Control>c", "Copy the selected verses"), ("<Control>d", "Bookmark"), ("<Control>n", "Write a note"), ("<Control>plus <Control>minus", "Text size"), ("<Control><Shift>s", "Strong’s numbers")],
             "Finding": [("<Control>l", "Go to a verse"), ("<Control>f", "Search"), ("<Alt>Left", "Back")],
             "Window": [("<Control>t", "New tab"), ("<Control>w", "Close tab"), ("<Control>Tab", "Next tab"), ("F9", "Study pane"), ("F11", "Full screen"), ("<Control>p", "Print"), ("<Control>comma", "Preferences")],
         }
@@ -282,6 +289,7 @@ class Window(Adw.ApplicationWindow):
         if "notes" in self.pages:
             self.pages["notes"].save()
         self.assistant.stop()
+        self.narrator.stop()
         return False
 
 

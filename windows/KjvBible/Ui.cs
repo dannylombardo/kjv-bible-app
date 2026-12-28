@@ -20,7 +20,7 @@ public static class Glyph
         Globe = "\uE909", Pin = "\uE707", Route = "\uE7AD", Ask = "\uE8BD", Settings = "\uE713", Copy = "\uE8C8", Share = "\uE72D",
         Highlight = "\uE7E6", Previous = "\uE76B", Next = "\uE76C", Pane = "\uE90D", Font = "\uE8D2", Paragraph = "\uE8E4", Numbers = "\uE8C1",
         Add = "\uE710", Delete = "\uE74D", Check = "\uE73E", More = "\uE712", NewWindow = "\uE8A7", ZoomIn = "\uE8A3", ZoomOut = "\uE71F",
-        Play = "\uE768", Pause = "\uE769", Stop = "\uE71A", Send = "\uE724", Download = "\uE896", Link = "\uE71B", Sun = "\uE706",
+        Play = "\uE768", Pause = "\uE769", Listen = "\uE7F6", PreviousTrack = "\uE892", NextTrack = "\uE893", Refresh = "\uE72C", Stop = "\uE71A", Send = "\uE724", Download = "\uE896", Link = "\uE71B", Sun = "\uE706",
         List = "\uE8FD", Clear = "\uE894", FullScreen = "\uE740", Dot = "\uF136";
 }
 

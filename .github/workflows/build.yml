@@ -1,9 +1,8 @@
 name: Android build
 
+# Builds and publishes the Android app, started by hand. Normally tools/release/build-android.sh tests and builds it
+# without GitHub, whose free minutes are kept for the Mac and iPhone apps.
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -18,6 +17,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # the build number is the number of commits
 
       - uses: actions/setup-java@v4
         with:
@@ -32,37 +33,27 @@ jobs:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-android-all-14
 
-      - name: LiteRT-LM versions on Google Maven
-        run: |
-          for a in com/google/ai/edge/litertlm/litertlm-android com/android/tools/r8 com/android/tools/build/gradle; do
-            echo "$a: $(curl -s https://dl.google.com/android/maven2/$a/maven-metadata.xml | grep -o '<version>[^<]*</version>' | sed 's/<[^>]*>//g' | grep -v -- '-dev' | tail -12 | tr '\n' ' ')"
-          done
-
-      - name: Launch test and release APK
-        run: ./gradlew --no-daemon testDebugUnitTest assembleRelease
-
-      # To try a pull request's build. Only a convenience, and kept briefly: stored artifacts count toward the
-      # account's storage quota, and a full quota must not fail the build. (Release files don't count.)
-      - name: Upload APK
-        if: github.event_name == 'pull_request'
-        continue-on-error: true
-        uses: actions/upload-artifact@v4
-        with:
-          name: kjv-bible-apk
-          path: app/build/outputs/apk/release/*.apk
-          retention-days: 3
-
-      # Each main build replaces the "latest" release, so this link always serves the newest APK:
-      # https://github.com/dannylombardo/kjv-bible-app/releases/latest/download/kjv-bible.apk
-      - name: Publish APK to latest release
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+      # Before anything slow, so a build that would have no voices stops here. Only main's builds are published.
+      - name: Recordings
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/release/app-release.apk kjv-bible.apk
-          gh release delete latest --yes --cleanup-tag || true
-          gh release create latest kjv-bible.apk \
-            --title "KJV Bible (latest build)" \
-            --notes "Build ${{ github.run_number }} from ${GITHUB_SHA::7}. On your phone, tap kjv-bible.apk below to download it, then open it to install or update." \
-            --target "$GITHUB_SHA" \
-            --latest
+          tools/release/get-audio.sh webm "$RUNNER_TEMP/voices"
+          echo "KJV_AUDIO=$RUNNER_TEMP/voices" >> "$GITHUB_ENV"
+
+      - name: Launch test and release APK
+        run: |
+          export BUILD_NUMBER="$(tools/release/build-number.sh)"
+          ./gradlew --no-daemon testDebugUnitTest assembleRelease
+
+      - name: Sign and publish
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/kjv-bible.apk"
+          tools/release/sign-android.sh "$RUNNER_TEMP/kjv-bible.apk"
+          tools/release/publish.sh "$RUNNER_TEMP/kjv-bible.apk"

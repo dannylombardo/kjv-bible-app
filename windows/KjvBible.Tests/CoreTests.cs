@@ -178,3 +178,37 @@ public sealed class GroundingTests(BibleFixture fixture)
     [InlineData("Jerusalem", "Jerusalem")]
     public void PlaceNamesReadNaturally(string raw, string name) => Assert.Equal(name, BibleStore.PlaceName(raw));
 }
+
+/// <summary>The recordings that come with the app.</summary>
+public sealed class AudioTests
+{
+    [Fact]
+    public void ReadsTheListOfAVoice()
+    {
+        var folder = Directory.CreateTempSubdirectory("kjv-audio").FullName;
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(folder, "heart"));
+            File.WriteAllText(Path.Combine(folder, "heart", "index.json"), """{"chapters":{"43-3":{"seconds":12.5,"verses":[1.5,4,9.25]},"43-4":{"seconds":3,"verses":[1]}}}""");
+            var library = new AudioLibrary(folder);
+            var chapters = library.Chapters(Voice.Get("heart"));
+            Assert.Equal(2, chapters.Count);
+            var john = chapters[new ChapterRef(43, 3)];
+            Assert.Equal((12.5, 9.25), (john.Seconds, john.StartOf(3)));
+            Assert.Equal(Path.Combine(folder, "heart", "43-003.webm"), library.File(Voice.Get("heart"), john));
+            Assert.Empty(library.Chapters(Voice.Get("george")));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void KnowsTheVerse()
+    {
+        var c = new ChapterAudio(new ChapterRef(43, 3), 12.5, [1.5, 4, 9.25]);
+        Assert.Equal([1, 1, 2, 3], new[] { 0, 3.9, 4, 12 }.Select(c.VerseAt));
+        Assert.Equal([0, 4, 9.25], new[] { 1, 2, 3 }.Select(c.StartOf));
+    }
+}

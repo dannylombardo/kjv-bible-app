@@ -25,6 +25,9 @@ class BibleApp : Application() {
     val user by lazy { UserRepository(this) }
     val settings by lazy { SettingsRepository(this) }
     val assistant by lazy { app.kjvbible.ai.Assistant(this, bible) }
+
+    /** Reads chapters aloud. Made when first played. */
+    val narrator by lazy { app.kjvbible.audio.Narrator(this) { b, c -> bible.refLabel(b, c) } }
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     /** Where the reader is (or should open). */

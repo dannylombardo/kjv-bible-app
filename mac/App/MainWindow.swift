@@ -74,6 +74,9 @@ private struct WindowContent: View {
                     .disabled(app.bible.chapter(window.chapter, offset: -1) == nil).help("Previous Chapter")
                 Button { window.turnPage(1) } label: { Label("Next Chapter", systemImage: "arrow.right") }
                     .disabled(app.bible.chapter(window.chapter, offset: 1) == nil).help("Next Chapter")
+                let playing = app.narrator.chapter == window.chapter && app.narrator.state == .playing
+                Button { window.listen() } label: { Label(playing ? "Pause the Reading" : "Listen", systemImage: playing ? "pause.fill" : "headphones") }
+                    .help(playing ? "Pause the Reading (⇧⌘L)" : "Listen to This Chapter (⇧⌘L)")
                 let here = [verseID(window.chapter.book, window.chapter.chapter, 0)]
                 let on = app.bookmarkedVerses.contains(here[0])
                 Button { app.toggleBookmarks(here, undo: undo) } label: { Label("Bookmark Chapter", systemImage: on ? "bookmark.fill" : "bookmark") }

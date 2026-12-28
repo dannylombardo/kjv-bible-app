@@ -1,0 +1,121 @@
+name: iOS build
+
+# Builds the iPhone and iPad app from ios/ (which shares the Android app's code). In a pull request it also runs the
+# tests and opens the app on a simulator; on main it only builds kjv-bible.ipa and puts it on the rolling `latest` release.
+# Mac runners use up the free Actions minutes ten times as fast as Linux ones. So a pull request is built once, when it
+# is opened or marked ready for review, not on every push, and never while it is a draft. After a fix, start this by
+# hand on the branch, or turn the pull request into a draft and back. On main it runs when the app's own files change.
+# `cd ios && ./gradlew compileKotlinIosArm64` checks the Kotlin code on Linux, without GitHub.
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review]
+    paths: ['ios/**', '!ios/**.md', '.github/ios/**', '.github/workflows/ios.yml']
+  push:
+    branches: [main]
+    paths: ['ios/**', '!ios/**.md', 'app/src/main/java/**', 'app/src/main/res/font/**', 'app/src/main/assets/bible.dat',
+            'desktop/src/main/kotlin/app/kjvbible/ui/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: macos-latest
+    timeout-minutes: 120  # usually 20, but some of GitHub's machines are three times as slow
+    env:
+      # LiteRT-LM keeps prebuilt files for other systems in Git LFS; the app doesn't need them.
+      GIT_LFS_SKIP_SMUDGE: 1
+      VERSION: 1.0.${{ github.run_number }}
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Kotlin/Native toolchain cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('ios/build.gradle.kts') }}
+
+      # Before anything slow, so a build that would have no voices stops here. Only main's builds are published.
+      - name: Recordings
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ../tools/release/get-audio.sh apple "$RUNNER_TEMP/voices"
+          echo "KJV_AUDIO=$RUNNER_TEMP/voices" >> "$GITHUB_ENV"
+
+      - name: Generate the Xcode project
+        run: |
+          xcodebuild -version
+          brew install --quiet xcodegen
+          xcodegen generate --quiet
+
+      - name: Build for the simulator
+        id: simulator
+        if: github.ref != 'refs/heads/main'
+        run: |
+          mkdir -p build
+          xcodebuild -project KjvBible.xcodeproj -scheme KjvBible -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/xcode \
+            -clonedSourcePackagesDirPath build/packages ARCHS=arm64 CODE_SIGN_IDENTITY=- \
+            MARKETING_VERSION=$VERSION CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            build > build/simulator.log 2>&1 || { grep -E 'error:|^e: |Undefined|ld:|referenced from|"_' build/simulator.log | sort -u | head -60; tail -40 build/simulator.log; exit 1; }
+
+      - name: Open it on an iPhone simulator
+        if: github.ref != 'refs/heads/main'
+        run: ../.github/ios/screenshots.sh "build/xcode/Build/Products/Debug-iphonesimulator/KJV Bible.app" build/shots
+
+      - name: Small copies of the screenshots in the log
+        if: always() && github.ref != 'refs/heads/main'
+        run: |
+          for f in build/shots/*.png; do
+            [ -e "$f" ] || continue
+            sips -s format jpeg -s formatOptions 55 -Z 900 "$f" --out "${f%.png}.jpg" > /dev/null
+            echo "SHOT $(basename "$f" .png) $(base64 -i "${f%.png}.jpg" | tr -d '\n')"
+          done
+
+      - name: Tests
+        if: (success() || failure()) && github.ref != 'refs/heads/main'
+        run: ./gradlew iosSimulatorArm64Test
+
+      # Unsigned: Sideloadly, AltStore or Xcode signs it with your own Apple ID when it is installed.
+      - name: Build for iPhone and iPad
+        if: always() && (steps.simulator.outcome == 'success' || github.ref == 'refs/heads/main')
+        run: |
+          # The release build needs most of the machine's 7 GB of memory.
+          xcrun simctl shutdown all || true
+          ./gradlew --stop > /dev/null
+          mkdir -p build
+          xcodebuild -project KjvBible.xcodeproj -scheme KjvBible -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build/xcode \
+            -clonedSourcePackagesDirPath build/packages CODE_SIGNING_ALLOWED=NO KJV_AUDIO="${KJV_AUDIO:-}" \
+            MARKETING_VERSION=$VERSION CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            build > build/device.log 2>&1 || { grep -E 'error:|^e: |Undefined|ld:|referenced from|"_' build/device.log | sort -u | head -60; tail -40 build/device.log; exit 1; }
+          mkdir -p build/ipa/Payload
+          cp -R "build/xcode/Build/Products/Release-iphoneos/KJV Bible.app" build/ipa/Payload/
+          (cd build/ipa && zip -qry ../kjv-bible.ipa Payload)
+          ls -la build/kjv-bible.ipa
+          du -sh "build/ipa/Payload/KJV Bible.app"/* "build/ipa/Payload/KJV Bible.app"/Frameworks/* | sort -h | tail -10
+          for f in KjvShared CLiteRTLM; do test -f "build/ipa/Payload/KJV Bible.app/Frameworks/$f.framework/$f"; done
+
+      - name: Publish
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ../tools/release/publish.sh build/kjv-bible.ipa

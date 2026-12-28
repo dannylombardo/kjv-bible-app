@@ -63,6 +63,7 @@ private struct Menus: Commands {
             Button("Forward") { window?.goForward() }.keyboardShortcut("]").disabled(window?.canGoForward != true)
             Divider()
             Button("Go to Passage…") { window?.showPassagePicker = true }.keyboardShortcut("l").disabled(window == nil)
+            Button("Listen to Chapter") { window?.listen() }.keyboardShortcut("l", modifiers: [.command, .shift]).disabled(!reading)
             Button("Next Chapter") { window?.turnPage(1) }.keyboardShortcut(.rightArrow, modifiers: [.command, .option]).disabled(!reading)
             Button("Previous Chapter") { window?.turnPage(-1) }.keyboardShortcut(.leftArrow, modifiers: [.command, .option]).disabled(!reading)
             Divider()
@@ -210,6 +211,7 @@ private struct Credits: View {
         ("Study assistant", "Google LiteRT-LM (Apache 2.0) running Qwen models by Alibaba (Apache 2.0) from Hugging Face, or Apple Intelligence."),
         ("Place locations", "Based on OpenBible.info geocoding, via STEPBible TIPNR (CC BY 4.0)."),
         ("Maps", "Apple Maps."),
+        ("Audio", "Chapters read by the voices Heart, Michael and George of the Kokoro speech model (Apache 2.0)."),
         ("Fonts", "IM Fell English, Texturina, Literata, Lora, EB Garamond, Crimson Pro, Nunito, Inter and Atkinson Hyperlegible, all under the SIL Open Font License."),
     ]
 

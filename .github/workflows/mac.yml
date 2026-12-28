@@ -1,39 +1,39 @@
 name: Mac build
 
-# Builds the Mac app from mac/, opens every screen and takes its picture. On main it runs after each Android
-# build, then adds kjv-bible-mac.dmg to the rolling `latest` release, next to the APK (the Android workflow
-# recreates that release, so this must run after it).
-# Mac runners use up a private repository's free Actions minutes ten times as fast as Linux ones, so on other
-# branches this runs only when mac/ changes.
+# Tests the Mac app in mac/, builds it, opens every screen and takes its picture. On main it then puts
+# kjv-bible-mac.dmg on the rolling `latest` release.
+# Mac runners use up the free Actions minutes ten times as fast as Linux ones. So a pull request is built once, when it
+# is opened or marked ready for review, not on every push, and never while it is a draft. After a fix, start this by
+# hand on the branch, or turn the pull request into a draft and back. On main it runs when the app's own files change.
 on:
-  push:
-    branches: ['claude/**']
+  pull_request:
+    types: [opened, reopened, ready_for_review]
     paths: ['mac/**', '!mac/**.md', '.github/workflows/mac.yml']
-  workflow_run:
-    workflows: ['Android build']
-    types: [completed]
+  push:
     branches: [main]
+    paths: ['mac/**', '!mac/**.md', 'app/src/main/res/font/**', 'app/src/main/assets/bible.dat']
   workflow_dispatch:
+    inputs:
+      ask:
+        description: Also download the assistant's model and ask it a question
+        type: boolean
+        default: false
 
 permissions:
   contents: write
 
 concurrency:
-  group: mac-${{ github.event_name == 'workflow_run' && 'main' || github.ref }}
+  group: mac-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   # Everything but the screens runs on Linux too, where minutes are cheap.
   test:
-    if: >-
-      github.event_name != 'workflow_run' ||
-      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'pull_request')
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
       - name: Tests
         working-directory: mac/KJVCore
         run: |
@@ -54,8 +54,15 @@ jobs:
         working-directory: mac
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+
+      # Before anything slow, so a build that would have no voices stops here. Only main's builds are published.
+      - name: Recordings
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ../tools/release/get-audio.sh apple "$RUNNER_TEMP/voices"
+          echo "KJV_AUDIO=$RUNNER_TEMP/voices" >> "$GITHUB_ENV"
 
       - name: Generate the Xcode project
         run: |
@@ -67,7 +74,7 @@ jobs:
         run: |
           xcodebuild -project KJVBible.xcodeproj -scheme KJVBible -configuration Release \
             -destination 'generic/platform=macOS' -derivedDataPath build/xcode \
-            MARKETING_VERSION=$VERSION CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            MARKETING_VERSION=$VERSION CURRENT_PROJECT_VERSION=${{ github.run_number }} KJV_AUDIO="${KJV_AUDIO:-}" \
             build > build/build.log 2>&1 || { grep -E 'error:|Undefined|ld:' build/build.log | sort -u | head -80; tail -15 build/build.log; exit 1; }
           grep -E 'mac/App/.*warning:' build/build.log | sort -u | head -30 || true
           mkdir -p build/out
@@ -78,8 +85,8 @@ jobs:
 
       - name: Open every screen
         env:
-          # Put [ask] in a commit message to also download the assistant's model and ask it a question.
-          KJV_MODEL: ${{ contains(github.event.head_commit.message, '[ask]') && '1' || '' }}
+          # The `ask` choice, when started by hand, also downloads the assistant's model and asks it a question.
+          KJV_MODEL: ${{ inputs.ask && '1' || '' }}
         run: |
           mkdir -p build/shots build/home
           [ -n "$KJV_MODEL" ] || unset KJV_MODEL
@@ -110,28 +117,20 @@ jobs:
 
       # A build to try before a branch is merged. Release files don't count toward the Actions storage limit.
       - name: Preview release
-        if: github.event_name == 'push'
+        if: github.ref != 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release view mac-preview > /dev/null 2>&1 || gh release create mac-preview --prerelease --target "$GITHUB_SHA" \
+          gh release view mac-preview > /dev/null 2>&1 || gh release create mac-preview --prerelease --target main \
             --title "Mac preview" --notes "A test build of the Mac app from a branch. The first time you open it, macOS asks you to allow it; see mac/README.md."
           gh release upload mac-preview build/kjv-bible-mac.dmg --clobber
 
-      # https://github.com/<repo>/releases/latest/download/kjv-bible-mac.dmg always serves the newest build.
-      - name: Add to latest release
-        if: github.event_name == 'workflow_run' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+      - name: Publish
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          for i in $(seq 1 30); do gh release view latest > /dev/null 2>&1 && break; sleep 20; done
-          gh release upload latest build/kjv-bible-mac.dmg --clobber
+          ../tools/release/publish.sh build/kjv-bible-mac.dmg
           gh release delete mac-preview --yes --cleanup-tag || true
-          body="$(gh release view latest --json body --jq .body)"
-          if ! grep -q "kjv-bible-mac" <<< "$body"; then
-            gh release edit latest --notes "$body
-
-          **Mac:** kjv-bible-mac.dmg (macOS 14 or later). The first time, macOS asks you to allow it; see mac/README.md."
-          fi

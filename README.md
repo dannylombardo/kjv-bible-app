@@ -9,7 +9,11 @@ An offline King James Bible with the Hebrew and Greek underneath it, an interact
 2. Open the file. If Android asks, allow your browser to "install unknown apps".
 3. Newer releases install over the old one and keep your bookmarks and highlights.
 
-Every push to `main` runs the launch test, builds the APK and replaces the `latest` release, so that link always gets the newest build (see `.github/workflows/build.yml`). `.github/workflows/screenshots.yml` also runs each build on an emulator and saves light/dark screenshots and any crash log to the `screenshots` branch.
+That link always gets the newest published build. [tools/release/README.md](tools/release/README.md) says how each app is built and published, mostly without GitHub's build machines.
+
+## Install on iPhone or iPad
+
+[kjv-bible.ipa](https://github.com/dannylombardo/kjv-bible-app/releases/latest/download/kjv-bible.ipa) is the same app, built from this code. It has to be signed with your Apple ID to install; [ios/README.md](ios/README.md) has the steps.
 
 ## Install on Windows
 
@@ -27,6 +31,7 @@ Download [kjv-bible-linux-amd64.deb](https://github.com/dannylombardo/kjv-bible-
 - **Study**: an e-Sword-style concordance of every English word (counts, book-by-book spread, the Hebrew/Greek behind it), a Strong's concordance for every Hebrew and Greek word (how the KJV translated it and every verse), a Strong's lexicon search, 340,000 cross references ranked by relevance, saved verses and highlights. In the reader you can turn on Strong's numbers and tap any word to study it; the KJV's italic supplied words are shown as printed.
 - **Search**: full-text search across all 31,102 verses, phrase search with quotes, Old/New Testament filters, and direct references like `John 3:16`.
 - **Verse of the day**, recent highlights and continue-reading on the home screen.
+- **Listen**: chapters read aloud in one of three voices (Heart, Michael or George) at half to double speed. The verse being read is marked and kept in sight, and reading carries on into the next chapter and with the screen off. A chapter is downloaded the first time it is played and works offline after that.
 - **Reading style**: 11 typefaces, size, weight, line and letter spacing, margins, verse spacing, alignment, 11 color palettes (including wallpaper colors), light/dark/auto, and pure black, all with a live preview.
 
 ## Website
@@ -58,9 +63,10 @@ python3 tools/build_db.py --kjv /tmp/KJV.json --step /tmp/step --kjv-tags /tmp/k
 - Timeline events, reigns and lifetimes: [Theographic Bible Metadata](https://github.com/robertrouse/theographic-bible-metadata) (CC BY-SA 4.0), Ussher's chronology. Journeys, eras, prophets and book dates are in `tools/timeline.py`.
 - Webster's 1828 American Dictionary: public domain, parsed by [kayson-argyle/websters_1828](https://github.com/kayson-argyle/websters_1828).
 - Study assistant: runs [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) with Qwen models (Apache 2.0) downloaded in the app.
+- Audio: chapters recorded with [Kokoro-82M](https://github.com/hexgrad/kokoro) (Apache 2.0) by `tools/record_audio.py` and made small enough for the apps by `tools/pack_audio.py`.
 - Map: [OpenFreeMap](https://openfreemap.org) vector tiles (© OpenMapTiles, © OpenStreetMap contributors), drawn with MapLibre Native.
 - Fonts: SIL Open Font License.
 
 ## Signing
 
-Release builds are signed with `keystore/sideload.keystore` (password `android`), committed on purpose so every CI build can update the installed app. It's fine for personal sideloading. Before publishing to the Play Store, switch to a private key by setting `SIGNING_KEYSTORE_PATH`, `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS` and `SIGNING_KEY_PASSWORD`.
+Gradle signs with `keystore/sideload.keystore` (password `android`), which is in this repository and therefore public. Published builds are then signed with a private key by `tools/release/sign-android.sh`, which GitHub's Android build does on `main` with the secrets `SIGNING_KEYSTORE` and `SIGNING_PASSWORD`. `keystore/lineage` ties the two keys together, so Android 9 and later install the app as an update to one signed with the old key. Losing the private key means that installed apps can't be updated any more.

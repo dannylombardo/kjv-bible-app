@@ -1,12 +1,12 @@
 #!/bin/bash
 # Builds dist/kjv-bible-linux-amd64.deb for Ubuntu 24.04, Debian 13 and anything newer.
-# Usage: packaging/build-deb.sh [VERSION]
+# Usage: packaging/build-deb.sh [VERSION]   (with KJV_AUDIO set to a folder made by tools/pack_audio.py, the recordings go in)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 version=${1:-2.0.0}
 root=build/deb
 rm -rf build/meson "$root"
-meson setup build/meson --prefix=/usr -Dapp_version="$version" > /dev/null
+meson setup build/meson --prefix=/usr -Dapp_version="$version" -Daudio="${KJV_AUDIO:-}" > /dev/null
 meson compile -C build/meson
 DESTDIR="$PWD/$root" meson install -C build/meson --skip-subprojects --quiet
 sh packaging/engine.sh "$root/usr/lib/kjv-bible"
@@ -31,7 +31,7 @@ Priority: optional
 Maintainer: KJV Bible <noreply@github.com>
 Homepage: https://github.com/dannylombardo/kjv-bible-app
 Installed-Size: $(du -sk --exclude=DEBIAN "$root" | cut -f1)
-Depends: python3 (>= 3.11), python3-gi, python3-gi-cairo, gir1.2-gtk-4.0 (>= 4.14), gir1.2-adw-1 (>= 1.5), gir1.2-pango-1.0, libfontconfig1, libc6, libstdc++6, libgcc-s1, dconf-gsettings-backend | gsettings-backend
+Depends: python3 (>= 3.11), python3-gi, python3-gi-cairo, gir1.2-gtk-4.0 (>= 4.14), gir1.2-adw-1 (>= 1.5), gir1.2-pango-1.0, libfontconfig1, libc6, libstdc++6, libgcc-s1, dconf-gsettings-backend | gsettings-backend, gir1.2-gstreamer-1.0, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good
 Recommends: gir1.2-shumate-1.0 (>= 1.2~), gir1.2-soup-3.0
 Suggests: gnome-shell | plasma-workspace
 Description: read and study the King James Bible
@@ -58,4 +58,5 @@ find "$root" -type d -exec chmod 755 {} +
 find "$root/usr/lib" "$root/usr/share" -type f -exec chmod 644 {} +
 
 mkdir -p dist
-dpkg-deb --root-owner-group -Zxz --build "$root" dist/kjv-bible-linux-amd64.deb
+# The recordings are compressed already, and xz would spend an hour on them.
+dpkg-deb --root-owner-group $([ -n "${KJV_AUDIO:-}" ] && echo "-Zzstd -z6" || echo -Zxz) --build "$root" dist/kjv-bible-linux-amd64.deb

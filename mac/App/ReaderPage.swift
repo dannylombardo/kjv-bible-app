@@ -27,6 +27,7 @@ struct ChapterText {
 
         func paragraph(_ align: NSTextAlignment, before: Double = 0, after: Double = 0, tabs: [NSTextTab] = []) -> NSMutableParagraphStyle {
             let p = NSMutableParagraphStyle()
+            p.baseWritingDirection = .leftToRight  // or a line that opens with a Hebrew letter, as in Psalm 119, runs right to left
             p.alignment = align
             p.paragraphSpacingBefore = before
             p.paragraphSpacing = after
@@ -155,10 +156,13 @@ private final class PageLayoutManager: NSLayoutManager {
     var highlights: [Int: Int] = [:]
     var selected: [Int] = []
     var word: NSRange?
+    /// The verse being read aloud.
+    var reading: Int?
     var accent = NSColor.controlAccentColor
 
     override func drawBackground(forGlyphRange glyphs: NSRange, at origin: NSPoint) {
         let visible = characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
+        if let reading, !selected.contains(reading) { fill(reading, accent.withAlphaComponent(0.09), visible, origin, inset: -3) }
         for id in selected { fill(id, accent.withAlphaComponent(0.13), visible, origin, inset: -3) }
         for (id, color) in highlights { fill(id, Highlight.wash(color), visible, origin, inset: 0) }
         if let word { fill(word, accent.withAlphaComponent(0.3), origin, inset: 0) }
@@ -217,8 +221,11 @@ final class ReaderPage: NSTextView {
         container.lineFragmentPadding = Self.edge
         manager.addTextContainer(container)
         let page = ReaderPage(container, manager, storage)
-        let scroll = NSScrollView()
+        let scroll = ChapterScrollView()
+        scroll.verticalScroller = ChapterScroller()
         scroll.hasVerticalScroller = true
+        scroll.autohidesScrollers = false
+        scroll.scrollerStyle = .legacy
         scroll.documentView = page
         scroll.drawsBackground = true
         return (scroll, page)
@@ -258,9 +265,10 @@ final class ReaderPage: NSTextView {
         needsDisplay = true
     }
 
-    func mark(highlights: [Int: Int], selected: [Int], strong: String?) {
+    func mark(highlights: [Int: Int], selected: [Int], strong: String?, reading: Int?) {
         manager.highlights = highlights.filter { manager.ranges[$0.key] != nil }
         manager.selected = selected
+        manager.reading = reading
         if strong == nil { manager.word = nil }
         needsDisplay = true
     }
@@ -320,13 +328,24 @@ final class ReaderPage: NSTextView {
     /// The top of the page, below the toolbar that the page slides under.
     private var top: CGFloat { -(enclosingScrollView?.contentInsets.top ?? 0) }
 
+    /// Keeps the verse being read in view, unless the reader has scrolled away from the one before it.
+    func follow(_ id: Int, after before: Int?) {
+        if let before, let old = box(of: before), let scroll = enclosingScrollView, !old.intersects(scroll.documentVisibleRect) { return }
+        scroll(toVerse: id, animated: true)
+    }
+
+    /// Where a verse is on the page.
+    private func box(of id: Int) -> NSRect? {
+        guard let container = textContainer, let range = chapter?.ranges[id] else { return nil }
+        let glyphs = manager.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
+        return manager.boundingRect(forGlyphRange: glyphs, in: container).offsetBy(dx: 0, dy: textContainerOrigin.y)
+    }
+
     func scroll(toVerse id: Int?, animated: Bool) {
         guard let scroll = enclosingScrollView, let container = textContainer else { return }
         manager.ensureLayout(for: container)
         var y = top
-        if let id, let range = chapter?.ranges[id] {
-            let glyphs = manager.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
-            let box = manager.boundingRect(forGlyphRange: glyphs, in: container).offsetBy(dx: 0, dy: textContainerOrigin.y)
+        if let id, let box = box(of: id) {
             let visible = scroll.documentVisibleRect
             // Leave the page still when the verse is already in view.
             if animated && box.minY > visible.minY + 20 && box.maxY < visible.maxY - 20 { return }
@@ -477,4 +496,29 @@ final class ActionItem: NSMenuItem {
     }
     required init(coder: NSCoder) { fatalError("Not made from a nib") }
     @objc private func fire() { run() }
+}
+
+// MARK: - Scroll bar
+
+/// Keeps the scroll bar in view even when the Mac hides scroll bars, because its length tells how long the chapter is.
+private final class ChapterScrollView: NSScrollView {
+    // AppKit sets this again whenever the system setting changes.
+    override var scrollerStyle: NSScroller.Style {
+        get { super.scrollerStyle }
+        set { super.scrollerStyle = .legacy }
+    }
+}
+
+/// A plain handle on the color of the page. It fills the bar when the whole chapter fits in the window.
+private final class ChapterScroller: NSScroller {
+    override func draw(_ dirtyRect: NSRect) {
+        (enclosingScrollView?.backgroundColor ?? .textBackgroundColor).setFill()
+        bounds.fill()
+        let fits = !isEnabled || knobProportion >= 1
+        let handle = rect(for: fits ? .knobSlot : .knob)
+        let width: CGFloat = 7
+        let box = NSRect(x: bounds.midX - width / 2, y: handle.minY + 2, width: width, height: max(width, handle.height - 4))
+        NSColor.labelColor.withAlphaComponent(0.35).setFill()
+        NSBezierPath(roundedRect: box, xRadius: width / 2, yRadius: width / 2).fill()
+    }
 }

@@ -23,6 +23,7 @@ val androidSrc = file("../app/src/main/java")
 val androidOnly = listOf(
     "app/kjvbible/MainActivity.kt",
     "app/kjvbible/ai/Models.kt",
+    "app/kjvbible/audio/AudioEngine.kt",
     "app/kjvbible/ui/screens/MapScreen.kt",
     "app/kjvbible/ui/screens/JourneysScreen.kt",
     // Rewritten at build time (generateDesktopSources) to load the same font files on the desktop.

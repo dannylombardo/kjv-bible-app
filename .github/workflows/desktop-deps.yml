@@ -4,9 +4,6 @@ name: Desktop dependencies (for offline builds)
 # development environment without Google Maven access can build with -PlocalRepo.
 on:
   workflow_dispatch:
-  push:
-    branches: ['claude/**']
-    paths: ['desktop/build.gradle.kts', '.github/workflows/desktop-deps.yml']
 
 permissions:
   contents: write

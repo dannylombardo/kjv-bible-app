@@ -183,6 +183,11 @@ final class WindowModel {
     var canGoBack: Bool { !back.isEmpty }
     var canGoForward: Bool { !forward.isEmpty }
 
+    /// Reads the chapter on the page aloud, or pauses it. A chosen verse is where it starts.
+    func listen() {
+        if app.narrator.chapter == chapter { app.narrator.toggle() } else { app.narrator.play(chapter, verse: selection.first.map(verseOf) ?? 0) }
+    }
+
     /// Goes somewhere new, so that Back returns here.
     func go(_ to: Route) {
         if to != route {

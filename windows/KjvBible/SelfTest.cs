@@ -3,6 +3,7 @@ using System.Runtime.InteropServices.WindowsRuntime;
 using KjvBible.Core;
 using KjvBible.Pages;
 using KjvBible.Platform;
+using KjvBible.Reader;
 using Microsoft.UI.Xaml;
 using Windows.Graphics.Imaging;
 using Windows.Storage.Streams;
@@ -23,6 +24,7 @@ internal static class SelfTest
         if (Environment.GetEnvironmentVariable("KJV_SELFTEST") is not { Length: > 0 } folder || Environment.GetEnvironmentVariable("KJV_DATA") == null) return;
         _folder = Directory.CreateDirectory(folder).FullName;
         Resources();
+        SilentRecording(); // before anything asks for the narrator, which looks for its recordings once
         Ui.Run(async () =>
         {
             try
@@ -92,6 +94,19 @@ internal static class SelfTest
         Say($"     {Application.Current.Resources.MergedDictionaries.Count} dictionaries, {string.Join(", ", Application.Current.Resources.MergedDictionaries.Select(d => $"{d.Source} {d.Count}"))}");
     }
 
+    /// <summary>A silent John 3 with a verse every 8 seconds, in place of the app's own recordings.</summary>
+    private static void SilentRecording()
+    {
+        var root = Path.Combine(AppFolders.Local, "silence");
+        var folder = Directory.CreateDirectory(Path.Combine(root, "heart")).FullName;
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "Assets", "silence.webm"), Path.Combine(folder, "43-003.webm"), overwrite: true);
+        var verses = string.Join(',', Enumerable.Range(0, 36).Select(i => i * 8 + 2));
+        File.WriteAllText(Path.Combine(folder, "index.json"), "{\"chapters\":{\"43-3\":{\"seconds\":298,\"verses\":[" + verses + "]}}}");
+        var other = Directory.CreateDirectory(Path.Combine(root, "george")).FullName;
+        File.WriteAllText(Path.Combine(other, "index.json"), """{"chapters":{"43-1":{"seconds":1,"verses":[0]}}}""");
+        Environment.SetEnvironmentVariable("KJV_AUDIO", root);
+    }
+
     private static async Task Pages()
     {
         var window = App.Window;
@@ -123,6 +138,25 @@ internal static class SelfTest
             return Task.CompletedTask;
         }, 2000);
         Check("The word card opens", window.Page<ReadPage>()!.Active.Page.WordCardOpen);
+        await Open("listen", new ReadRoute(43003000), () =>
+        {
+            App.Narrator.SetSpeed(1.5);
+            App.Narrator.Play(new ChapterRef(43, 3), 16);
+            return Task.CompletedTask;
+        });
+        await Task.Delay(2500);
+        var (at, verse) = (App.Narrator.At, App.Narrator.Verse);
+        Check($"Verse 16 is read aloud ({App.Narrator.State} {App.Narrator.Problem} at {at:0.0}, verse {verse})", App.Narrator.State == Reading.Playing && verse == 16 && at > 122.5);
+        Check("The verse being read is marked", window.Page<ReadPage>()!.Active.Page.ReadingVerse == 43003016);
+        await Picture("listen-along");
+        await Task.Delay(2000);
+        Check($"It reads at 1.5 times the speed ({App.Narrator.At - at:0.0} seconds went by)", App.Narrator.At - at is > 2.2 and < 9);
+        App.Narrator.SetVoice(Voice.Get("george"));
+        await Task.Delay(1500);
+        Check($"A chapter that isn't recorded says so: {App.Narrator.Problem}", App.Narrator.Problem == "George hasn't recorded John 3 yet.");
+        App.Narrator.Stop();
+        App.Narrator.SetVoice(Voice.All[0]);
+        App.Narrator.SetSpeed(1);
         await Open("read-refs", new ReadRoute(1001001), () =>
         {
             var reader = window.Page<ReadPage>()!;

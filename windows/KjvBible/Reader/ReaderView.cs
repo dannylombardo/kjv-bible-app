@@ -17,6 +17,7 @@ public sealed partial class ReaderView : UserControl
     private readonly Grid _split = new();
     private readonly ColumnDefinition _studyColumn = new();
     private readonly TextBlock _where = new() { Style = Ui.Style("Strong") };
+    private readonly AppBarButton _listen = Command(Glyph.Listen, "Listen");
     private readonly AppBarButton _highlight = Command(Glyph.Highlight, "Highlight");
     private readonly AppBarToggleButton _bookmark = Toggle(Glyph.Bookmark, "Bookmark");
     private readonly AppBarToggleButton _paragraphs = Toggle(Glyph.Paragraph, "Paragraphs");
@@ -42,7 +43,7 @@ public sealed partial class ReaderView : UserControl
         _split.Children.Add(_page);
         _split.Children.Add(grip);
         _split.Children.Add(_study);
-        Content = Ui.Rows("Auto,*", Toolbar(), _split);
+        Content = Ui.Rows("Auto,*,Auto", Toolbar(), _split, new ListenBar(ShowReading));
 
         _page.SelectionChanged += OnSelection;
         _page.ChapterStep += Step;
@@ -60,12 +61,15 @@ public sealed partial class ReaderView : UserControl
         {
             App.Settings.Changed += OnSettings;
             App.User.Changed += OnUserData;
+            App.Narrator.Changed += OnReading;
             OnSettings();
+            OnReading();
         };
         Unloaded += (_, _) =>
         {
             App.Settings.Changed -= OnSettings;
             App.User.Changed -= OnUserData;
+            App.Narrator.Changed -= OnReading;
         };
     }
 
@@ -90,6 +94,7 @@ public sealed partial class ReaderView : UserControl
         left.VerticalAlignment = VerticalAlignment.Center;
         left.Margin = new Thickness(12, 0, 0, 0);
 
+        _listen.Click += (_, _) => Listen();
         _highlight.Flyout = HighlightMenu();
         _bookmark.Click += (_, _) => ToggleBookmark();
         _paragraphs.Click += (_, _) => App.Settings.Update(s => s.Paragraphs = !s.Paragraphs);
@@ -105,7 +110,7 @@ public sealed partial class ReaderView : UserControl
         };
         foreach (var c in new ICommandBarElement[]
         {
-            _highlight, _bookmark, Command(Glyph.Note, "Add a note", AddNote), Command(Glyph.Copy, "Copy verses", CopyVerses), new AppBarSeparator(),
+            _listen, _highlight, _bookmark, Command(Glyph.Note, "Add a note", AddNote), Command(Glyph.Copy, "Copy verses", CopyVerses), new AppBarSeparator(),
             Command(Glyph.Globe, "Map of this chapter", () => App.Window.Go(new AtlasRoute(Ref.Verse(Chapter.Book, Chapter.Chapter, 0)))),
             _strongs, _paragraphs, style, new AppBarSeparator(), _pane,
         }) bar.PrimaryCommands.Add(c);
@@ -152,6 +157,7 @@ public sealed partial class ReaderView : UserControl
         menu.Items.Add(Item(Targets.All(App.User.Bookmarks.ContainsKey) ? "Remove bookmark" : "Bookmark", Glyph.Bookmark, ToggleBookmark));
         menu.Items.Add(Item("Add a note", Glyph.Note, AddNote));
         menu.Items.Add(Item("Share", Glyph.Share, () => ShareText.Show(this, Label, Quote())));
+        menu.Items.Add(Item("Listen from here", Glyph.Listen, () => App.Narrator.Play(Chapter, Ref.Number(Focus))));
         menu.Items.Add(new MenuFlyoutSeparator());
 
         var word = token == null ? "" : new string(token.Word.Where(c => char.IsLetter(c) || c is '\'' or '-').ToArray());
@@ -234,8 +240,49 @@ public sealed partial class ReaderView : UserControl
         await _page.Load(Ref.ChapterOf(verseId), Ref.Number(verseId) == 0 ? 0 : verseId);
         _where.Text = Title;
         if (_page.Selection.Count == 0) OnSelection();
+        OnReading();
         TitleChanged?.Invoke(this);
     });
+
+    // ------------------------------------------------------------ Listening
+
+    /// <summary>Reads the open chapter aloud, or pauses it. A picked verse is where it starts.</summary>
+    public void Listen()
+    {
+        if (App.Narrator.IsAt(Chapter)) App.Narrator.Toggle();
+        else App.Narrator.Play(Chapter, _page.Selection.Count > 0 ? Ref.Number(_page.Selection.Min) : 0);
+    }
+
+    private void ShowReading()
+    {
+        var n = App.Narrator;
+        if (n.State != Reading.Off) Go(Ref.Verse(n.Chapter.Book, n.Chapter.Chapter, n.Verse));
+    }
+
+    /// <summary>The chapter that was being read a moment ago.</summary>
+    private ChapterRef? _read;
+
+    private void OnReading()
+    {
+        var n = App.Narrator;
+        ChapterRef? now = n.State == Reading.Off ? null : n.Chapter;
+        var before = _read;
+        _read = now;
+        if (before is { } b && now is { } next && b != next && b == Chapter)
+        {
+            Go(Ref.Verse(next.Book, next.Chapter, 0)); // the page turns with the reading
+            return;
+        }
+        var playing = n.IsAt(Chapter) && n.State == Reading.Playing;
+        var name = playing ? "Pause the reading (Ctrl+L)" : "Listen (Ctrl+L)";
+        if (_listen.Tag as string != name)
+        {
+            _listen.Tag = name;
+            _listen.Icon = Ui.Icon(playing ? Glyph.Pause : Glyph.Listen);
+            Ui.Named(_listen, name);
+        }
+        _page.ReadAlong(n.IsAt(Chapter) && n.Verse > 0 ? Ref.Verse(Chapter.Book, Chapter.Chapter, n.Verse) : 0);
+    }
 
     public void Step(int by)
     {

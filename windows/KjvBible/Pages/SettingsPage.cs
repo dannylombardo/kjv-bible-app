@@ -19,6 +19,7 @@ public sealed partial class SettingsPage : AppPage
         ("Timeline", "Theographic Bible Metadata by Robert Rouse, CC BY-SA 4.0, following Ussher's chronology. Eras, prophets, book dates and journeys compiled for this app."),
         ("Webster's 1828 dictionary", "Public domain. Parsed edition from github.com/kayson-argyle/websters_1828."),
         ("Study assistant", "llama.cpp and LLamaSharp (MIT) running Qwen models by Alibaba (Apache 2.0) from Hugging Face."),
+        ("Audio", "Chapters read by the voices Heart, Michael and George of the Kokoro speech model (Apache 2.0)."),
         ("Maps", "OpenFreeMap, © OpenMapTiles, © OpenStreetMap contributors. Offline map: Natural Earth, public domain. Drawn with MapLibre GL JS (BSD 3-Clause)."),
         ("Fonts", "IM Fell English, Texturina, Literata, Lora, EB Garamond, Crimson Pro, Nunito, Inter and Atkinson Hyperlegible, SIL Open Font License."),
     ];
