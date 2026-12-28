@@ -11,9 +11,9 @@ export GTK_A11Y=none DEBIAN_FRONTEND=noninteractive
 python=/usr/bin/python3.12
 screen=(xvfb-run -a -s "-screen 0 1240x820x24" dbus-run-session --)
 mkdir -p dist
+apt-get update -qq || true  # an unrelated package source may be down
 
 if [ "$what" != flatpak ]; then
-  apt-get update -qq || true  # an unrelated package source may be down
   apt-get install -y -qq meson lintian desktop-file-utils appstream libglib2.0-dev-bin gtk-update-icon-cache xvfb dbus-x11 > /dev/null
   linux/packaging/build-deb.sh "$version"
   meson test -C linux/build/meson --print-errorlogs
