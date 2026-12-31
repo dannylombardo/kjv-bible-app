@@ -1,0 +1,32 @@
+name: Voices
+
+# Puts each voice of the audio Bible on the `voices` release as a file of its own, which the apps download. The packed
+# recordings come from the `audio` release. Started by hand, after the recordings there have changed.
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [main]
+    paths: ['.github/workflows/voices.yml', 'tools/release/publish-voices.sh']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: voices
+
+jobs:
+  publish:
+    strategy:
+      matrix:
+        format: [webm, apple]
+      max-parallel: 1  # both edit the same release
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch, check, split and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tools/release/get-audio.sh ${{ matrix.format }} "$RUNNER_TEMP/recordings"
+          tools/release/publish-voices.sh ${{ matrix.format }} "$RUNNER_TEMP/recordings"
