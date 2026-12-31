@@ -34,12 +34,10 @@ final class AppModel {
     @ObservationIgnored let defaults: UserDefaults
     @ObservationIgnored let folder: URL
     @ObservationIgnored private let library: Library
-    /// Where the audio Bible is: inside the app, or among a test run's own files.
-    @ObservationIgnored private let recordings: URL
     @ObservationIgnored private(set) lazy var assistant = Assistant(self)
 
     /// The audio Bible.
-    @ObservationIgnored private(set) lazy var narrator = Narrator(bible: bible, defaults: defaults, folder: recordings)
+    @ObservationIgnored private(set) lazy var narrator = Narrator(bible: bible, defaults: defaults, folder: folder.appending(path: "Voices", directoryHint: .isDirectory))
 
     private init() {
         // Test runs keep their data apart from the reader's own.
@@ -48,11 +46,9 @@ final class AppModel {
             folder = URL(fileURLWithPath: home, isDirectory: true)
             defaults = UserDefaults(suiteName: "app.kjvbible.mac.test")!
             defaults.removePersistentDomain(forName: "app.kjvbible.mac.test")
-            recordings = folder.appending(path: "audio", directoryHint: .isDirectory)
         } else {
             folder = URL.applicationSupportDirectory.appending(path: "KJV Bible", directoryHint: .isDirectory)
             defaults = .standard
-            recordings = Bundle.main.bundleURL.appending(path: "Contents/Resources/audio", directoryHint: .isDirectory)
         }
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

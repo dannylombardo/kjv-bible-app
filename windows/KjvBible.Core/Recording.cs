@@ -1,13 +1,18 @@
+using System.Formats.Tar;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 
 namespace KjvBible.Core;
 
-/// <summary>A reader of the audio Bible. The app comes with a whole recording by each.</summary>
-public sealed record Voice(string Key, string Name, string About)
+/// <summary>A reader of the audio Bible. Each is a recording of the whole Bible, downloaded in the app when it is wanted.</summary>
+public sealed record Voice(string Key, string Name, string About, int Megabytes)
 {
     public static readonly Voice[] All =
-        [new("heart", "Heart", "Woman, American"), new("michael", "Michael", "Man, American"), new("george", "George", "Man, British")];
+        [new("heart", "Heart", "Woman, American", 560), new("michael", "Michael", "Man, American", 630), new("george", "George", "Man, British", 600)];
+
+    /// <summary>Made by tools/release/publish-voices.sh. A new recording needs a new name there and here.</summary>
+    public string Url => $"https://github.com/dannylombardo/kjv-bible-app/releases/download/voices/kjv-voice-{Key}-webm.tar";
 
     public static Voice Get(string? key) => All.FirstOrDefault(v => v.Key == key) ?? All[0];
 }
@@ -28,8 +33,8 @@ public sealed record ChapterAudio(ChapterRef Chapter, double Seconds, IReadOnlyL
     public double StartOf(int verse) => verse > 1 && verse <= Verses.Count ? Verses[verse - 1] : 0;
 }
 
-/// <summary>The recorded chapters that come with the app: one folder per voice, made by tools/pack_audio.py.</summary>
-public sealed class AudioLibrary(string folder)
+/// <summary>The downloaded voices: one folder of chapters for each.</summary>
+public sealed partial class AudioLibrary(string folder)
 {
     private sealed record Entry([property: JsonPropertyName("seconds")] double Seconds, [property: JsonPropertyName("verses")] double[] Verses);
 
@@ -37,7 +42,63 @@ public sealed class AudioLibrary(string folder)
 
     public string File(Voice voice, ChapterAudio audio) => Path.Combine(folder, voice.Key, audio.FileName);
 
-    /// <summary>The voice's chapters, or none when the app was built without them.</summary>
+    public bool Has(Voice voice) => System.IO.File.Exists(Path.Combine(folder, voice.Key, "index.json"));
+
+    /// <summary>Where the voice's file is downloaded to.</summary>
+    public string Tar(Voice voice) => Path.Combine(Directory.CreateDirectory(folder).FullName, voice.Key + ".tar");
+
+    [GeneratedRegex(@"^(\d\d-\d{3}\.webm|index\.json)\z")]
+    private static partial Regex Name();
+
+    /// <summary>
+    /// Turns the downloaded file into a folder of chapters. Their list comes last in it, so a file that was cut short is noticed;
+    /// a damaged one is deleted and gives an <see cref="InvalidDataException"/>.
+    /// </summary>
+    public void Unpack(Voice voice)
+    {
+        var (tar, target) = (Tar(voice), Path.Combine(folder, voice.Key));
+        var part = target + ".unpacking";
+        Remove(part);
+        Directory.CreateDirectory(part);
+        try
+        {
+            var last = "";
+            using (var reader = new TarReader(System.IO.File.OpenRead(tar)))
+            {
+                while (reader.GetNextEntry() is { } entry)
+                {
+                    last = entry.Name;
+                    if (entry.EntryType is not (TarEntryType.RegularFile or TarEntryType.V7RegularFile) || !Name().IsMatch(last)) throw new InvalidDataException($"Unexpected {last}.");
+                    entry.ExtractToFile(Path.Combine(part, last), overwrite: true);
+                    if (new FileInfo(Path.Combine(part, last)).Length != entry.Length) throw new InvalidDataException($"{last} is cut short.");
+                }
+            }
+            if (last != "index.json") throw new InvalidDataException("The list of chapters is missing.");
+        }
+        catch (Exception e) when (e is InvalidDataException or EndOfStreamException)
+        {
+            Remove(part);
+            System.IO.File.Delete(tar);
+            throw e as InvalidDataException ?? new InvalidDataException(e.Message, e);
+        }
+        catch
+        {
+            Remove(part);
+            throw;
+        }
+        Remove(target);
+        Directory.Move(part, target);
+        System.IO.File.Delete(tar);
+    }
+
+    public void Delete(Voice voice) => Remove(Path.Combine(folder, voice.Key));
+
+    private static void Remove(string path)
+    {
+        if (Directory.Exists(path)) Directory.Delete(path, recursive: true);
+    }
+
+    /// <summary>The voice's chapters, or none when it isn't downloaded.</summary>
     public Dictionary<ChapterRef, ChapterAudio> Chapters(Voice voice)
     {
         var all = new Dictionary<ChapterRef, ChapterAudio>();

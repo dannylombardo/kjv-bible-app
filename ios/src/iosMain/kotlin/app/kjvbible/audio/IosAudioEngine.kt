@@ -52,7 +52,7 @@ internal const val AUDIO_TYPE = "caf"
 
 /** Plays chapters on iPhone and iPad, also while the screen is locked (UIBackgroundModes in project.yml). */
 @OptIn(ExperimentalForeignApi::class)
-class AudioEngine(private val context: Context) {
+class AudioEngine(@Suppress("UNUSED_PARAMETER") context: Context) {
     var onPlaying: (Boolean) -> Unit = {}
     var onAdvanced: () -> Unit = {}
     var onEnded: () -> Unit = {}
@@ -131,7 +131,7 @@ class AudioEngine(private val context: Context) {
         MPNowPlayingInfoCenter.defaultCenter().nowPlayingInfo = null
     }
 
-    private fun item(track: Track) = AVPlayerItem(uRL = NSURL.fileURLWithPath(context.assets.file(track.path).path)).apply {
+    private fun item(track: Track) = AVPlayerItem(uRL = NSURL.fileURLWithPath(track.path)).apply {
         // Made for speech: keeps the voice natural at 1.5 and 2 times the speed.
         audioTimePitchAlgorithm = AVAudioTimePitchAlgorithmTimeDomain
     }

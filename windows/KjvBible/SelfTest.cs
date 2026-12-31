@@ -104,7 +104,33 @@ internal static class SelfTest
         File.WriteAllText(Path.Combine(folder, "index.json"), "{\"chapters\":{\"43-3\":{\"seconds\":298,\"verses\":[" + verses + "]}}}");
         var other = Directory.CreateDirectory(Path.Combine(root, "george")).FullName;
         File.WriteAllText(Path.Combine(other, "index.json"), """{"chapters":{"43-1":{"seconds":1,"verses":[0]}}}""");
-        Environment.SetEnvironmentVariable("KJV_AUDIO", root);
+        Environment.SetEnvironmentVariable("KJV_VOICES", root);
+    }
+
+    /// <summary>Without a voice, Listen offers them. With KJV_SELFTEST_VOICE, one is really downloaded and read with.</summary>
+    private static async Task Voices()
+    {
+        var n = App.Narrator;
+        foreach (var file in n.Voices) n.Delete(file);
+        n.Play(new ChapterRef(43, 3), 16);
+        await Task.Delay(1200);
+        Check($"Listen asks for a voice first: {n.Problem}", n.State == Reading.Failed && n.Problem.StartsWith("Download a voice"));
+        var panels = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetOpenPopupsForXamlRoot(App.Window.Root.XamlRoot);
+        Check("The voices to download are shown", panels.Count > 0);
+        await Picture("voices");
+        if (Environment.GetEnvironmentVariable("KJV_SELFTEST_VOICE") != null)
+        {
+            var michael = n.Voices[1];
+            await Ai.ModelStore.Download(michael);
+            Check("Michael is downloaded", michael.Ready && !File.Exists(michael.File));
+            Check("The request for a voice is gone", n.State == Reading.Off);
+            n.Play(new ChapterRef(43, 3), 16);
+            await Task.Delay(4000);
+            Check($"Michael reads John 3:16 ({n.State} {n.Problem} at {n.At:0.0})", n.State == Reading.Playing && n.Voice == michael.Voice && n.Verse >= 16);
+            n.Delete(michael);
+        }
+        foreach (var p in panels) p.IsOpen = false;
+        n.Stop();
     }
 
     private static async Task Pages()
@@ -157,6 +183,7 @@ internal static class SelfTest
         App.Narrator.Stop();
         App.Narrator.SetVoice(Voice.All[0]);
         App.Narrator.SetSpeed(1);
+        await Voices();
         await Open("read-refs", new ReadRoute(1001001), () =>
         {
             var reader = window.Page<ReadPage>()!;

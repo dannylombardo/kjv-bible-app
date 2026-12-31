@@ -189,7 +189,40 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(parseSimpleHTML("a <b>b</b> 1 < 2").map(\.text).joined(), "a b 1 < 2")
     }
 
-    /// The recordings that come with the app.
+    /// A voice's file becomes a folder of chapters, unless it is damaged.
+    func testUnpackingAVoice() throws {
+        func entry(_ name: String, _ data: Data) -> Data {
+            var head = Data(count: 512)
+            head.replaceSubrange(0..<name.utf8.count, with: Data(name.utf8))
+            head.replaceSubrange(124..<135, with: Data(String(format: "%011o", data.count).utf8))
+            return head + data + Data(count: (512 - data.count % 512) % 512)
+        }
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("kjv-voices-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let library = AudioLibrary(folder: root)
+        let chapter = Data((0..<70_000).map { UInt8(truncatingIfNeeded: $0 &* 7) })
+        let list = Data(#"{"chapters":{"43-3":{"seconds":12.5,"verses":[1.5,4]}}}"#.utf8)
+        let whole = entry("43-003.caf", chapter) + entry("index.json", list) + Data(count: 1024)
+
+        try whole.write(to: library.tar(.michael))
+        XCTAssertFalse(library.has(.michael))
+        try library.unpack(.michael)
+        XCTAssertTrue(library.has(.michael))
+        let john = try XCTUnwrap(library.chapters(.michael)[ChapterRef(43, 3)])
+        XCTAssertEqual(try Data(contentsOf: library.file(.michael, john)), chapter)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: root.path), ["michael"])
+        try library.delete(.michael)
+        XCTAssertFalse(library.has(.michael))
+
+        for bad in [Data(), whole.prefix(300), whole.prefix(40_000), entry("43-003.caf", chapter), entry("../index.json", list), Data("<html>".utf8) + Data(repeating: 60, count: 3000)] {
+            try bad.write(to: library.tar(.michael))
+            XCTAssertThrowsError(try library.unpack(.michael))
+            XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: root.path), [])
+        }
+    }
+
+    /// The downloaded recordings.
     func testRecordings() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("kjv-audio-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }

@@ -4,8 +4,22 @@ using KjvBible.Platform;
 
 namespace KjvBible.Ai;
 
-/// <summary>A language model the assistant can run, downloaded once from Hugging Face.</summary>
-public sealed record AiModel(string Key, string Name, string Size, string About, string Url)
+/// <summary>Something big that is downloaded once: a model for the assistant, or a voice for the audio Bible.</summary>
+public abstract record LargeFile(string Key, string Url)
+{
+    public abstract string File { get; }
+
+    public abstract bool Ready { get; }
+
+    /// <summary>Room it needs on the drive besides the file itself.</summary>
+    public virtual long Extra => 0;
+
+    /// <summary>What is left to do with the downloaded file, away from the window's thread.</summary>
+    public virtual void Finish() { }
+}
+
+/// <summary>A language model the assistant can run, from Hugging Face.</summary>
+public sealed record AiModel(string Key, string Name, string Size, string About, string Url) : LargeFile(Key, Url)
 {
     public static readonly AiModel[] All =
     [
@@ -17,12 +31,12 @@ public sealed record AiModel(string Key, string Name, string Size, string About,
 
     public static AiModel? Get(string? key) => All.FirstOrDefault(m => m.Key == key);
 
-    public string File => Path.Combine(Directory.CreateDirectory(Path.Combine(AppFolders.Local, "models")).FullName, Key + ".gguf");
+    public override string File => Path.Combine(Directory.CreateDirectory(Path.Combine(AppFolders.Local, "models")).FullName, Key + ".gguf");
 
-    public bool Ready => System.IO.File.Exists(File);
+    public override bool Ready => System.IO.File.Exists(File);
 }
 
-/// <summary>Downloads models. A download that stops half way carries on from there the next time.</summary>
+/// <summary>Downloads models and voices. A download that stops half way carries on from there the next time.</summary>
 public static class ModelStore
 {
     public sealed record Progress(long Done, long Total);
@@ -30,14 +44,17 @@ public static class ModelStore
     private static readonly HttpClient Http = new() { Timeout = Timeout.InfiniteTimeSpan };
     private static readonly Dictionary<string, CancellationTokenSource> Running = [];
 
-    public static bool IsRunning(AiModel m) => Running.ContainsKey(m.Key);
+    public static bool IsRunning(LargeFile m) => Running.ContainsKey(m.Key);
 
-    public static Progress? Latest { get; private set; }
+    private static readonly Dictionary<string, Progress> Latest = [];
+
+    /// <summary>How far a download is, or null when there is none.</summary>
+    public static Progress? ProgressOf(LargeFile m) => IsRunning(m) ? Latest.GetValueOrDefault(m.Key) ?? new(0, 0) : null;
 
     /// <summary>Raised on the caller's thread as a download moves on, ends or fails.</summary>
-    public static event Action<AiModel, Progress?, string?>? Changed;
+    public static event Action<LargeFile, Progress?, string?>? Changed;
 
-    public static async Task Download(AiModel m)
+    public static async Task Download(LargeFile m)
     {
         if (Running.ContainsKey(m.Key)) return;
         using var stop = new CancellationTokenSource();
@@ -46,26 +63,32 @@ public static class ModelStore
         var progress = new Progress<Progress>(p =>
         {
             if (!Running.ContainsKey(m.Key)) return;
-            Latest = p;
+            Latest[m.Key] = p;
             Changed?.Invoke(m, p, null);
         });
         try
         {
-            await Task.Run(() => Fetch(m, progress, stop.Token), stop.Token);
+            await Task.Run(async () =>
+            {
+                // It is all here already when only finishing it went wrong the last time.
+                if (!File.Exists(m.File)) await Fetch(m, progress, stop.Token);
+                m.Finish();
+            }, stop.Token);
         }
         catch (OperationCanceledException) { }
-        catch (Exception e) when (e is HttpRequestException or IOException)
+        catch (Exception e) when (e is HttpRequestException or IOException or InvalidDataException or UnauthorizedAccessException)
         {
             AppFolders.Log("Download", e);
             error = e is HttpRequestException ? "The download stopped. Check the internet connection and try again; it will carry on where it left off."
+                : e is InvalidDataException ? "The file arrived damaged. Try again."
                 : $"The file could not be saved: {e.Message}";
         }
         Running.Remove(m.Key);
-        Latest = null;
+        Latest.Remove(m.Key);
         Changed?.Invoke(m, null, error);
     }
 
-    private static async Task Fetch(AiModel m, IProgress<Progress> progress, CancellationToken stop)
+    private static async Task Fetch(LargeFile m, IProgress<Progress> progress, CancellationToken stop)
     {
         var part = m.File + ".part";
         var have = File.Exists(part) ? new FileInfo(part).Length : 0;
@@ -78,14 +101,14 @@ public static class ModelStore
             if (response.Content.Headers.ContentRange?.Length == have) File.Move(part, m.File, overwrite: true);
             else File.Delete(part);
             if (File.Exists(m.File)) return;
-            throw new HttpRequestException("The model changed on the server.");
+            throw new HttpRequestException("The file changed on the server.");
         }
         response.EnsureSuccessStatusCode();
         var resumed = response.StatusCode == HttpStatusCode.PartialContent;
         if (!resumed) have = 0;
         var total = have + (response.Content.Headers.ContentLength ?? 0);
-        if (new DriveInfo(Path.GetPathRoot(part)!).AvailableFreeSpace is var free && free < total - have + 200_000_000)
-            throw new IOException($"it needs {(total - have) / 1e9:0.0} GB free on this drive.");
+        if (new DriveInfo(Path.GetPathRoot(part)!).AvailableFreeSpace is var free && free < total - have + m.Extra + 200_000_000)
+            throw new IOException($"it needs {(total - have + m.Extra) / 1e9:0.0} GB free on this drive.");
         await using (var source = await response.Content.ReadAsStreamAsync(stop))
         await using (var target = new FileStream(part, resumed ? FileMode.Append : FileMode.Create, FileAccess.Write, FileShare.None, 1 << 20))
         {
@@ -104,12 +127,12 @@ public static class ModelStore
         File.Move(part, m.File, overwrite: true);
     }
 
-    public static void Cancel(AiModel m)
+    public static void Cancel(LargeFile m)
     {
         if (Running.TryGetValue(m.Key, out var stop)) stop.Cancel();
     }
 
-    public static void Delete(AiModel m)
+    public static void Delete(LargeFile m)
     {
         File.Delete(m.File);
         File.Delete(m.File + ".part");

@@ -20,6 +20,7 @@ import androidx.media3.session.SessionToken
 import app.kjvbible.BibleApp
 import app.kjvbible.MainActivity
 import com.google.common.util.concurrent.ListenableFuture
+import java.io.File
 
 /** The recordings' format: Opus in WebM. */
 internal const val AUDIO_TYPE = "webm"
@@ -133,7 +134,7 @@ class AudioEngine(private val context: Context) {
 
     private fun item(track: Track) = MediaItem.Builder()
         .setMediaId(track.key.toString())
-        .setUri(Recording.folder?.let { Uri.fromFile(it.resolve(track.path)) } ?: Uri.parse("asset:///${track.path}"))
+        .setUri(Uri.fromFile(File(track.path)))
         .setMediaMetadata(MediaMetadata.Builder().setTitle(track.title).setArtist("King James Bible").build())
         .build()
 }

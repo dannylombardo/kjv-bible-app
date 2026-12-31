@@ -1,12 +1,16 @@
 """The audio Bible: plays recorded chapters, verse by verse.
 
-The recordings come with the app: one folder per voice, made by tools/pack_audio.py.
+Each voice is one file, downloaded when it is wanted and unpacked into a folder of chapters. tools/release/publish-voices.sh
+makes those files.
 """
 
 from __future__ import annotations
 
 import json
 import logging
+import re
+import shutil
+import tarfile
 from bisect import bisect_right
 from dataclasses import dataclass
 
@@ -20,10 +24,13 @@ except (ImportError, ValueError):  # GStreamer's bindings are not installed
 from gi.repository import GLib, GObject
 
 from . import paths
+from .assistant import Download, Model
 
 log = logging.getLogger(__name__)
 
 VOICES = {"heart": ("Heart", "Woman, American"), "michael": ("Michael", "Man, American"), "george": ("George", "Man, British")}
+FILES = {key: Model(key, *VOICES[key], f"{mb} MB", mb * 1_000_000, f"https://github.com/dannylombardo/kjv-bible-app/releases/download/voices/kjv-voice-{key}-webm.tar", f"{key}.tar")
+         for key, mb in (("heart", 560), ("michael", 630), ("george", 600))}
 SLOWEST, FASTEST = 0.5, 2.0
 
 
@@ -47,11 +54,44 @@ class Chapter:
 
 
 def folder(voice):
-    return paths.DATA / "audio" / voice
+    return paths.USER_DATA / "voices" / voice
+
+
+def ready(voice):
+    return (folder(voice) / "index.json").is_file()
+
+
+def unpack(tar):
+    """Turns a voice's file into its folder. The list of chapters comes last in it, so a file cut short is noticed."""
+    target = tar.with_suffix("")
+    part = target.with_suffix(".unpacking")
+    shutil.rmtree(part, ignore_errors=True)
+    part.mkdir(parents=True)
+    try:
+        last = ""
+        with tarfile.open(tar, "r:") as t:
+            for m in t:
+                last = m.name
+                if not m.isfile() or not re.fullmatch(r"\d\d-\d{3}\.webm|index\.json", last):
+                    raise tarfile.ReadError(f"unexpected {last}")
+                with t.extractfile(m) as source, open(part / last, "wb") as f:
+                    shutil.copyfileobj(source, f, 1 << 20)
+        if last != "index.json":
+            raise tarfile.ReadError("incomplete")
+    except tarfile.TarError as e:
+        shutil.rmtree(part, ignore_errors=True)
+        tar.unlink()
+        raise OSError("the file arrived damaged") from e
+    except OSError:
+        shutil.rmtree(part, ignore_errors=True)
+        raise
+    shutil.rmtree(target, ignore_errors=True)
+    part.rename(target)
+    tar.unlink()
 
 
 def recorded(voice):
-    """The voice's chapters by (book, chapter), or none when the app was packaged without them."""
+    """The voice's chapters by (book, chapter), or none when it isn't downloaded."""
     try:
         index = json.loads((folder(voice) / "index.json").read_text())["chapters"]
     except OSError:
@@ -63,7 +103,8 @@ def recorded(voice):
 class Narrator(GObject.Object):
     """One for the whole app. "changed" says that the state below is different; everything runs on the main thread."""
 
-    __gsignals__ = {"changed": (GObject.SignalFlags.RUN_FIRST, None, ())}
+    __gsignals__ = {"changed": (GObject.SignalFlags.RUN_FIRST, None, ()), "voices": (GObject.SignalFlags.RUN_FIRST, None, ()),
+                    "choose": (GObject.SignalFlags.RUN_FIRST, None, ())}
 
     def __init__(self, bible, settings):
         super().__init__()
@@ -73,11 +114,41 @@ class Narrator(GObject.Object):
         self.verse, self.at, self.length, self.problem = 0, 0.0, 0.0, ""
         self._chapters, self._current = None, None
         self._player, self._tick, self._start_at, self._paused_start = None, 0, None, False
+        self.downloads: dict[str, Download] = {}
 
     @property
     def voice(self):
+        """The chosen voice, or another one if only that is downloaded."""
         v = self.settings.get_string("audio-voice")
-        return v if v in VOICES else "heart"
+        return v if v in VOICES and ready(v) else next(filter(ready, VOICES), v if v in VOICES else "heart")
+
+    # ------------------------------------------------------------------ Voices
+
+    def download(self, voice):
+        """The panel of voices shows `downloads`; "voices" says when to look again."""
+        self.downloads[voice] = Download(FILES[voice], lambda: self._downloaded(voice), folder(voice).parent, unpack)
+        self.emit("voices")
+
+    def _downloaded(self, voice):
+        d = self.downloads.get(voice)
+        if d and d.finished:
+            del self.downloads[voice]
+            if self.phase == "failed" and self._chapters is None:
+                self.stop()  # it only said that a voice was needed
+        self.emit("voices")
+
+    def cancel(self, voice):
+        if d := self.downloads.pop(voice, None):
+            d.cancelled = True
+        self.emit("voices")
+
+    def delete(self, voice):
+        if voice == self.voice:
+            self.stop()
+            self._chapters = None
+        shutil.rmtree(folder(voice), ignore_errors=True)
+        self.emit("voices")
+        self.emit("changed")
 
     @property
     def speed(self):
@@ -100,15 +171,20 @@ class Narrator(GObject.Object):
         if Gst is None:
             self._fail("Install gir1.2-gstreamer-1.0, gstreamer1.0-plugins-base and gstreamer1.0-plugins-good, then restart the app.")
             return
+        if not ready(self.voice):
+            self._chapters = None
+            self._fail("Download a voice to hear the Bible read aloud.")
+            self.emit("choose")
+            return
+        # Settles on this voice, so that another one arriving meanwhile doesn't take over.
+        self.settings.set_string("audio-voice", self.voice)
         if self._chapters is None:
             self._chapters = recorded(self.voice)
         found = self._chapters.get((book, chapter))
         if found:
             self._start(found, found.start_of(verse), paused)
-        elif self._chapters:
-            self._fail(f"{VOICES[self.voice][0]} hasn’t recorded {self.bible.label(book * 1000000 + chapter * 1000)} yet.")
         else:
-            self._fail("This copy of the app came without the recordings.")
+            self._fail(f"{VOICES[self.voice][0]} hasn’t recorded {self.bible.label(book * 1000000 + chapter * 1000)} yet.")
 
     def toggle(self):
         if self.phase == "playing":

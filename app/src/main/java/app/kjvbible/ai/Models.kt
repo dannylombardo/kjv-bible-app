@@ -5,7 +5,7 @@ import android.content.Context
 import android.net.Uri
 import java.io.File
 
-/** A model the study assistant can download and run on the phone. */
+/** A large file the app can download: a model the study assistant runs on the phone, or a voice of the audio reader. */
 data class AiModel(
     val key: String,
     val name: String,
@@ -14,6 +14,8 @@ data class AiModel(
     val bytes: Long,
     val url: String,
     val fileName: String,
+    /** Voices of the audio reader are downloaded the same way, into a folder of their own. */
+    val folder: String = "models",
 )
 
 object AiModels {
@@ -46,9 +48,7 @@ class ModelStore(private val context: Context) {
     private val prefs = context.getSharedPreferences("assistant", Context.MODE_PRIVATE)
     private val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
 
-    private fun dir(): File = File(context.getExternalFilesDir(null) ?: context.filesDir, "models").apply { mkdirs() }
-
-    fun file(model: AiModel) = File(dir(), model.fileName)
+    fun file(model: AiModel) = File(File(context.getExternalFilesDir(null) ?: context.filesDir, model.folder).apply { mkdirs() }, model.fileName)
 
     fun isReady(model: AiModel): Boolean {
         val f = file(model)
@@ -66,8 +66,8 @@ class ModelStore(private val context: Context) {
     fun start(model: AiModel, wifiOnly: Boolean) {
         cancel(model)
         val req = DownloadManager.Request(Uri.parse(model.url))
-            .setTitle("KJV Bible study assistant")
-            .setDescription("${model.name} model, ${model.sizeLabel}")
+            .setTitle(if (model.folder == "models") "KJV Bible study assistant" else "KJV Bible audio")
+            .setDescription("${model.name}, ${model.sizeLabel}")
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
             .setAllowedOverMetered(!wifiOnly)
             .setAllowedOverRoaming(false)
@@ -107,7 +107,7 @@ class ModelStore(private val context: Context) {
             return when (status) {
                 DownloadManager.STATUS_SUCCESSFUL -> {
                     prefs.edit().remove("dl_${model.key}").apply()
-                    if (activeKey == null) activeKey = model.key
+                    if (activeKey == null && model.folder == "models") activeKey = model.key
                     State.Ready
                 }
                 DownloadManager.STATUS_FAILED -> {

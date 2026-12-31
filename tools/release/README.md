@@ -14,19 +14,21 @@ The files land in `dist/`. The Android, Linux and Mac apps are also tested on Gi
 
 ## The audio Bible
 
-The apps carry all three voices inside, about 1.7 GB, which is too much for the repository. Recording and packing need a computer with an NVIDIA graphics card (about 6 hours) and ffmpeg:
+The apps come without voices. Each voice is a file of about 600 MB on the repository's `voices` release, which the apps download when someone picks it under Listen: `kjv-voice-<name>-webm.tar` for Android, Linux and Windows, `kjv-voice-<name>-apple.tar` for the Mac and iPhone. The names and sizes are written in each app (search for `kjv-voice-`). Don't delete that release or rename its files: installed apps look for them there.
+
+Recording and packing need a computer with an NVIDIA graphics card (about 6 hours) and ffmpeg:
 
     tools/record_audio.py --gpu --jobs 4 --voice af_heart --books 40-66 --out recordings/heart-nt   # and so on
     tools/pack_audio.py recordings packed
-    KJV_AUDIO=$PWD/packed tools/release/build-android.sh
+    tools/pack_audio.py recordings packed-apple --apple
 
-`KJV_AUDIO` works with every build here. Without it, an app builds and runs but says that it came without the recordings, so set it for anything people will install. The Mac and iPhone take recordings packed with `--apple`, passed to xcodebuild as `KJV_AUDIO=<folder>`. A finished app must stay under 2 GB, the most that a GitHub release takes in one file.
-
-GitHub's builds take the packed recordings from the repository's `audio` release, through `tools/release/get-audio.sh`. A build on `main` stops at once when they are missing or incomplete, so nothing is published without voices; pull requests build without them. To put them there, from a computer with a signed-in GitHub CLI:
+The packed recordings are kept on the `audio` release. To put them there, from a computer with a signed-in GitHub CLI:
 
     tar -cf kjv-audio-webm.tar -C packed audio
     tar -cf kjv-audio-apple.tar -C packed-apple audio
-    gh release create audio --prerelease --title "Recordings for the builds" --notes "Not an app: the builds take their voices from here." kjv-audio-webm.tar kjv-audio-apple.tar
+    gh release create audio --prerelease --title "Recordings" --notes "Not an app: the voices the apps download are made from these." kjv-audio-webm.tar kjv-audio-apple.tar
+
+Then the "Voices" workflow checks them, splits them and publishes the `voices` release.
 
 ## Publishing
 

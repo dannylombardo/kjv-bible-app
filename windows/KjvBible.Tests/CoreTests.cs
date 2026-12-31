@@ -1,3 +1,4 @@
+using System.Formats.Tar;
 using KjvBible.Core;
 using Xunit;
 
@@ -179,7 +180,7 @@ public sealed class GroundingTests(BibleFixture fixture)
     public void PlaceNamesReadNaturally(string raw, string name) => Assert.Equal(name, BibleStore.PlaceName(raw));
 }
 
-/// <summary>The recordings that come with the app.</summary>
+/// <summary>The downloaded recordings.</summary>
 public sealed class AudioTests
 {
     [Fact]
@@ -201,6 +202,49 @@ public sealed class AudioTests
         finally
         {
             Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void UnpacksAVoice()
+    {
+        var root = Directory.CreateTempSubdirectory("kjv-audio").FullName;
+        try
+        {
+            var library = new AudioLibrary(root);
+            var voice = Voice.Get("michael");
+            var chapter = new byte[70_000];
+            new Random(1).NextBytes(chapter);
+            var list = """{"chapters":{"43-3":{"seconds":12.5,"verses":[1.5,4]}}}"""u8.ToArray();
+
+            byte[] Tar(params (string Name, byte[] Data)[] files)
+            {
+                var data = new MemoryStream();
+                using (var writer = new TarWriter(data, TarEntryFormat.Ustar, leaveOpen: true))
+                    foreach (var (name, bytes) in files) writer.WriteEntry(new UstarTarEntry(TarEntryType.RegularFile, name) { DataStream = new MemoryStream(bytes) });
+                return data.ToArray();
+            }
+
+            var whole = Tar(("43-003.webm", chapter), ("index.json", list));
+            File.WriteAllBytes(library.Tar(voice), whole);
+            library.Unpack(voice);
+            Assert.True(library.Has(voice));
+            Assert.Equal(chapter, File.ReadAllBytes(library.File(voice, library.Chapters(voice)[new ChapterRef(43, 3)])));
+            Assert.Equal(["michael"], Directory.GetFileSystemEntries(root).Select(Path.GetFileName));
+            library.Delete(voice);
+            Assert.False(library.Has(voice));
+
+            // Damaged files are thrown away.
+            foreach (var bad in new[] { [], whole[..300], whole[..40_000], whole[..71_000], Tar(("43-003.webm", chapter)), Tar(("../index.json", list)), new byte[5000].Select(_ => (byte)'<').ToArray() })
+            {
+                File.WriteAllBytes(library.Tar(voice), bad);
+                Assert.Throws<InvalidDataException>(() => library.Unpack(voice));
+                Assert.Empty(Directory.GetFileSystemEntries(root));
+            }
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
         }
     }
 

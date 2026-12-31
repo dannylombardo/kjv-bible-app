@@ -5,10 +5,8 @@ import SwiftUI
 struct ListenBar: View {
     @Environment(AppModel.self) private var app
     @Environment(WindowModel.self) private var window
-    @State private var choosing = false
-
     var body: some View {
-        let narrator = app.narrator
+        @Bindable var narrator = app.narrator
         HStack(spacing: 12) {
             Button(action: show) {
                 VStack(alignment: .leading, spacing: 1) {
@@ -35,10 +33,10 @@ struct ListenBar: View {
             } else {
                 Spacer(minLength: 0)
             }
-            Button("\(narrator.voice.name) \(times(narrator.speed))") { choosing.toggle() }
+            Button("\(narrator.voice.name) \(times(narrator.speed))") { narrator.choosing.toggle() }
                 .monospacedDigit()
                 .help("Voice and Speed")
-                .popover(isPresented: $choosing, arrowEdge: .top) { VoicePopover() }
+                .popover(isPresented: $narrator.choosing, arrowEdge: .top) { VoicePopover() }
             button("Stop Reading Aloud", "xmark") { narrator.stop() }
         }
         .padding(.horizontal, 16)
@@ -81,14 +79,11 @@ private struct VoicePopover: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {
-        @Bindable var narrator = app.narrator
+        let narrator = app.narrator
         VStack(alignment: .leading, spacing: 14) {
-            Picker("Voice", selection: $narrator.voice) {
-                ForEach(Voice.allCases) { v in
-                    Text("\(v.name)  \(Text(v.about).foregroundStyle(.secondary))").tag(v)
-                }
-            }
-            .pickerStyle(.radioGroup)
+            ForEach(Voice.allCases) { VoiceRow(voice: $0) }
+            Text("Each voice is downloaded once and then works offline.").font(.caption).foregroundStyle(.secondary)
+            Divider()
             HStack {
                 Text("Speed")
                 Button { narrator.setSpeed(narrator.speed - 0.1) } label: { Label("Slower", systemImage: "tortoise") }
@@ -100,6 +95,52 @@ private struct VoicePopover: View {
             .buttonStyle(.borderless)
         }
         .padding(16)
-        .frame(width: 320)
+        .frame(width: 340)
+    }
+}
+
+/// One voice: pick it once it is here, or download it.
+private struct VoiceRow: View {
+    @Environment(AppModel.self) private var app
+    let voice: Voice
+
+    var body: some View {
+        let narrator = app.narrator
+        let ready = narrator.installed.contains(voice)
+        let chosen = ready && narrator.voice == voice
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                Button { narrator.voice = voice } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: chosen ? "checkmark.circle.fill" : "circle")
+                            .foregroundStyle(chosen ? AnyShapeStyle(.tint) : AnyShapeStyle(.tertiary)).accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(voice.name)
+                            Text(voice.about).font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .disabled(!ready)
+                .accessibilityAddTraits(chosen ? .isSelected : [])
+                if ready {
+                    Button { narrator.delete(voice) } label: { Label("Delete \(voice.name)", systemImage: "trash").labelStyle(.iconOnly) }
+                        .buttonStyle(.borderless).help("Delete \(voice.name)")
+                } else if narrator.downloads[voice] == nil {
+                    Button("Download (\(voice.megabytes) MB)") { narrator.download(voice) }.accessibilityLabel("Download \(voice.name), \(voice.megabytes) megabytes")
+                } else if narrator.canCancel(voice) {
+                    Button("Cancel") { narrator.cancelDownload(voice) }
+                }
+            }
+            if let done = narrator.downloads[voice] {
+                HStack {
+                    ProgressView(value: done)
+                    Text(done, format: .percent.precision(.fractionLength(0))).font(.caption).monospacedDigit()
+                }
+            }
+            if let p = narrator.downloadProblems[voice] { Text(p).font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true) }
+        }
     }
 }

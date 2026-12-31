@@ -35,13 +35,12 @@ Name: desktopicon; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
 [InstallDelete]
 ; Files of an earlier version that this one no longer has.
 Type: filesandordirs; Name: "{app}\Assets"
+; (The voices came with the app for a while. Now they are downloaded in it.)
 Type: filesandordirs; Name: "{app}\audio"
 Type: filesandordirs; Name: "{app}\runtimes"
 
 [Files]
-Source: "{#Source}\*"; DestDir: "{app}"; Excludes: "\audio"; Flags: recursesubdirs ignoreversion
-; The recordings are compressed already.
-Source: "{#Source}\audio\*"; DestDir: "{app}\audio"; Flags: recursesubdirs ignoreversion nocompression skipifsourcedoesntexist
+Source: "{#Source}\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; AppUserModelID: "dannylombardo.KJVBible"
@@ -61,6 +60,7 @@ Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags
 ; Things the app can download again. Bookmarks, notes and settings are kept.
 Type: filesandordirs; Name: "{localappdata}\{#AppName}\map"
 Type: filesandordirs; Name: "{localappdata}\{#AppName}\models"
+Type: filesandordirs; Name: "{localappdata}\{#AppName}\voices"
 
 [Code]
 function MsiEnumRelatedProducts(Upgrade: String; Reserved, Index: DWORD; Product: String): UINT;

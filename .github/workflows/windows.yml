@@ -35,14 +35,6 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
-      # Before anything slow, so a build that would have no voices stops here. Only main's builds are published.
-      - name: Recordings
-        if: github.ref == 'refs/heads/main'
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: tools/release/get-audio.sh webm voices
-
       - name: Test the Bible engine
         run: dotnet test windows/KjvBible.Tests -c Release
 
@@ -50,7 +42,6 @@ jobs:
         run: |
           dotnet publish windows/KjvBible -c Release -o dist/app -p:DebugType=none
           if ($LASTEXITCODE) { exit 1 }
-          if (Test-Path voices) { Move-Item voices/audio dist/app/audio }
 
       - name: What was built
         run: Get-ChildItem dist/app -Recurse -File | Where-Object { $_.Length -gt 3MB -or $_.Extension -in '.pri', '.xbf' } | Format-Table Length, FullName -AutoSize

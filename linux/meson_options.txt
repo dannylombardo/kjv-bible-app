@@ -1,3 +1,2 @@
 option('app_version', type: 'string', value: '', description: 'Version shown in About; CI passes 2.0.<build number>')
 option('systemd', type: 'boolean', value: true, description: 'Install the user timer behind the daily verse notification')
-option('audio', type: 'string', value: '', description: 'Folder made by tools/pack_audio.py, whose recordings go in the package')

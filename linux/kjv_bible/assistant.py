@@ -52,10 +52,11 @@ Rules:
 
 
 class Download:
-    """Fetches a model, picking up where an interrupted download stopped."""
+    """Fetches a model, or a voice for the audio Bible, into a folder. Picks up where an interrupted download stopped.
+    `finish` is given the file, still off the main thread, before the download counts as finished."""
 
-    def __init__(self, model, on_change):
-        self.model, self.on_change = model, on_change
+    def __init__(self, model, on_change, folder=None, finish=None):
+        self.model, self.on_change, self.folder, self.finish = model, on_change, folder or ModelStore.folder(), finish
         self.done, self.total, self.error, self.finished, self.cancelled = 0, model.bytes, None, False, False
         threading.Thread(target=self._run, daemon=True).start()
 
@@ -63,7 +64,7 @@ class Download:
         GLib.idle_add(lambda: (self.on_change(), False)[1])
 
     def _run(self):
-        target = ModelStore.folder() / self.model.file
+        target = self.folder / self.model.file
         part = target.with_name(target.name + ".part")
         try:
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -95,10 +96,12 @@ class Download:
             if self.done < self.total:
                 raise OSError("the connection was lost")
             os.replace(part, target)
+            if self.finish:
+                self.finish(target)
             self.finished = True
         except (OSError, ValueError) as e:
             self.error = str(getattr(e, "reason", None) or e)
-            log.warning("model download: %s", e)
+            log.warning("download of %s: %s", self.model.file, e)
         self._notify()
 
 

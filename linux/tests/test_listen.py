@@ -1,9 +1,14 @@
 """Reads a chapter aloud in the real app, from silent recordings. Needs a display and GStreamer."""
 
+import dataclasses
+import io
 import json
 import os
+import tarfile
 import tempfile
+import threading
 import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import gi
 
@@ -32,6 +37,47 @@ def record(folder, first):
     (folder / "index.json").write_text(json.dumps({"chapters": chapters}))
 
 
+def pack(folder):
+    """What tools/release/publish-voices.sh makes."""
+    out = io.BytesIO()
+    with tarfile.open(fileobj=out, mode="w", format=tarfile.USTAR_FORMAT) as t:
+        for f in sorted(folder.iterdir()):  # index.json is last
+            t.add(f, f.name)
+    return out.getvalue()
+
+
+class Files(ThreadingHTTPServer):
+    """Serves one file, and hangs up after `limit` bytes of it."""
+
+    def __init__(self, data):
+        self.data, self.limit, self.asked = data, len(data), []
+        super().__init__(("127.0.0.1", 0), Answer)
+        threading.Thread(target=self.serve_forever, daemon=True).start()
+
+
+class Answer(BaseHTTPRequestHandler):
+    def do_GET(self):
+        s, asked = self.server, self.headers.get("Range")
+        s.asked.append(asked)
+        start = int(asked[6:-1]) if asked else 0
+        self.send_response(206 if asked else 200)
+        self.send_header("Content-Length", str(len(s.data) - start))
+        self.end_headers()
+        self.wfile.write(s.data[start : s.limit])
+
+    def log_message(self, *_):
+        pass
+
+
+def picture(widget, file):
+    from gi.repository import Graphene
+
+    w, h, shot = widget.get_width(), widget.get_height(), Gtk.Snapshot()
+    Gtk.WidgetPaintable.new(widget).snapshot(shot, w, h)
+    if node := shot.to_node():
+        widget.get_native().get_renderer().render_texture(node, Graphene.Rect().init(0, 0, w, h)).save_to_png(file)
+
+
 @unittest.skipUnless(Gtk.init_check(), "no display")
 class Listening(unittest.TestCase):
     def test_reads_along(self):
@@ -45,9 +91,7 @@ class Listening(unittest.TestCase):
             module.USER_DATA = paths.Path(home.name)
             module.OLD_APP = []
         for voice, first in (("heart", 2.5), ("george", 4.5)):
-            record(paths.Path(home.name) / "audio" / voice, first)
-        before, narrator.folder = narrator.folder, lambda voice: paths.Path(home.name) / "audio" / voice
-        self.addCleanup(setattr, narrator, "folder", before)
+            record(paths.Path(home.name) / "voices" / voice, first)
         from kjv_bible.application import Application
 
         app = Application()
@@ -114,9 +158,43 @@ class Listening(unittest.TestCase):
         until(lambda: n.phase == "failed")
         self.assertEqual(n.problem, "George hasn’t recorded John 6 yet.")
 
-        n.set_voice("michael")
-        until(lambda: n.phase == "failed")
-        self.assertEqual(n.problem, "This copy of the app came without the recordings.")
+        # Deleting the voice in use leaves the other; without any, Listen asks for one to be downloaded.
+        n.delete("george")
+        self.assertEqual((n.voice, n.phase), ("heart", "off"))
+        tar = pack(narrator.folder("heart"))
+        n.delete("heart")
+        n.play(43, 3)
+        self.assertEqual((n.phase, n.problem), ("failed", "Download a voice to hear the Bible read aloud."))
+        self.assertTrue(reader.listen_bar.choice.get_popover().get_visible())
+        if folder := os.environ.get("LISTEN_SHOT"):
+            wait = []
+            GLib.timeout_add(800, lambda: (wait.append(1), False)[1])
+            until(lambda: wait)
+            picture(reader.listen_bar.choice.get_popover(), f"{folder}/voices.png")
+
+        # A real download, first cut off half way.
+        server = Files(tar)
+        self.addCleanup(server.shutdown)
+        narrator.FILES["heart"] = dataclasses.replace(narrator.FILES["heart"], url=f"http://127.0.0.1:{server.server_port}/heart.tar")
+        server.limit = len(tar) // 2
+        n.download("heart")
+        until(lambda: n.downloads["heart"].error)
+        self.assertFalse(narrator.ready("heart"))
+        server.limit = len(tar)
+        n.download("heart")
+        until(lambda: narrator.ready("heart") and not n.downloads)
+        self.assertEqual(server.asked[-1], f"bytes={len(tar) // 2}-")
+        self.assertEqual(sorted(p.name for p in narrator.folder("heart").parent.iterdir()), ["heart"])
+        self.assertEqual(n.phase, "off")
+        n.play(43, 3, 16)
+        until(lambda: n.phase == "playing" and n.at > 123.0)
+
+        # A file that isn't a whole voice is thrown away.
+        for bad in (tar[: len(tar) // 2], b"<html>" * 500):
+            file = narrator.folder("michael").with_suffix(".tar")
+            file.write_bytes(bad)
+            self.assertRaises(OSError, narrator.unpack, file)
+            self.assertEqual(sorted(p.name for p in file.parent.iterdir()), ["heart"])
         n.stop()
         for w in app.get_windows():
             w.close()

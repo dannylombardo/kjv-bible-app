@@ -151,7 +151,7 @@ public sealed partial class AskPage : AppPage
         {
             (_model, _open) = (model, open);
             Content = Ui.Boxed(Ui.Column(8, Ui.Row(8, Ui.Text(model.Name, "Strong"), Ui.Badge(model.Size)), Ui.Text(model.About, "Secondary"), _state));
-            Update(ModelStore.IsRunning(model) ? ModelStore.Latest ?? new(0, 0) : null, null);
+            Update(ModelStore.ProgressOf(model), null);
         }
 
         private ProgressBar? _bar;

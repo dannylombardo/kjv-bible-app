@@ -6,7 +6,7 @@ from gi.repository import Gtk, Pango
 
 from . import ui
 from .bible import vid
-from .narrator import FASTEST, SLOWEST, VOICES
+from .narrator import FASTEST, FILES, SLOWEST, VOICES, ready
 
 
 def clock(seconds):
@@ -38,21 +38,51 @@ class ListenBar(Gtk.Revealer):
         close = ui.button(icon="window-close-symbolic", tooltip="Stop reading aloud", on_click=n.stop)
         self.set_child(ui.hbox(about, self.back, self.main, self.ahead, self.slider, self.choice, close, spacing=4, css_classes=["listen-bar"]))
         n.connect("changed", lambda *_: self.refresh())
+        n.connect("voices", lambda *_: self.show_voices())
+        n.connect("choose", lambda *_: self.choice.popup())
         self.refresh()
 
-    def _choices(self):
-        voices = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.NONE)
+    def show_voices(self):
+        """One row per voice: downloaded ones can be picked, the others downloaded."""
+        n = self.narrator
+        moving = {key: f"{d.done / 1e6:.0f} of {d.total / 1e6:.0f} MB" if d.done < d.total else "Almost ready…" for key, d in n.downloads.items() if not d.error}
+        shown = [(ready(key), key in moving, key in n.downloads) for key in VOICES]
+        if shown == self._shown:  # only a download moved on; its Cancel button stays where it is
+            for key, text in moving.items():
+                self.rows[key].set_subtitle(text)
+            return
+        self._shown = shown
+        self.rows = {}
+        self.voices.remove_all()
         self.checks = {}
         first = None
         for key, (name, about) in VOICES.items():
-            check = Gtk.CheckButton(group=first, active=key == self.narrator.voice, valign=Gtk.Align.CENTER)
+            d, have = n.downloads.get(key), ready(key)
+            check = Gtk.CheckButton(group=first, active=have and key == n.voice, sensitive=have, valign=Gtk.Align.CENTER)
             first = first or check
-            check.connect("toggled", lambda c, key=key: c.get_active() and not self._quiet and self.narrator.set_voice(key))
-            row = ui.row(name, about)
+            check.connect("toggled", lambda c, key=key: c.get_active() and not self._quiet and n.set_voice(key))
+            if have:
+                button = ui.button(None, "user-trash-symbolic", lambda key=key: n.delete(key), "flat", valign=Gtk.Align.CENTER, tooltip=f"Delete {name}")
+            elif key in moving:
+                about = moving[key]
+                button = ui.button("Cancel", None, lambda key=key: n.cancel(key), valign=Gtk.Align.CENTER)
+            else:
+                about = f"{about} · {FILES[key].size}"
+                if d:
+                    about = f"The download stopped: {d.error}. It will continue where it left off."
+                button = ui.button("Resume" if d else "Download", None, lambda key=key: n.download(key), valign=Gtk.Align.CENTER)
+            row = ui.row(name, about, suffix=[button])
             row.add_prefix(check)
-            row.set_activatable_widget(check)
-            self.checks[key] = check
-            voices.append(row)
+            if have:
+                row.set_activatable_widget(check)
+                self.checks[key] = check
+            self.rows[key] = row
+            self.voices.append(row)
+
+    def _choices(self):
+        self._shown = None
+        self.voices = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.NONE)
+        self.show_voices()
         self.speed = Gtk.Scale(hexpand=True, digits=1, draw_value=False)
         self.speed.set_range(SLOWEST, FASTEST)
         self.speed.set_increments(0.1, 0.1)
@@ -63,8 +93,8 @@ class ListenBar(Gtk.Revealer):
         change = lambda by: self.narrator.set_speed(self.narrator.speed + by)  # noqa: E731
         slower = ui.button(icon="list-remove-symbolic", tooltip="Slower", on_click=lambda: change(-0.1))
         faster = ui.button(icon="list-add-symbolic", tooltip="Faster", on_click=lambda: change(0.1))
-        body = ui.vbox(ui.label("Voice", "heading"), voices, ui.hbox(ui.label("Speed", "heading", hexpand=True), self.speed_label), ui.hbox(slower, self.speed, faster),
-                       spacing=10, margin_top=10, margin_bottom=10, margin_start=10, margin_end=10, width_request=270)
+        body = ui.vbox(ui.label("Voice", "heading"), self.voices, ui.label("Each voice is downloaded once and then works offline.", "caption", "dim-label"), ui.hbox(ui.label("Speed", "heading", hexpand=True), self.speed_label), ui.hbox(slower, self.speed, faster),
+                       spacing=10, margin_top=10, margin_bottom=10, margin_start=10, margin_end=10, width_request=360)
         return Gtk.Popover(child=body)
 
     def _dragged(self, _scale, _scroll, value):
@@ -77,7 +107,8 @@ class ListenBar(Gtk.Revealer):
         self._quiet = True
         name = VOICES[n.voice][0]
         self.choice.set_label(f"{name} {times(n.speed)}")
-        self.checks[n.voice].set_active(True)
+        if n.voice in self.checks:
+            self.checks[n.voice].set_active(True)
         self.speed.set_value(n.speed)
         self.speed_label.set_text(times(n.speed))
         self._quiet = False

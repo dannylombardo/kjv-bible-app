@@ -19,7 +19,7 @@ public sealed partial class SettingsPage : AppPage
         ("Timeline", "Theographic Bible Metadata by Robert Rouse, CC BY-SA 4.0, following Ussher's chronology. Eras, prophets, book dates and journeys compiled for this app."),
         ("Webster's 1828 dictionary", "Public domain. Parsed edition from github.com/kayson-argyle/websters_1828."),
         ("Study assistant", "llama.cpp and LLamaSharp (MIT) running Qwen models by Alibaba (Apache 2.0) from Hugging Face."),
-        ("Audio", "Chapters read by the voices Heart, Michael and George of the Kokoro speech model (Apache 2.0)."),
+        ("Audio", "Chapters read by the voices Heart, Michael and George of the Kokoro speech model (Apache 2.0), downloaded in the app."),
         ("Maps", "OpenFreeMap, © OpenMapTiles, © OpenStreetMap contributors. Offline map: Natural Earth, public domain. Drawn with MapLibre GL JS (BSD 3-Clause)."),
         ("Fonts", "IM Fell English, Texturina, Literata, Lora, EB Garamond, Crimson Pro, Nunito, Inter and Atkinson Hyperlegible, SIL Open Font License."),
     ];
@@ -60,7 +60,7 @@ public sealed partial class SettingsPage : AppPage
                 () => _ = Windows.System.Launcher.LaunchFolderPathAsync(Path.GetDirectoryName(AppFolders.UserDatabase)))),
             Ui.Text("About", "Section"),
             Ui.Boxed(Ui.Column(12, [Ui.Text($"KJV Bible for Windows {typeof(App).Assembly.GetName().Version?.ToString(3)}", "Strong"),
-                Ui.Text("Everything works offline. The detailed street and terrain map, and downloading an assistant model, use the internet."),
+                Ui.Text("Everything works offline. The detailed street and terrain map, and downloading a voice or an assistant model, use the internet."),
                 .. Credits.Select(c => (UIElement)Ui.Column(0, Ui.Text(c.Title, "Strong"), Ui.Text(c.Text, "Secondary")))]))), 860);
     }
 

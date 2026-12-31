@@ -59,10 +59,8 @@ android {
             }
         }
     }
-    // The recordings, made by tools/pack_audio.py. They are too big for the repository; without them the app has no voices.
-    System.getenv("KJV_AUDIO")?.let { sourceSets["main"].assets.srcDir(it) }
     androidResources {
-        noCompress += listOf("dat", "webm")
+        noCompress += "dat"
     }
     lint {
         // Lint in this AGP can't read Kotlin 2.4 metadata yet; debug lint still runs locally.

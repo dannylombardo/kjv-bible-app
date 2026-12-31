@@ -1,10 +1,12 @@
 package app.kjvbible
 
+import android.app.DownloadManager
 import android.content.ComponentName
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -18,12 +20,14 @@ import app.kjvbible.audio.Narration
 import app.kjvbible.audio.NarrationService
 import app.kjvbible.audio.Narrator
 import app.kjvbible.audio.Recording
+import app.kjvbible.audio.BadArchive
 import app.kjvbible.audio.Voice
 import app.kjvbible.data.VerseLayout
 import java.io.File
-import java.nio.file.Files
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -31,8 +35,9 @@ import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowDialog
 
-/** The audio reader plays a recording from the app, follows it verse by verse and says so when a chapter isn't recorded. */
+/** The audio reader downloads a voice, plays it, follows it verse by verse and says so when a chapter isn't recorded. */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = "w411dp-h914dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -41,17 +46,17 @@ class AudioReaderTest {
     val rule = createEmptyComposeRule()
 
     private lateinit var scenario: ActivityScenario<MainActivity>
-    private val folder = Files.createTempDirectory("kjv-audio").toFile()
+    private val folder get() = ApplicationProvider.getApplicationContext<BibleApp>().getExternalFilesDir(null)!!.resolve("voices")
 
     /** Silence with a verse every 8 seconds, starting at [first]. */
     private fun chapter(voice: String, chapter: Int, verses: Int, first: Double): String {
         val sound = javaClass.getResource("/silence.webm")!!.readBytes()
-        folder.resolve("audio/$voice").apply { mkdirs() }.resolve("43-00$chapter.webm").writeBytes(sound)
+        folder.resolve(voice).apply { mkdirs() }.resolve("43-00$chapter.webm").writeBytes(sound)
         return "\"43-$chapter\":{\"seconds\":${verses * 8 + 12.0},\"verses\":[${(0 until verses).joinToString(",") { "${it * 8 + first}" }}]}"
     }
 
     private fun list(voice: String, vararg chapters: String) =
-        folder.resolve("audio/$voice/index.json").writeText(chapters.joinToString(",", "{\"chapters\":{", "}}"))
+        folder.resolve("$voice/index.json").writeText(chapters.joinToString(",", "{\"chapters\":{", "}}"))
 
     @Before
     fun record() {
@@ -60,12 +65,10 @@ class AudioReaderTest {
         shadowOf(app).declareComponentUnbindable(ComponentName(app, NarrationService::class.java))
         list("heart", chapter("heart", 3, 36, 3.5), chapter("heart", 4, 54, 3.5))
         list("george", chapter("george", 3, 36, 5.5))
-        Recording.folder = folder
     }
 
     @After
     fun close() {
-        Recording.folder = null
         folder.deleteRecursively()
     }
 
@@ -88,7 +91,8 @@ class AudioReaderTest {
         val folder = System.getenv("READER_SHOTS") ?: return
         rule.waitForIdle()
         scenario.onActivity {
-            val view = it.window.decorView
+            // A sheet is a window of its own.
+            val view = ShadowDialog.getLatestDialog()?.takeIf { d -> d.isShowing }?.window?.decorView ?: it.window.decorView
             val image = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
             view.draw(Canvas(image))
             File(folder, "$name.png").outputStream().use { out -> image.compress(Bitmap.CompressFormat.PNG, 100, out) }
@@ -159,8 +163,64 @@ class AudioReaderTest {
         rule.waitUntil(20_000) { state()?.phase == Narration.Phase.FAILED }
         assertEquals("Heart hasn't recorded John 9 yet.", state()?.problem)
         shot("audio-missing")
-        // Michael isn't in this copy of the app at all.
-        onNarrator { it.setVoice(Voice.MICHAEL) }
-        rule.waitUntil(20_000) { state()?.problem == "This copy of the app came without the recordings." }
+    }
+
+    /** What tools/release/publish-voices.sh makes, with only John 3 in it. */
+    private fun pack(voice: String): ByteArray {
+        val files = folder.resolve(voice).list()!!.sorted() // index.json is last
+        val tar = ProcessBuilder(listOf("tar", "--format=ustar", "-C", folder.resolve(voice).path, "-cf", "-") + files).start()
+        return tar.inputStream.readBytes().also { folder.resolve(voice).deleteRecursively() }
+    }
+
+    @Test
+    fun offersVoicesToDownload() {
+        val george = pack("george")
+        folder.resolve("heart").deleteRecursively()
+        open(3)
+        rule.onNodeWithContentDescription("Listen to this chapter").performClick()
+        rule.waitUntil(10_000) { rule.onAllNodesWithText("Hear the whole Bible", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(null, state())
+        rule.mainClock.advanceTimeBy(1_500)
+        shot("audio-download")
+
+        val manager = shadowOf(ApplicationProvider.getApplicationContext<BibleApp>().getSystemService(DownloadManager::class.java))
+        rule.onNodeWithContentDescription("Download George", substring = true).performClick()
+        rule.waitUntil(5_000) { manager.requestCount == 1 }
+        val request = shadowOf(manager.getRequest(0))
+        assertEquals(Voice.GEORGE.download.url, request.uri.toString())
+        rule.waitUntil(10_000) { rule.onAllNodesWithText("Cancel").fetchSemanticsNodes().isNotEmpty() }
+        shot("audio-downloading")
+
+        File(request.destination.path!!).writeBytes(george)
+        request.status = DownloadManager.STATUS_SUCCESSFUL
+        rule.waitUntil(20_000) { rule.onAllNodesWithContentDescription("Delete George").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(false, File(request.destination.path!!).exists())
+        onNarrator {
+            assertEquals(Voice.GEORGE, it.voice.value)
+            it.choosing.value = false
+            it.play(43, 3, 16)
+        }
+        rule.waitUntil(20_000) { state()?.let { it.verse == 16 && it.at >= 125.5 } == true }
+
+        // Deleting the only voice stops the reading, and Listen offers them again.
+        onNarrator { it.delete(Voice.GEORGE) }
+        assertEquals(null, state())
+        onNarrator {
+            it.play(43, 3)
+            assertEquals(true, it.choosing.value)
+        }
+    }
+
+    @Test
+    fun noticesADamagedDownload() {
+        val whole = pack("heart")
+        val to = folder.resolve("part").apply { mkdirs() }
+        Recording.unpack(whole.inputStream(), to)
+        assertEquals(listOf("43-003.webm", "43-004.webm", "index.json"), to.list()!!.sorted())
+        assertArrayEquals(javaClass.getResource("/silence.webm")!!.readBytes(), to.resolve("43-004.webm").readBytes())
+        for (cut in listOf(0, 100, whole.size / 3, whole.size / 2)) {
+            assertThrows(BadArchive::class.java) { Recording.unpack(whole.copyOf(cut).inputStream(), to) }
+        }
+        assertThrows(BadArchive::class.java) { Recording.unpack("<html>Not found</html>".repeat(100).byteInputStream(), to) }
     }
 }
