@@ -2,6 +2,7 @@ package app.kjvbible.ai
 
 import android.content.Context
 import android.content.IosPaths
+import app.kjvbible.audio.Voice
 import java.io.File
 import kotlin.concurrent.Volatile
 import platform.Foundation.NSError
@@ -20,7 +21,7 @@ import platform.darwin.NSObject
 import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
 
-/** A model the study assistant can download and run on this iPhone or iPad. */
+/** A large file the app can download: a model the study assistant runs on this device, or a voice of the audio reader. */
 data class AiModel(
     val key: String,
     val name: String,
@@ -29,6 +30,8 @@ data class AiModel(
     val bytes: Long,
     val url: String,
     val fileName: String,
+    /** Voices of the audio reader are downloaded the same way, into a folder of their own. */
+    val folder: String = "models",
 )
 
 // Same models as the Android app (LiteRT-LM runs the same .litertlm files on iOS).
@@ -57,18 +60,20 @@ object AiModels {
     fun byKey(key: String?) = all.firstOrNull { it.key == key }
 }
 
+private fun downloadable(key: String?) = AiModels.byKey(key) ?: Voice.entries.map { it.download }.firstOrNull { it.key == key }
+
 /** Downloads models with a background URL session, so a large download carries on after leaving the app. */
 class ModelStore(context: Context) {
     private val prefs = context.getSharedPreferences("assistant", Context.MODE_PRIVATE)
 
-    private fun dir(): File = File(IosPaths.dataDir, "models").apply {
+    private fun dir(name: String): File = File(IosPaths.dataDir, name).apply {
         if (!exists()) {
             mkdirs()
             IosPaths.skipBackup(this)
         }
     }
 
-    fun file(model: AiModel) = File(dir(), model.fileName)
+    fun file(model: AiModel) = File(dir(model.folder), model.fileName)
 
     fun isReady(model: AiModel): Boolean {
         val f = file(model)
@@ -122,7 +127,7 @@ class ModelStore(context: Context) {
             }
             p?.finished == true || (p == null && file(model).exists()) -> {
                 setDownloading(model, false)
-                if (activeKey == null) activeKey = model.key
+                if (activeKey == null && model.folder == "models") activeKey = model.key
                 State.Ready
             }
             // iOS has no record of the download (for example, the app was force-quit, which stops it).
@@ -158,20 +163,20 @@ object ModelDownloads {
             totalBytesWritten: Long,
             totalBytesExpectedToWrite: Long,
         ) {
-            val model = AiModels.byKey(downloadTask.taskDescription) ?: return
+            val model = downloadable(downloadTask.taskDescription) ?: return
             val total = totalBytesExpectedToWrite.takeIf { it > 0 } ?: model.bytes
             onMain { progress[model.key] = Progress(totalBytesWritten, total) }
         }
 
         override fun URLSession(session: NSURLSession, downloadTask: NSURLSessionDownloadTask, didFinishDownloadingToURL: NSURL) {
-            val model = AiModels.byKey(downloadTask.taskDescription) ?: return
+            val model = downloadable(downloadTask.taskDescription) ?: return
             val code = (downloadTask.response as? NSHTTPURLResponse)?.statusCode ?: 0L
             // iOS deletes the temporary file when this returns, so move it now.
-            val dest = File(IosPaths.dataDir, "models/${model.fileName}")
+            val dest = File(IosPaths.dataDir, "${model.folder}/${model.fileName}")
             val result = when {
                 code !in 200L..299L -> Progress(0, model.bytes, failed = "The download server answered $code. Try again later.")
                 didFinishDownloadingToURL.path?.let { File(it).renameTo(dest) } != true ->
-                    Progress(0, model.bytes, failed = "Could not save the model file.")
+                    Progress(0, model.bytes, failed = "Could not save the file.")
                 else -> Progress(model.bytes, model.bytes, finished = true)
             }
             onMain { progress[model.key] = result }
@@ -179,7 +184,7 @@ object ModelDownloads {
 
         override fun URLSession(session: NSURLSession, task: NSURLSessionTask, didCompleteWithError: NSError?) {
             val error = didCompleteWithError ?: return
-            val model = AiModels.byKey(task.taskDescription) ?: return
+            val model = downloadable(task.taskDescription) ?: return
             if (error.domain == NSURLErrorDomain && error.code == NSURLErrorCancelled) return
             val full = error.code == NO_SPACE || error.localizedDescription.contains("space", ignoreCase = true)
             val reason = if (full) "Not enough free space on this device." else "The connection dropped. Try again."
@@ -211,7 +216,7 @@ object ModelDownloads {
         session.getAllTasksWithCompletionHandler { tasks ->
             onMain {
                 tasks.orEmpty().mapNotNull { it as? NSURLSessionTask }.forEach { t ->
-                    val model = AiModels.byKey(t.taskDescription) ?: return@forEach
+                    val model = downloadable(t.taskDescription) ?: return@forEach
                     if (model.key !in progress) progress[model.key] = Progress(t.countOfBytesReceived, model.bytes)
                 }
                 restored = true

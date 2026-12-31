@@ -20,6 +20,8 @@ data class AiModel(
     val bytes: Long,
     val url: String,
     val fileName: String,
+    /** Voices of the audio reader are downloaded the same way, into a folder of their own. */
+    val folder: String = "models",
 )
 
 // Same models as the Android app (LiteRT-LM runs the same .litertlm files on Windows and Linux).
@@ -52,10 +54,8 @@ object AiModels {
 class ModelStore(private val context: Context) {
     private val prefs = context.getSharedPreferences("assistant", Context.MODE_PRIVATE)
 
-    private fun dir(): File = File(DesktopPaths.dataDir, "models").apply { mkdirs() }
-
-    fun file(model: AiModel) = File(dir(), model.fileName)
-    private fun part(model: AiModel) = File(dir(), model.fileName + ".part")
+    fun file(model: AiModel) = File(File(DesktopPaths.dataDir, model.folder).apply { mkdirs() }, model.fileName)
+    private fun part(model: AiModel) = File(file(model).path + ".part")
 
     private class Job(@Volatile var done: Long, @Volatile var total: Long, val thread: Thread) {
         @Volatile var waiting: String? = "Starting…"
@@ -151,7 +151,7 @@ class ModelStore(private val context: Context) {
             return
         }
         jobs.remove(model.key)
-        if (activeKey == null) activeKey = model.key
+        if (activeKey == null && model.folder == "models") activeKey = model.key
     }
 
     private class HttpError(val code: Int) : Exception("HTTP $code")

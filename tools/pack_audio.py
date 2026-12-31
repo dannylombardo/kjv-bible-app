@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Shrinks the recordings and lays them out the way the apps carry them inside.
+"""Shrinks the recordings and lays them out the way the apps keep them.
 
     tools/pack_audio.py recordings packed              # Opus in WebM: Android, Windows and Linux
     tools/pack_audio.py recordings packed-apple --apple  # Opus in Core Audio files: Mac, iPhone and iPad
 
 The first folder holds what tools/record_audio.py made: heart-ot, heart-nt, michael-ot and so on. The second gets
-audio/<voice>/43-003.webm and audio/<voice>/index.json. Building an app with KJV_AUDIO set to that second folder puts
-the recordings in it. All three voices take about 1.7 GB: 18 kbit/s, which Opus makes sound close to the original.
+audio/<voice>/43-003.webm and audio/<voice>/index.json. tools/release/README.md says how they
+reach the apps. All three voices take about 1.7 GB: 18 kbit/s, which Opus makes sound close to the original.
 Chapters that are already packed are skipped. Needs ffmpeg with libopus (6 or 7 for --apple; later ones can't write it).
 """
 

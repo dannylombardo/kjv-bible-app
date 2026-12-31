@@ -31,6 +31,13 @@ final class Narrator {
     }
     private(set) var speed: Double
 
+    /// The voices that can be used, and the ones on their way with how much of each has arrived.
+    private(set) var installed: Set<Voice> = []
+    private(set) var downloads: [Voice: Double] = [:]
+    private(set) var downloadProblems: [Voice: String] = [:]
+    /// Whether the voices are showing. They come up by themselves when there is none to read with yet.
+    var choosing = false
+
     @ObservationIgnored private let bible: Bible
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let library: AudioLibrary
@@ -38,6 +45,7 @@ final class Narrator {
     @ObservationIgnored private var chapters: [ChapterRef: ChapterAudio]?
     @ObservationIgnored private var current: ChapterAudio?
     @ObservationIgnored private var loading: Task<Void, Never>?
+    @ObservationIgnored private var transfers: [Voice: Download] = [:]
 
     init(bible: Bible, defaults: UserDefaults, folder: URL) {
         self.bible = bible
@@ -46,6 +54,64 @@ final class Narrator {
         voice = defaults.string(forKey: "audioVoice").flatMap(Voice.init) ?? .heart
         let saved = defaults.double(forKey: "audioSpeed")
         speed = saved == 0 ? 1 : Self.tidy(saved)
+        lookAgain()
+    }
+
+    // MARK: Voices
+
+    func lookAgain() {
+        installed = Set(Voice.allCases.filter(library.has))
+        settle()
+    }
+
+    /// Picks a downloaded voice when the chosen one isn't.
+    private func settle() {
+        if !installed.contains(voice), let other = Voice.allCases.first(where: installed.contains) { voice = other }
+    }
+
+    func download(_ v: Voice) {
+        guard downloads[v] == nil, !installed.contains(v) else { return }
+        downloads[v] = 0
+        downloadProblems[v] = nil
+        transfers[v] = Download(v.url, to: library.tar(v)) { [weak self] p in
+            self?.downloads[v] = p
+        } onDone: { [weak self] error in
+            guard let self else { return }
+            transfers[v] = nil
+            if let error { return finish(v, error) }
+            Task {
+                let problem = await Task.detached { [library] () -> Error? in
+                    do { try library.unpack(v); return nil } catch { return error }
+                }.value
+                finish(v, problem)
+            }
+        }
+    }
+
+    private func finish(_ v: Voice, _ problem: Error?) {
+        downloads[v] = nil
+        downloadProblems[v] = problem?.localizedDescription
+        guard problem == nil else { return }
+        // The bar only said that a voice was needed.
+        if installed.isEmpty, state == .failed { stop() }
+        installed.insert(v)
+        settle()
+    }
+
+    /// Once the whole file is here it is only being unpacked, which takes a moment.
+    func canCancel(_ v: Voice) -> Bool { transfers[v] != nil }
+
+    func cancelDownload(_ v: Voice) {
+        guard let transfer = transfers.removeValue(forKey: v) else { return }
+        transfer.cancel()
+        downloads[v] = nil
+    }
+
+    func delete(_ v: Voice) {
+        if v == voice { stop(); chapters = nil }
+        try? library.delete(v)
+        installed.remove(v)
+        settle()
     }
 
     private static func tidy(_ speed: Double) -> Double {
@@ -63,6 +129,11 @@ final class Narrator {
         }
         halt()
         (chapter, state, verse, time, length, problem) = (to, .loading, 0, 0, 0, "")
+        guard !installed.isEmpty else {
+            fail("Download a voice to hear the Bible read aloud.")
+            choosing = true
+            return
+        }
         let voice = voice
         loading = Task {
             var known = chapters
@@ -71,8 +142,7 @@ final class Narrator {
                 if Task.isCancelled { return }
                 chapters = known
             }
-            guard let known, !known.isEmpty else { return fail("This copy of the app came without the recordings.") }
-            guard let audio = known[to] else { return fail("\(voice.name) hasn't recorded \(bible.label(to)) yet.") }
+            guard let audio = known?[to] else { return fail("\(voice.name) hasn't recorded \(bible.label(to)) yet.") }
             start(audio, library.file(voice, audio), at: audio.start(of: from), paused: paused)
         }
     }

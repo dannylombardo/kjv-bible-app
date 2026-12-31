@@ -1,6 +1,7 @@
 # Tests the Windows app and builds dist\kjv-bible-windows-setup.exe and dist\kjv-bible-windows-portable.zip on this computer.
 # Needs the .NET 10 SDK and Inno Setup 6. Opens the app for about a minute to photograph every page (into dist\windows-shots),
 # with its own data folder, so an installed copy and its notes are left alone.
+# Set KJV_SELFTEST_VOICE=1 to have it also download a voice (630 MB) and read a chapter with it.
 # Usage: powershell -ExecutionPolicy Bypass -File windows\build.ps1 [-SkipPictures]
 param([switch]$SkipPictures)
 $ErrorActionPreference = 'Stop'
@@ -18,8 +19,6 @@ if (-not $dotnet) { throw 'The .NET 10 SDK is missing. Install it with: winget i
 & $dotnet test windows/KjvBible.Tests -c Release; Check 'The tests'
 if (Test-Path dist/app) { Remove-Item dist/app -Recurse -Force }
 & $dotnet publish windows/KjvBible -c Release -o dist/app -p:DebugType=none; Check 'The build'
-# The recordings, made by tools/pack_audio.py. They are too big for the repository; without them the app has no voices.
-if ($env:KJV_AUDIO) { Copy-Item "$env:KJV_AUDIO\audio" dist/app/audio -Recurse } else { Write-Warning 'KJV_AUDIO is not set: this build has no recordings.' }
 
 if (-not $SkipPictures) {
     $shots = "$PWD\dist\windows-shots"
@@ -28,7 +27,6 @@ if (-not $SkipPictures) {
     Remove-Item "$shots\*" -Force
     $env:KJV_SELFTEST = $shots
     $env:KJV_DATA = $data
-    $audio = $env:KJV_AUDIO; $env:KJV_AUDIO = $null
     try {
         $app = Start-Process "dist\app\KJV Bible.exe" -PassThru
         $null = $app.Handle  # without this, Windows PowerShell loses the exit code
@@ -37,7 +35,6 @@ if (-not $SkipPictures) {
         if ($app.ExitCode) { throw "The self test ended with code $($app.ExitCode)." }
     } finally {
         Remove-Item Env:KJV_SELFTEST, Env:KJV_DATA
-        $env:KJV_AUDIO = $audio
         Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue
     }
 }

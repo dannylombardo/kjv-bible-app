@@ -4,9 +4,6 @@ name: Voices
 # recordings come from the `audio` release. Started by hand, after the recordings there have changed.
 on:
   workflow_dispatch:
-  push:
-    branches-ignore: [main]
-    paths: ['.github/workflows/voices.yml', 'tools/release/publish-voices.sh']
 
 permissions:
   contents: write

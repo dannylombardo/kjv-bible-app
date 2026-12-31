@@ -211,13 +211,13 @@ private struct Credits: View {
         ("Study assistant", "Google LiteRT-LM (Apache 2.0) running Qwen models by Alibaba (Apache 2.0) from Hugging Face, or Apple Intelligence."),
         ("Place locations", "Based on OpenBible.info geocoding, via STEPBible TIPNR (CC BY 4.0)."),
         ("Maps", "Apple Maps."),
-        ("Audio", "Chapters read by the voices Heart, Michael and George of the Kokoro speech model (Apache 2.0)."),
+        ("Audio", "Chapters read by the voices Heart, Michael and George of the Kokoro speech model (Apache 2.0), downloaded in the app."),
         ("Fonts", "IM Fell English, Texturina, Literata, Lora, EB Garamond, Crimson Pro, Nunito, Inter and Atkinson Hyperlegible, all under the SIL Open Font License."),
     ]
 
     var body: some View {
         Form {
-            Section { Text("Everything works offline except the map and downloading a model for the assistant.") }
+            Section { Text("Everything works offline except the map and downloading a voice or a model for the assistant.") }
             ForEach(Self.list, id: \.0) { item in
                 VStack(alignment: .leading, spacing: 3) {
                     Text(item.0).font(.headline)

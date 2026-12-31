@@ -65,12 +65,6 @@ targets:
         script: cd "$SRCROOT" && ./gradlew embedAndSignAppleFrameworkForXcode
         basedOnDependencyAnalysis: false
     postBuildScripts:
-      # Made by tools/pack_audio.py --apple. They are too big for the repository; without them the app has no voices.
-      # Pass KJV_AUDIO=<folder> to xcodebuild.
-      - name: Copy the recordings
-        script: |
-          if [ -n "$KJV_AUDIO" ]; then rsync -a --delete "$KJV_AUDIO/audio" "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/"; fi
-        basedOnDependencyAnalysis: false
       # Xcode links LiteRT-LM's engine (a prebuilt framework inside the Swift package) but leaves it out of the
       # app, which then can't start.
       - name: Embed the LiteRT-LM engine

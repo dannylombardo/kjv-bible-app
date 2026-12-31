@@ -35,7 +35,7 @@ fun AboutScreen() {
     ) { pad ->
         Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
             Text("KJV Bible", style = MaterialTheme.typography.headlineMedium)
-            Text("Everything works offline except map tiles, which are cached after you view them.", style = MaterialTheme.typography.bodyLarge)
+            Text("Everything works offline except map tiles, which are cached after you view them, and downloading a voice or an assistant model.", style = MaterialTheme.typography.bodyLarge)
             Spacer(Modifier.height(20.dp))
             Credit("King James Version", "Public domain.")
             Credit(
@@ -51,7 +51,7 @@ fun AboutScreen() {
             Credit("Webster's 1828 dictionary", "Noah Webster's American Dictionary of the English Language (1828), public domain. Parsed edition from github.com/kayson-argyle/websters_1828.")
             Credit("Study assistant", "Google LiteRT-LM (Apache 2.0) running Qwen models by Alibaba (Apache 2.0), downloaded from Hugging Face.")
             Credit("Place locations", "Based on OpenBible.info geocoding, via STEPBible TIPNR (CC BY 4.0).")
-            Credit("Audio", "Chapters read by the voices Heart, Michael and George of the Kokoro speech model (Apache 2.0).")
+            Credit("Audio", "Chapters read by the voices Heart, Michael and George of the Kokoro speech model (Apache 2.0), downloaded in the app.")
             Credit("Map tiles", "OpenFreeMap vector maps, © OpenMapTiles, © OpenStreetMap contributors. Drawn with MapLibre Native (BSD 2-Clause).")
             Credit(
                 "Fonts",

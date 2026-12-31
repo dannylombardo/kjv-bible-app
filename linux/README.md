@@ -12,7 +12,7 @@ The first start copies bookmarks, highlights, notes, reading plans and the readi
 ## What it does
 
 - **Read** in tabs, with a study pane beside the text: each Hebrew or Greek word, cross references, other versions, places, dates and notes for the verse you select.
-- **Listen** to a chapter in one of three voices, slower or faster. The verse being read is marked and kept in sight. Each chapter is downloaded the first time and plays offline afterwards.
+- **Listen** to a chapter in one of three voices, slower or faster. The verse being read is marked and kept in sight. Each voice is a download of about 600 MB, made once in the app; after that it plays offline.
 - **Study** with a concordance, Strong's lexicon, Webster's 1828 dictionary, side-by-side comparison, Defending the KJV, a zoomable timeline and an atlas with Bible journeys. The atlas has a map built in, and draws a more detailed one when online.
 - **Keep** bookmarks, highlights, notes and reading plans.
 - **Ask** an assistant that runs on this computer after one model download.

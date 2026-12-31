@@ -1,3 +1,4 @@
+using KjvBible.Ai;
 using KjvBible.Core;
 using KjvBible.Platform;
 using Microsoft.UI.Dispatching;
@@ -5,6 +6,18 @@ using Windows.Media.Core;
 using Windows.Media.Playback;
 
 namespace KjvBible.Reader;
+
+/// <summary>A voice as it is downloaded. It is unpacked into a folder of chapters.</summary>
+public sealed record VoiceFile(Voice Voice, AudioLibrary Library) : LargeFile("voice-" + Voice.Key, Voice.Url)
+{
+    public override string File => Library.Tar(Voice);
+
+    public override bool Ready => Library.Has(Voice);
+
+    public override long Extra => Voice.Megabytes * 1_000_000L;
+
+    public override void Finish() => Library.Unpack(Voice);
+}
 
 public enum Reading { Off, Loading, Playing, Paused, Failed }
 
@@ -16,7 +29,7 @@ public sealed class Narrator
 {
     public const double Slowest = 0.5, Fastest = 2;
 
-    private readonly AudioLibrary _library = new(Environment.GetEnvironmentVariable("KJV_AUDIO") ?? Path.Combine(AppContext.BaseDirectory, "audio"));
+    private readonly AudioLibrary _library = new(Environment.GetEnvironmentVariable("KJV_VOICES") ?? Path.Combine(AppFolders.Local, "voices"));
     private readonly DispatcherQueue _queue = DispatcherQueue.GetForCurrentThread();
     private readonly DispatcherQueueTimer _timer;
     private MediaPlayer? _player;
@@ -34,14 +47,28 @@ public sealed class Narrator
     public double Length { get; private set; }
     public string Problem { get; private set; } = "";
 
-    public Voice Voice => Voice.Get(App.Settings.AudioVoice);
+    /// <summary>The chosen voice, or another one if only that is downloaded.</summary>
+    public Voice Voice => Voice.Get(App.Settings.AudioVoice) is var v && _library.Has(v) ? v : Voice.All.FirstOrDefault(_library.Has) ?? v;
+
+    /// <summary>The voices, downloaded or not.</summary>
+    public VoiceFile[] Voices { get; }
+
     public double Speed => Tidy(App.Settings.AudioSpeed);
 
     /// <summary>Raised when anything above is different.</summary>
     public event Action? Changed;
 
+    /// <summary>Raised when there is no voice to read with, to show the ones that can be downloaded.</summary>
+    public event Action? Choose;
+
     public Narrator()
     {
+        Voices = Voice.All.Select(v => new VoiceFile(v, _library)).ToArray();
+        ModelStore.Changed += (file, progress, _) =>
+        {
+            // The bar only said that a voice was needed.
+            if (file is VoiceFile { Ready: true } && progress == null && State == Reading.Failed && _chapters == null) Stop();
+        };
         _timer = _queue.CreateTimer();
         _timer.Interval = TimeSpan.FromMilliseconds(200);
         _timer.Tick += (_, _) => Follow();
@@ -64,6 +91,20 @@ public sealed class Narrator
         }
         Halt();
         (State, Chapter, Verse, At, Length, Problem) = (Reading.Loading, chapter, 0, 0, 0, "");
+        var voice = Voice;
+        if (!_library.Has(voice))
+        {
+            _chapters = null;
+            Fail("Download a voice to hear the Bible read aloud.");
+            Choose?.Invoke();
+            return;
+        }
+        // Settles on this voice, so that another one arriving meanwhile doesn't take over.
+        if (App.Settings.AudioVoice != voice.Key)
+        {
+            App.Settings.AudioVoice = voice.Key;
+            App.Settings.Save();
+        }
         Changed?.Invoke();
         Ui.Run(() => Begin(chapter, verse, paused, _ask));
     }
@@ -76,7 +117,7 @@ public sealed class Narrator
         _chapters = chapters;
         if (!chapters.TryGetValue(chapter, out var audio))
         {
-            Fail(chapters.Count == 0 ? "This copy of the app came without the recordings." : $"{voice.Name} hasn't recorded {App.Bible.Label(chapter)} yet.");
+            Fail($"{voice.Name} hasn't recorded {App.Bible.Label(chapter)} yet.");
             return;
         }
 
@@ -168,6 +209,26 @@ public sealed class Narrator
         App.Settings.Save();
         if (state != Reading.Off) Play(Chapter, verse, state == Reading.Paused);
         else Changed?.Invoke();
+    }
+
+    /// <summary>Deletes a downloaded voice.</summary>
+    public void Delete(VoiceFile file)
+    {
+        if (file.Voice == Voice)
+        {
+            Stop();
+            _chapters = null;
+        }
+        try
+        {
+            _library.Delete(file.Voice);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            AppFolders.Log("Delete voice", e);
+            App.Window.Toast("Some of the voice's files are in use. Restart the app to delete them.");
+        }
+        Changed?.Invoke();
     }
 
     // ------------------------------------------------------------ Sound

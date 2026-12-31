@@ -155,7 +155,7 @@ final class Assistant {
 }
 
 /// One large file, with progress.
-private final class Download: NSObject, URLSessionDownloadDelegate {
+final class Download: NSObject, URLSessionDownloadDelegate {
     private let target: URL
     private let onProgress: @MainActor (Double) -> Void
     private let onDone: @MainActor (Error?) -> Void

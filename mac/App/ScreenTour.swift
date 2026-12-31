@@ -10,7 +10,6 @@ enum ScreenTour {
     static func begin(_ window: WindowModel) {
         guard !begun, let path = ProcessInfo.processInfo.environment["KJV_TOUR"] else { return }
         begun = true
-        setenv("KJV_AUDIO", "http://127.0.0.1:1", 1)  // so that the tour hears only its own silent chapter
         Task { await run(window, URL(fileURLWithPath: path, isDirectory: true)) }
     }
 
@@ -57,7 +56,7 @@ enum ScreenTour {
         await shot("03-verse")
         w.inspect(.original)
         await shot("04-original")
-        await listening(w) { await shot("04-listening", wait: 0.1) }
+        await listening(w, picture: { await shot("04-voices", wait: 0.1, $0) }) { await shot("04-listening", wait: 0.1) }
         w.go(.read(1001001))
         await shot("05-hebrew")
         w.inspect(.references)
@@ -131,9 +130,29 @@ enum ScreenTour {
 
     private static func expect(_ ok: Bool, _ what: String) { if !ok { fail(what) } }
 
-    /// Reads a silent John 3 with a verse every 8 seconds, in place of the app's own recordings.
-    private static func listening(_ w: WindowModel, shot: () async -> Void) async {
-        let folder = w.app.folder.appending(path: "audio/heart", directoryHint: .isDirectory)
+    /// Listen offers the voices to download. One is a silent John 3 with a verse every 8 seconds, put where its download
+    /// would be; with KJV_VOICE, another is really downloaded.
+    private static func listening(_ w: WindowModel, picture: (NSWindow) async -> Void, shot: () async -> Void) async {
+        let n = w.app.narrator
+        w.go(.read(43003000))
+        try? await Task.sleep(for: .seconds(1))
+        n.play(ChapterRef(43, 3))
+        try? await Task.sleep(for: .seconds(1.5))
+        expect(n.state == .failed && n.choosing, "Listen asks for a voice first (\(n.state))")
+        if let panel = NSApp.windows.first(where: { $0.isVisible && $0.className.contains("Popover") }) { await picture(panel) } else { fail("The voices don't show") }
+        if ProcessInfo.processInfo.environment["KJV_VOICE"] != nil {
+            n.download(.george)
+            while n.downloads[.george] != nil { try? await Task.sleep(for: .milliseconds(500)) }
+            expect(n.voice == .george && n.state == .off, "George is downloaded (\(n.downloadProblems[.george] ?? ""))")
+            n.play(ChapterRef(43, 3), verse: 16)
+            try? await Task.sleep(for: .seconds(4))
+            expect(n.state == .playing && n.verse >= 16, "George reads John 3:16 (\(n.state), \(n.time), \(n.problem))")
+            print("TOUR George was downloaded and read")
+            n.delete(.george)
+        }
+        n.choosing = false
+        n.stop()
+        let folder = w.app.folder.appending(path: "Voices/heart", directoryHint: .isDirectory)
         let verses = (0..<36).map { String($0 * 8 + 2) }.joined(separator: ",")
         let list = #"{"chapters":{"43-3":{"seconds":298,"verses":[\#(verses)]}}}"#
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -141,7 +160,7 @@ enum ScreenTour {
             try? FileManager.default.copyItem(at: silence, to: folder.appending(path: "43-003.caf"))
         }
         try? Data(list.utf8).write(to: folder.appending(path: "index.json"))
-        let n = w.app.narrator
+        n.lookAgain()
         w.go(.read(43003000))
         try? await Task.sleep(for: .seconds(1))  // the page settles at the top first, so that the picture shows it following
         n.setSpeed(1.5)

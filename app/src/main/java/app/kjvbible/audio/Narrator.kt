@@ -32,17 +32,18 @@ data class Narration(
     fun isAt(b: Int, c: Int) = b == book && c == chapter
 }
 
-/** A chapter handed to the platform's player. */
+/** A chapter handed to the platform's player; [path] is its file. */
 data class Track(val key: Int, val path: String, val title: String)
 
 /**
- * The audio reader. The recordings come with the app; the next chapter is lined up while one is playing, so reading
+ * The audio reader. It plays the voices that have been downloaded (see VoiceStore); the next chapter is lined up while one is playing, so reading
  * carries on without a gap. The sound itself is played by AudioEngine, which each platform has its own version of. Used on the main thread only.
  */
-class Narrator(private val context: Context, private val label: (book: Int, chapter: Int) -> String) {
+class Narrator(context: Context, private val label: (book: Int, chapter: Int) -> String) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val prefs = context.getSharedPreferences("audio", Context.MODE_PRIVATE)
     internal val engine = AudioEngine(context)
+    val voices = VoiceStore(context)
 
     private val _state = MutableStateFlow<Narration?>(null)
     val state: StateFlow<Narration?> = _state.asStateFlow()
@@ -52,6 +53,9 @@ class Narrator(private val context: Context, private val label: (book: Int, chap
 
     private val _voice = MutableStateFlow(Voice.of(prefs.getString("voice", null)))
     val voice: StateFlow<Voice> = _voice.asStateFlow()
+
+    /** Whether the list of voices is open. It opens by itself when there is nothing to read with yet. */
+    val choosing = MutableStateFlow(false)
 
     /** The chosen voice's chapters, or null until they are needed. */
     private var chapters: Map<Int, ChapterAudio>? = null
@@ -76,6 +80,7 @@ class Narrator(private val context: Context, private val label: (book: Int, chap
             if (next != null) start(next, 0.0) else stop()
         }
         engine.onSkip = { by -> skip(by) }
+        voices.onReady = { if (!voices.isReady(_voice.value)) setVoice(it) }
         engine.onFailed = { fail("This chapter's audio couldn't be played.") }
     }
 
@@ -88,13 +93,22 @@ class Narrator(private val context: Context, private val label: (book: Int, chap
             engine.play()
             return
         }
+        if (!voices.isReady(_voice.value)) {
+            val other = Voice.entries.firstOrNull { voices.isReady(it) }
+            if (other == null) {
+                stop()
+                choosing.value = true
+                return
+            }
+            choose(other)
+        }
         halt()
         _state.value = Narration(book, chapter, Narration.Phase.LOADING)
         loading = scope.launch {
             val all = chapters ?: load(_voice.value).also { chapters = it }
             val audio = all[book * 1000 + chapter]
             if (audio == null) {
-                fail(if (all.isEmpty()) "This copy of the app came without the recordings." else "${_voice.value.title} hasn't recorded ${label(book, chapter)} yet.")
+                fail("${_voice.value.title} hasn't recorded ${label(book, chapter)} yet.")
             } else {
                 start(audio, audio.startOf(verse))
                 if (paused) engine.pause()
@@ -154,10 +168,24 @@ class Narrator(private val context: Context, private val label: (book: Int, chap
         if (value == _voice.value) return
         val s = _state.value
         halt()
+        choose(value)
+        if (s != null) play(s.book, s.chapter, s.verse, paused = s.phase == Narration.Phase.PAUSED)
+    }
+
+    private fun choose(value: Voice) {
         _voice.value = value
         prefs.edit().putString("voice", value.key).apply()
         chapters = null
-        if (s != null) play(s.book, s.chapter, s.verse, paused = s.phase == Narration.Phase.PAUSED)
+    }
+
+    /** Deletes a downloaded voice. If it was the chosen one, another takes its place. */
+    fun delete(value: Voice) {
+        if (value == _voice.value) stop()
+        voices.delete(value)
+        if (value == _voice.value) {
+            chapters = null
+            Voice.entries.firstOrNull { voices.isReady(it) }?.let { choose(it) }
+        }
     }
 
     fun stop() {
@@ -192,7 +220,7 @@ class Narrator(private val context: Context, private val label: (book: Int, chap
         queued = after(audio)?.also { engine.setNext(track(it)) }
     }
 
-    private fun track(a: ChapterAudio) = Track(a.key, Recording.path(_voice.value, a), label(a.book, a.chapter))
+    private fun track(a: ChapterAudio) = Track(a.key, voices.folder(_voice.value).resolve(a.fileName).path, label(a.book, a.chapter))
 
     private fun follow() {
         ticker?.cancel()
@@ -215,12 +243,10 @@ class Narrator(private val context: Context, private val label: (book: Int, chap
 
     private fun ChapterAudio.isLast() = chapter == CHAPTERS[book - 1]
 
-    /** Reads the list of a voice's chapters, which is empty when the app was built without them. */
+    /** Reads the list of a voice's chapters. */
     private suspend fun load(voice: Voice): Map<Int, ChapterAudio> = withContext(Dispatchers.IO) {
-        val path = Recording.indexPath(voice)
         try {
-            val json = (Recording.folder?.resolve(path)?.inputStream() ?: context.assets.open(path)).use { it.readBytes().decodeToString() }
-            Recording.parse(json).associateBy { it.key }
+            Recording.parse(voices.folder(voice).resolve(Recording.INDEX).readText()).associateBy { it.key }
         } catch (e: IOException) {
             emptyMap()
         }
