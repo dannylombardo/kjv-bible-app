@@ -80,10 +80,10 @@ final class Narrator {
             transfers[v] = nil
             if let error { return finish(v, error) }
             Task {
-                let problem = await Task.detached { [library] () -> Error? in
+                let problem = await Task.detached { [library = self.library] () -> Error? in
                     do { try library.unpack(v); return nil } catch { return error }
                 }.value
-                finish(v, problem)
+                self.finish(v, problem)
             }
         }
     }
