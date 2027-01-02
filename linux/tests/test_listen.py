@@ -81,7 +81,7 @@ def picture(widget, file):
 @unittest.skipUnless(Gtk.init_check(), "no display")
 class Listening(unittest.TestCase):
     def test_reads_along(self):
-        from kjv_bible import narrator, paths, user
+        from kjv_bible import assistant, narrator, paths, user
 
         if narrator.Gst is None:
             self.skipTest("no GStreamer")
@@ -172,16 +172,21 @@ class Listening(unittest.TestCase):
             until(lambda: wait)
             picture(reader.listen_bar.choice.get_popover(), f"{folder}/voices.png")
 
-        # A real download, first cut off half way.
+        # A real download, which carries on by itself when the connection drops, and is given up on when nothing more comes.
         server = Files(tar)
         self.addCleanup(server.shutdown)
         narrator.FILES["heart"] = dataclasses.replace(narrator.FILES["heart"], url=f"http://127.0.0.1:{server.server_port}/heart.tar")
+        waits, assistant.WAITS = assistant.WAITS, (0, 0)
+        self.addCleanup(setattr, assistant, "WAITS", waits)
         server.limit = len(tar) // 2
         n.download("heart")
         until(lambda: n.downloads["heart"].error)
+        self.assertEqual(server.asked, [None] + [f"bytes={len(tar) // 2}-"] * 2)
         self.assertFalse(narrator.ready("heart"))
-        server.limit = len(tar)
+        assistant.WAITS = (1,)
         n.download("heart")
+        until(lambda: len(server.asked) == 4)
+        server.limit = len(tar)
         until(lambda: narrator.ready("heart") and not n.downloads)
         self.assertEqual(server.asked[-1], f"bytes={len(tar) // 2}-")
         self.assertEqual(sorted(p.name for p in narrator.folder("heart").parent.iterdir()), ["heart"])

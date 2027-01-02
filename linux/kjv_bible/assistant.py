@@ -4,12 +4,14 @@ The model runs in its own process (ai_worker.py), so a crash or a stuck answer c
 
 from __future__ import annotations
 
+import http.client
 import json
 import logging
 import os
 import re
 import sys
 import threading
+import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
@@ -51,8 +53,17 @@ Rules:
 - If you do not know, say so. Never invent verses."""
 
 
+# Seconds to wait before each new try at a dropped download.
+WAITS = (1, 2, 5, 10, 20, 30)
+
+
+class Lost(OSError):
+    """The connection dropped or couldn't be made, so trying again may help."""
+
+
 class Download:
-    """Fetches a model, or a voice for the audio Bible, into a folder. Picks up where an interrupted download stopped.
+    """Fetches a model, or a voice for the audio Bible, into a folder. When the connection drops it
+    waits a little and carries on, and a download that was given up on picks up there the next time.
     `finish` is given the file, still off the main thread, before the download counts as finished."""
 
     def __init__(self, model, on_change, folder=None, finish=None):
@@ -68,33 +79,25 @@ class Download:
         part = target.with_name(target.name + ".part")
         try:
             target.parent.mkdir(parents=True, exist_ok=True)
-            have = part.stat().st_size if part.exists() else 0
-            req = urllib.request.Request(self.model.url, headers={"User-Agent": "KJV-Bible-Linux"} | ({"Range": f"bytes={have}-"} if have else {}))
-            try:
-                res = urllib.request.urlopen(req, timeout=60)
-            except urllib.error.HTTPError as e:
-                if e.code != 416:
-                    raise
-                part.unlink()  # not a piece of today's file
-                have = 0
-                res = urllib.request.urlopen(urllib.request.Request(self.model.url, headers={"User-Agent": "KJV-Bible-Linux"}), timeout=60)
-            with res:
-                if res.status != 206:
-                    have = 0
-                self.total = have + int(res.headers.get("Content-Length") or self.model.bytes)
-                self.done = have
-                last = 0
-                with open(part, "ab" if have else "wb") as f:
-                    while chunk := res.read(1 << 19):
+            failed = 0
+            while True:
+                before = part.stat().st_size if part.exists() else 0
+                try:
+                    self._fetch(part)
+                    break
+                except Lost:
+                    # Only tries that bring nothing count, so a poor connection still gets there in the end.
+                    if part.exists() and part.stat().st_size > before:
+                        failed = 0
+                    if failed >= len(WAITS) or self.cancelled:
+                        raise
+                    for _ in range(WAITS[failed] * 5):
+                        time.sleep(0.2)
                         if self.cancelled:
                             return
-                        f.write(chunk)
-                        self.done += len(chunk)
-                        if self.done - last > 4 << 20:
-                            last = self.done
-                            self._notify()
-            if self.done < self.total:
-                raise OSError("the connection was lost")
+                    failed += 1
+            if self.cancelled:
+                return
             os.replace(part, target)
             if self.finish:
                 self.finish(target)
@@ -103,6 +106,50 @@ class Download:
             self.error = str(getattr(e, "reason", None) or e)
             log.warning("download of %s: %s", self.model.file, e)
         self._notify()
+
+    def _ask(self, have):
+        headers = {"User-Agent": "KJV-Bible-Linux"} | ({"Range": f"bytes={have}-"} if have else {})
+        try:
+            return urllib.request.urlopen(urllib.request.Request(self.model.url, headers=headers), timeout=60)
+        except urllib.error.HTTPError as e:
+            if e.code in (408, 429) or e.code >= 500:
+                raise Lost(f"the server answered {e.code}") from e
+            raise
+        except (OSError, http.client.HTTPException) as e:
+            raise Lost(str(getattr(e, "reason", None) or e)) from e
+
+    def _fetch(self, part):
+        """One try at the rest of the file. Trouble with the connection is Lost, and trouble with the disk any other OSError."""
+        have = part.stat().st_size if part.exists() else 0
+        try:
+            res = self._ask(have)
+        except urllib.error.HTTPError as e:
+            if e.code != 416:
+                raise
+            part.unlink()  # not a piece of today's file
+            have = 0
+            res = self._ask(0)
+        with res:
+            if res.status != 206:
+                have = 0
+            self.total = have + int(res.headers.get("Content-Length") or self.model.bytes)
+            self.done = have
+            last = 0
+            with open(part, "ab" if have else "wb") as f:
+                while True:
+                    try:
+                        chunk = res.read(1 << 19)
+                    except (OSError, http.client.HTTPException) as e:
+                        raise Lost(str(e)) from e
+                    if not chunk or self.cancelled:
+                        break
+                    f.write(chunk)
+                    self.done += len(chunk)
+                    if self.done - last > 4 << 20:
+                        last = self.done
+                        self._notify()
+        if self.done < self.total and not self.cancelled:
+            raise Lost("the connection was lost")
 
 
 class ModelStore:

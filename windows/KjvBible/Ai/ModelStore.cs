@@ -1,5 +1,4 @@
-using System.Net;
-using System.Net.Http.Headers;
+using KjvBible.Core;
 using KjvBible.Platform;
 
 namespace KjvBible.Ai;
@@ -60,7 +59,7 @@ public static class ModelStore
         using var stop = new CancellationTokenSource();
         Running[m.Key] = stop;
         string? error = null;
-        var progress = new Progress<Progress>(p =>
+        IProgress<Progress> progress = new Progress<Progress>(p =>
         {
             if (!Running.ContainsKey(m.Key)) return;
             Latest[m.Key] = p;
@@ -71,7 +70,7 @@ public static class ModelStore
             await Task.Run(async () =>
             {
                 // It is all here already when only finishing it went wrong the last time.
-                if (!File.Exists(m.File)) await Fetch(m, progress, stop.Token);
+                if (!File.Exists(m.File)) await Transfer.Fetch(Http, m.Url, m.File, m.Extra, (done, total) => progress.Report(new Progress(done, total)), stop.Token);
                 m.Finish();
             }, stop.Token);
         }
@@ -86,45 +85,6 @@ public static class ModelStore
         Running.Remove(m.Key);
         Latest.Remove(m.Key);
         Changed?.Invoke(m, null, error);
-    }
-
-    private static async Task Fetch(LargeFile m, IProgress<Progress> progress, CancellationToken stop)
-    {
-        var part = m.File + ".part";
-        var have = File.Exists(part) ? new FileInfo(part).Length : 0;
-        using var request = new HttpRequestMessage(HttpMethod.Get, m.Url);
-        if (have > 0) request.Headers.Range = new RangeHeaderValue(have, null);
-        using var response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, stop);
-        if (response.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable)
-        {
-            // Nothing is left to fetch, or the file changed on the server.
-            if (response.Content.Headers.ContentRange?.Length == have) File.Move(part, m.File, overwrite: true);
-            else File.Delete(part);
-            if (File.Exists(m.File)) return;
-            throw new HttpRequestException("The file changed on the server.");
-        }
-        response.EnsureSuccessStatusCode();
-        var resumed = response.StatusCode == HttpStatusCode.PartialContent;
-        if (!resumed) have = 0;
-        var total = have + (response.Content.Headers.ContentLength ?? 0);
-        if (new DriveInfo(Path.GetPathRoot(part)!).AvailableFreeSpace is var free && free < total - have + m.Extra + 200_000_000)
-            throw new IOException($"it needs {(total - have + m.Extra) / 1e9:0.0} GB free on this drive.");
-        await using (var source = await response.Content.ReadAsStreamAsync(stop))
-        await using (var target = new FileStream(part, resumed ? FileMode.Append : FileMode.Create, FileAccess.Write, FileShare.None, 1 << 20))
-        {
-            var buffer = new byte[1 << 20];
-            var shown = 0L;
-            while (await source.ReadAsync(buffer, stop) is > 0 and var n)
-            {
-                await target.WriteAsync(buffer.AsMemory(0, n), stop);
-                have += n;
-                if (Environment.TickCount64 - shown < 250) continue;
-                shown = Environment.TickCount64;
-                progress.Report(new Progress(have, total));
-            }
-        }
-        if (total > 0 && have != total) throw new HttpRequestException("The connection closed early.");
-        File.Move(part, m.File, overwrite: true);
     }
 
     public static void Cancel(LargeFile m)

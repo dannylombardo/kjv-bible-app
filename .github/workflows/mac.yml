@@ -87,11 +87,14 @@ jobs:
           mkdir -p build/shots build/home
           [ -n "$KJV_MODEL" ] || unset KJV_MODEL
           [ -n "$KJV_VOICE" ] || unset KJV_VOICE
+          python3 tools/drop-server.py 8347 > build/drop.log &
+          export KJV_DROP=http://localhost:8347/file
           KJV_TOUR="$PWD/build/shots" KJV_HOME="$PWD/build/home" "build/out/KJV Bible.app/Contents/MacOS/KJV Bible" > build/tour.log 2>&1 &
           app=$!
           ( sleep 900; kill $app 2> /dev/null ) &
           wait $app && ok=1 || ok=0
           grep -vE '^TOUR [0-9]' build/tour.log | tail -40
+          cat build/drop.log
           if [ $ok = 0 ]; then
             sleep 5
             for f in ~/Library/Logs/DiagnosticReports/KJV*; do [ -e "$f" ] && head -c 6000 "$f"; done
