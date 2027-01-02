@@ -256,3 +256,60 @@ public sealed class AudioTests
         Assert.Equal([0, 4, 9.25], new[] { 1, 2, 3 }.Select(c.StartOf));
     }
 }
+
+public class TransferTests
+{
+    /// <summary>Serves one file in pieces, hanging up after each; with no pieces left, it can't be reached.</summary>
+    private sealed class Poor(byte[] data, params int[] pieces) : HttpMessageHandler
+    {
+        private int _next;
+        public List<long?> Asked { get; } = [];
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken stop)
+        {
+            var from = request.Headers.Range?.Ranges.Single().From;
+            Asked.Add(from);
+            if (_next >= pieces.Length) throw new HttpRequestException("No such host is known.");
+            var start = (int)(from ?? 0);
+            var content = new StreamContent(new Cut(data[start..Math.Min(data.Length, start + pieces[_next++])], data.Length - start));
+            content.Headers.ContentLength = data.Length - start;
+            return Task.FromResult(new HttpResponseMessage(from == null ? System.Net.HttpStatusCode.OK : System.Net.HttpStatusCode.PartialContent) { Content = content });
+        }
+    }
+
+    /// <summary>Fails the way a dropped connection does once it has given what it has.</summary>
+    private sealed class Cut(byte[] data, int promised) : MemoryStream(data)
+    {
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken stop = default) =>
+            Position == Length && Length < promised ? throw new IOException("The response ended prematurely.") : base.ReadAsync(buffer, stop);
+    }
+
+    private static readonly TimeSpan[] NoWaits = [TimeSpan.Zero, TimeSpan.Zero];
+    private static readonly byte[] Data = [.. Enumerable.Range(0, 5000).Select(i => (byte)(i * 7))];
+    private readonly string _file = Path.Combine(Directory.CreateTempSubdirectory("kjv-transfer").FullName, "voice.tar");
+
+    private Task Fetch(HttpMessageHandler server) => Transfer.Fetch(new HttpClient(server), "http://test/voice.tar", _file, 0, (_, _) => { }, default, NoWaits);
+
+    [Fact]
+    public async Task CarriesOnWhenTheConnectionDrops()
+    {
+        // More drops than tries in a row, each after some of the file came.
+        var server = new Poor(Data, 1000, 1000, 1000, 1000, 1000);
+        await Fetch(server);
+        Assert.Equal(Data, File.ReadAllBytes(_file));
+        Assert.Equal([null, 1000, 2000, 3000, 4000], server.Asked);
+        Assert.False(File.Exists(_file + ".part"));
+    }
+
+    [Fact]
+    public async Task GivesUpInTheEndAndCarriesOnNextTime()
+    {
+        var server = new Poor(Data, 1000);
+        await Assert.ThrowsAsync<HttpRequestException>(() => Fetch(server));
+        Assert.Equal([null, 1000, 1000], server.Asked);
+        server = new Poor(Data, 5000);
+        await Fetch(server);
+        Assert.Equal([1000], server.Asked);
+        Assert.Equal(Data, File.ReadAllBytes(_file));
+    }
+}

@@ -162,6 +162,11 @@ final class Download: NSObject, URLSessionDownloadDelegate {
     private var session: URLSession!
     private var moved = false
     private var cancelled = false
+    private var failed = 0
+    private var resume: Data?
+
+    /// Seconds to wait before each new try when the connection drops.
+    private static let waits = [1.0, 2, 5, 10, 20, 30]
 
     @MainActor
     init(_ url: URL, to target: URL, onProgress: @escaping @MainActor (Double) -> Void, onDone: @escaping @MainActor (Error?) -> Void) {
@@ -179,11 +184,13 @@ final class Download: NSObject, URLSessionDownloadDelegate {
     }
 
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData: Int64, totalBytesWritten done: Int64, totalBytesExpectedToWrite total: Int64) {
+        failed = 0
         if total > 0 { MainActor.assumeIsolated { onProgress(Double(done) / Double(total)) } }
     }
 
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
-        guard (downloadTask.response as? HTTPURLResponse)?.statusCode == 200 else { return }
+        // 206 when it carried on after the connection dropped.
+        guard let code = (downloadTask.response as? HTTPURLResponse)?.statusCode, code == 200 || code == 206 else { return }
         do {
             try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
             try? FileManager.default.removeItem(at: target)
@@ -196,6 +203,15 @@ final class Download: NSObject, URLSessionDownloadDelegate {
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        // Only tries that bring nothing count, so a poor connection still gets there in the end.
+        if !cancelled, let error = error as? URLError, let rest = error.downloadTaskResumeData ?? (failed > 0 ? resume : nil), failed < Self.waits.count {
+            resume = rest
+            DispatchQueue.main.asyncAfter(deadline: .now() + Self.waits[failed]) { [self] in
+                if !cancelled { session.downloadTask(withResumeData: rest).resume() }
+            }
+            failed += 1
+            return
+        }
         session.finishTasksAndInvalidate()
         if cancelled { return }
         let problem = error ?? (moved ? nil : URLError(.badServerResponse))

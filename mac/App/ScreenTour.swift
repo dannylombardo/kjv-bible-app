@@ -150,6 +150,16 @@ enum ScreenTour {
             print("TOUR George was downloaded and read")
             n.delete(.george)
         }
+        if let drop = ProcessInfo.processInfo.environment["KJV_DROP"], let url = URL(string: drop) {
+            let file = w.app.folder.appending(path: "drop.bin")
+            let problem = await withCheckedContinuation { (done: CheckedContinuation<Error?, Never>) in
+                _ = Download(url, to: file) { _ in } onDone: { done.resume(returning: $0) }
+            }
+            let size = (try? Data(contentsOf: file).count) ?? 0
+            expect(problem == nil && size == 24_000_000, "A dropped download carries on (\(size) bytes, \(problem?.localizedDescription ?? ""))")
+            try? FileManager.default.removeItem(at: file)
+            print("TOUR A dropped download carried on")
+        }
         n.choosing = false
         n.stop()
         let folder = w.app.folder.appending(path: "Voices/heart", directoryHint: .isDirectory)
